@@ -4,6 +4,11 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { getToken, getStoredUser } from "@/lib/storage";
 import { toast } from "@/lib/toast";
+import { usePathname } from "next/navigation";
+
+// Public routes that don't need Socket.io
+const PUBLIC_ROUTES = ["/", "/login", "/doctor-login", "/onboarding", "/forgot-password",
+  "/pricing", "/for-doctors", "/for-institutions", "/therapist", "/resources"];
 
 interface SocketContextType {
   socket: Socket | null;
@@ -31,10 +36,12 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isTyping, setIsTyping] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const pathname = usePathname();
 
   useEffect(() => {
     const token = getToken();
-    if (!token) return;
+    // Skip Socket.io on public pages — saves ~100ms connection overhead
+    if (!token || PUBLIC_ROUTES.includes(pathname)) return;
 
     const newSocket = io(process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000", {
       auth: { token },

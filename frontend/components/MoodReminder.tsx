@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getToken } from "@/lib/storage";
 
 const REMINDER_KEY = "mindguard_reminder_time";
 const ICON = "/icon-192.svg";
@@ -14,11 +15,15 @@ export default function MoodReminder() {
 
   useEffect(() => {
     setMounted(true);
+    // Only show for logged-in users — prevents running on public pages
+    if (!getToken()) return;
     if (!("Notification" in window)) return;
     setPermission(Notification.permission);
     const alreadySaved = !!localStorage.getItem(REMINDER_KEY);
     if (Notification.permission !== "granted" && !alreadySaved) {
-      setShow(true);
+      // Delay by 3s so it doesn't block initial page render
+      const timer = setTimeout(() => setShow(true), 3000);
+      return () => clearTimeout(timer);
     }
   }, []);
 

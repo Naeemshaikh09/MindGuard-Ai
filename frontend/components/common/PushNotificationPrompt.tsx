@@ -1,22 +1,26 @@
 "use client";
 // Item 8: Push notification subscription UI
 import { useState, useEffect } from "react";
-import { Bell, BellOff, X } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { usePushNotification } from "@/hooks/usePushNotification";
 import { hapticLight } from "@/lib/haptic";
+import { getToken } from "@/lib/storage";
 
 export default function PushNotificationPrompt() {
   const { permission, subscribed, loading, subscribe } = usePushNotification();
   const [dismissed, setDismissed] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    setIsLoggedIn(!!getToken());
     const d = localStorage.getItem("push_prompt_dismissed");
     if (d) setDismissed(true);
   }, []);
 
-  if (!mounted) return null;
+  // Only show for logged-in users — prevents running on public pages like /doctor-login
+  if (!mounted || !isLoggedIn) return null;
   if (dismissed || subscribed || permission === "denied" || permission === "granted") return null;
 
   const handleDismiss = () => {
