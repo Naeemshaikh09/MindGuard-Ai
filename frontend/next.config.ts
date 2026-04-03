@@ -15,13 +15,21 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Common paths that bots/crawlers probe — redirect to home instead of 404
       { source: "/docs", destination: "/resources", permanent: false },
       { source: "/api-docs", destination: "/", permanent: false },
       { source: "/swagger", destination: "/", permanent: false },
       { source: "/wp-admin", destination: "/", permanent: false },
       { source: "/wp-login.php", destination: "/", permanent: false },
     ];
+  },
+  // Item 5: Next.js Image optimization — WebP/AVIF conversion, lazy loading
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "res.cloudinary.com" },
+      { protocol: "https", hostname: "*.cloudinary.com" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
+    formats: ["image/avif", "image/webp"],
   },
   poweredByHeader: false,
   allowedDevOrigins: ["192.168.1.46", "192.168.0.*", "10.0.0.*"],

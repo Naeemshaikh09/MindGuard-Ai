@@ -145,8 +145,10 @@ const require2FA = async (req, res, next) => {
     if (user?.role === 'admin' && !user?.twoFactorEnabled) {
       return res.status(403).json({
         success: false,
-        message: '2FA is required for admin accounts. Please set up 2FA in your settings.',
+        message: '2FA is required for admin accounts.',
         requires2FASetup: true,
+        setupUrl: '/settings#2fa',
+        hint: 'Go to Settings → Two-Factor Authentication → Enable 2FA, then try again.',
       });
     }
 

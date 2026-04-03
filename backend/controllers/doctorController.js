@@ -42,6 +42,8 @@ const getDoctors = async (req, res) => {
       return (b.rating || 0) - (a.rating || 0);
     }) : doctors;
 
+    // Cache doctor listings for 5 minutes (public, non-sensitive)
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json({
       success: true,
       data: { doctors: ranked, total, page: Number(page), totalPages: Math.ceil(total / Number(limit)) },
@@ -63,6 +65,8 @@ const getDoctorById = async (req, res) => {
       .sort('-createdAt').limit(10)
       .populate('userId', 'displayName avatar');
 
+    // Cache individual doctor profiles for 10 minutes
+    res.set('Cache-Control', 'public, max-age=600, stale-while-revalidate=120');
     return res.json({ success: true, data: { doctor, reviews } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

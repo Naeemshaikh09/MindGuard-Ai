@@ -7,6 +7,7 @@ import PageContainer from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
+import Image from "next/image";
 import { Star, Clock, Globe, Filter, Search, CheckCircle2, Video, MessageSquare, Phone } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -55,7 +56,14 @@ function DoctorsContent() {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ category: "", language: "", mode: "", sort: "rating" });
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const { t } = useLanguage();
+
+  // Item 19: Debounce search — wait 400ms before filtering
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 400);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const loadDoctors = useCallback(async () => {
     setLoading(true);
@@ -73,8 +81,8 @@ function DoctorsContent() {
 
   useEffect(() => { loadDoctors(); }, [loadDoctors]);
 
-  const filtered = search
-    ? doctors.filter(d => d.name.toLowerCase().includes(search.toLowerCase()) || d.specializations.some(s => s.toLowerCase().includes(search.toLowerCase())))
+  const filtered = debouncedSearch
+    ? doctors.filter(d => d.name.toLowerCase().includes(debouncedSearch.toLowerCase()) || d.specializations.some(s => s.toLowerCase().includes(debouncedSearch.toLowerCase())))
     : doctors;
 
   return (
@@ -148,7 +156,7 @@ function DoctorsContent() {
                   <div className="mb-3 flex items-start gap-3">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl gradient-brand text-xl text-white shadow-brand overflow-hidden">
                       {(doc as any).photo ? (
-                        <img src={(doc as any).photo} alt={doc.name} className="h-full w-full object-cover" onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                        <Image src={(doc as any).photo} alt={doc.name} width={48} height={48} className="h-full w-full object-cover rounded-xl" />
                       ) : doc.name.charAt(0)}
                     </div>
                     <div className="flex-1 min-w-0">

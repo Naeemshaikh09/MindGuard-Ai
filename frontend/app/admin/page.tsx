@@ -60,7 +60,13 @@ export default function AdminPage() {
 
   const loadStats = async () => {
     try { const res = await api.get("/admin/stats"); setStats(res.data.data); }
-    catch (e: any) { setError(e?.response?.data?.message || "Failed to load stats"); }
+    catch (e: any) {
+      if (e?.response?.data?.requires2FASetup) {
+        setError("Admin accounts require 2FA. Go to Settings → Two-Factor Authentication to enable it.");
+      } else {
+        setError(e?.response?.data?.message || "Failed to load stats");
+      }
+    }
     finally { setLoading(false); }
   };
 

@@ -1,5 +1,6 @@
 import { Mic } from "lucide-react";
 import EmotionBadge from "./EmotionBadge";
+import { chatTime } from "@/lib/timeAgo";
 
 type ChatBubbleProps = {
   role: "user" | "assistant";
@@ -47,7 +48,7 @@ export default function ChatBubble({ role, content, emotion, timestamp, isVoice 
         </div>
 
         <div className={`flex items-center gap-1.5 px-1 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
-          <span className="text-[10px] font-medium text-slate-400">{timestamp}</span>
+          <span className="text-[10px] font-medium text-slate-400">{chatTime(timestamp)}</span>
           {isVoice && (
             <span className="flex items-center gap-0.5 rounded-full bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-500">
               <Mic className="h-2.5 w-2.5" /> voice

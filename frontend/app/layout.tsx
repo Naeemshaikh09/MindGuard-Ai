@@ -3,10 +3,12 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { SocketProvider } from "@/context/SocketContext";
+import { ThemeProvider } from "@/context/ThemeContext";
 import PWARegister from "../components/PWARegister";
 import MoodReminder from "../components/MoodReminder";
 import BottomNav from "../components/layout/BottomNav";
 import { Toaster } from "sonner";
+import PushNotificationPrompt from "../components/common/PushNotificationPrompt";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -54,13 +56,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body style={{ fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
         <LanguageProvider>
+          <ThemeProvider>
           <SocketProvider>
             <PWARegister />
             <MoodReminder />
             <BottomNav />
+            <PushNotificationPrompt />
             {children}
             <Toaster position="bottom-right" richColors closeButton />
           </SocketProvider>
+          </ThemeProvider>
         </LanguageProvider>
       </body>
     </html>

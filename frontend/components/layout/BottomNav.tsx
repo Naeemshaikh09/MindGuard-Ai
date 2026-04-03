@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, MessageSquare, BookOpen, Calendar, MoreHorizontal } from "lucide-react";
-import { useState, useEffect } from "react";
+import { LayoutDashboard, MessageSquare, BookOpen, Calendar, MoreHorizontal, X } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { hapticLight } from "@/lib/haptic";
 
 const NAV_ITEMS = [
   { href: "/dashboard",  icon: LayoutDashboard, label: "Home" },
@@ -13,24 +14,48 @@ const NAV_ITEMS = [
 ];
 
 const MORE_ITEMS = [
-  { href: "/progress",   label: "My Progress",  emoji: "📈" },
-  { href: "/assessment", label: "Assessment",   emoji: "🧠" },
-  { href: "/vent",       label: "Vent Space",   emoji: "💭" },
-  { href: "/meditation", label: "Meditate",     emoji: "🧘" },
-  { href: "/groups",     label: "Groups",       emoji: "👥" },
-  { href: "/forum",      label: "Forum",        emoji: "💬" },
-  { href: "/doctors",    label: "Therapists",   emoji: "🩺" },
-  { href: "/upgrade",    label: "Upgrade",      emoji: "⚡" },
+  { href: "/progress",   label: "My Progress",  emoji: "📈", desc: "Charts & trends" },
+  { href: "/assessment", label: "Assessment",   emoji: "🧠", desc: "PHQ-9 & GAD-7" },
+  { href: "/vent",       label: "Vent Space",   emoji: "💭", desc: "Just say it" },
+  { href: "/meditation", label: "Meditate",     emoji: "🧘", desc: "Pranayama & Yoga" },
+  { href: "/groups",     label: "Groups",       emoji: "👥", desc: "Peer support" },
+  { href: "/forum",      label: "Forum",        emoji: "💬", desc: "Community" },
+  { href: "/doctors",    label: "Therapists",   emoji: "🩺", desc: "Book a session" },
+  { href: "/upgrade",    label: "Upgrade",      emoji: "⚡", desc: "Plus & Care plans" },
 ];
 
 export default function BottomNav() {
   const pathname = usePathname();
   const [showMore, setShowMore] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const startY = useRef(0);
+  const currentY = useRef(0);
 
   useEffect(() => { setMounted(true); }, []);
 
-  // Don't render until mounted — prevents SSR/client hydration mismatch
+  // Close on route change
+  useEffect(() => { setShowMore(false); }, [pathname]);
+
+  // Touch swipe down to close
+  const handleTouchStart = (e: React.TouchEvent) => {
+    startY.current = e.touches[0].clientY;
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    currentY.current = e.touches[0].clientY;
+    const diff = currentY.current - startY.current;
+    if (diff > 0 && sheetRef.current) {
+      sheetRef.current.style.transform = `translateY(${diff}px)`;
+    }
+  };
+  const handleTouchEnd = () => {
+    const diff = currentY.current - startY.current;
+    if (diff > 80) {
+      setShowMore(false);
+    }
+    if (sheetRef.current) sheetRef.current.style.transform = "";
+  };
+
   if (!mounted) return null;
 
   const hideOn = [
@@ -46,14 +71,15 @@ export default function BottomNav() {
   return (
     <>
       {/* Bottom nav — mobile only */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl lg:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl lg:hidden safe-area-bottom">
         <div className="flex items-center justify-around px-2 py-2">
           {NAV_ITEMS.map(item => {
             const Icon = item.icon;
             const active = isActive(item.href);
             return (
               <Link key={item.href} href={item.href}
-                className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all ${active ? "text-primary" : "text-slate-400 hover:text-slate-600"}`}>
+                onClick={() => hapticLight()}
+                className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${active ? "text-primary" : "text-slate-400"}`}>
                 <Icon className={`h-5 w-5 ${active ? "stroke-[2.5]" : "stroke-2"}`} />
                 <span className="text-[10px]" style={{ fontWeight: active ? 700 : 500 }}>{item.label}</span>
               </Link>
@@ -61,35 +87,58 @@ export default function BottomNav() {
           })}
 
           {/* More button */}
-          <button onClick={() => setShowMore(o => !o)}
-            className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all ${showMore ? "text-primary" : "text-slate-400 hover:text-slate-600"}`}>
+          <button onClick={() => { hapticLight(); setShowMore(o => !o); }}
+            className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${showMore ? "text-primary" : "text-slate-400"}`}>
             <MoreHorizontal className="h-5 w-5 stroke-2" />
             <span className="text-[10px]" style={{ fontWeight: 500 }}>More</span>
           </button>
         </div>
       </nav>
 
-      {/* More drawer */}
+      {/* Bottom sheet overlay */}
       {showMore && (
-        <>
-          <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setShowMore(false)} />
-          <div className="fixed bottom-16 left-0 right-0 z-40 rounded-t-2xl border-t border-slate-200 bg-white p-4 lg:hidden shadow-xl">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-xs text-slate-500 uppercase tracking-wider" style={{ fontWeight: 600 }}>More</p>
-              <button onClick={() => setShowMore(false)} className="text-slate-400 hover:text-slate-600 text-lg leading-none">×</button>
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              {MORE_ITEMS.map(item => (
-                <Link key={item.href} href={item.href} onClick={() => setShowMore(false)}
-                  className={`flex flex-col items-center gap-1.5 rounded-xl p-3 text-center transition-all hover:bg-slate-50 ${isActive(item.href) ? "bg-primary/5" : ""}`}>
-                  <span className="text-xl">{item.emoji}</span>
-                  <span className="text-[10px] text-slate-600" style={{ fontWeight: 500 }}>{item.label}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </>
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          onClick={() => setShowMore(false)}
+          style={{ background: "rgba(0,0,0,0.4)" }}
+        />
       )}
+
+      {/* Bottom sheet — swipeable */}
+      <div
+        ref={sheetRef}
+        className={`fixed bottom-0 left-0 right-0 z-50 rounded-t-3xl bg-white shadow-2xl lg:hidden transition-transform duration-300 ${showMore ? "translate-y-0" : "translate-y-full"}`}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        {/* Drag handle */}
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="h-1 w-10 rounded-full bg-slate-200" />
+        </div>
+
+        <div className="px-4 pb-2 flex items-center justify-between">
+          <p className="text-xs text-slate-500 uppercase tracking-wider" style={{ fontWeight: 600 }}>More</p>
+          <button onClick={() => setShowMore(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-4 gap-1 px-3 pb-6">
+          {MORE_ITEMS.map(item => (
+            <Link key={item.href} href={item.href}
+              onClick={() => { hapticLight(); setShowMore(false); }}
+              className={`flex flex-col items-center gap-1 rounded-2xl p-3 text-center transition-all active:scale-95 ${isActive(item.href) ? "bg-primary/8" : "hover:bg-slate-50"}`}>
+              <span className="text-2xl">{item.emoji}</span>
+              <span className="text-[10px] text-slate-700 leading-tight" style={{ fontWeight: 600 }}>{item.label}</span>
+              <span className="text-[9px] text-slate-400 leading-tight hidden sm:block">{item.desc}</span>
+            </Link>
+          ))}
+        </div>
+
+        {/* Safe area spacer */}
+        <div className="h-safe-bottom" />
+      </div>
 
       {/* Spacer so content isn't hidden behind bottom nav on mobile */}
       <div className="h-16 lg:hidden" />

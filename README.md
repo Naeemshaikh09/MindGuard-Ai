@@ -68,6 +68,32 @@ cd backend
 node utils/atlasSetup.js
 ```
 
+## Mobile App (Capacitor)
+
+To build for Android/iOS App Store:
+```bash
+cd frontend
+
+# Install Capacitor
+npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios
+
+# Build Next.js as static export first
+npm run build
+
+# Initialize Capacitor (already configured in capacitor.config.ts)
+npx cap sync
+
+# Add platforms
+npx cap add android
+npx cap add ios
+
+# Open in Android Studio / Xcode
+npx cap open android
+npx cap open ios
+```
+
+> Note: Set `output: 'export'` in next.config.ts for static export, or use a live server URL in capacitor.config.ts for development.
+
 ## Security Notes
 
 - Never commit `.env` files

@@ -12,6 +12,7 @@ import {
   MessageSquare, AlertTriangle, Sparkles
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { timeAgo } from "@/lib/timeAgo";
 
 type Notification = {
   _id: string; type: string; title: string; message: string;
@@ -86,9 +87,15 @@ export default function NotificationsPage() {
               <div className="space-y-3">{[1,2,3,4].map(i => <div key={i} className="card h-16 skeleton" />)}</div>
             ) : notifications.length === 0 ? (
               <div className="card p-12 text-center">
-                <Bell className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                <p className="text-sm text-slate-400">{t("notif.empty")}</p>
-                <p className="text-xs text-slate-400 mt-1">You'll see booking confirmations, session summaries, and AI check-ins here.</p>
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100">
+                  <Bell className="h-8 w-8 text-slate-300" />
+                </div>
+                <p className="text-sm text-slate-700 mb-1" style={{ fontWeight: 700 }}>{t("notif.empty")}</p>
+                <p className="text-xs text-slate-400 mb-5">Booking confirmations, session summaries, and AI check-ins will appear here.</p>
+                <div className="flex flex-col gap-2 items-center">
+                  <a href="/chat" className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>Start a chat →</a>
+                  <a href="/assessment" className="text-xs text-slate-400 hover:text-slate-600">Take an assessment</a>
+                </div>
               </div>
             ) : (
               <div className="space-y-2">
@@ -106,9 +113,7 @@ export default function NotificationsPage() {
                           {!n.isRead && <span className="h-2 w-2 rounded-full bg-primary shrink-0" />}
                         </div>
                         <p className="text-xs text-slate-500 leading-relaxed">{n.message}</p>
-                        <p className="text-[10px] text-slate-400 mt-1">
-                          {new Date(n.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                        </p>
+                        <p className="text-[10px] text-slate-400 mt-1">{timeAgo(n.createdAt)}</p>
                       </div>
                       {n.link && (
                         <Link href={n.link} className="shrink-0 text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>

@@ -77,4 +77,61 @@ const cancelSub = async (req, res) => {
   }
 };
 
-module.exports = { getMySub, upgradePlan, cancelSub };
+module.exports = { getMySub, upgradePlan, cancelSub, razorpayWebhook };
+
+// ─── POST /api/subscription/webhook ──────────────────────────────────────────
+// Item 13: Razorpay webhook for subscription renewal/failure
+async function razorpayWebhook(req, res) {
+  try {
+    const crypto = require('crypto');
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+
+    // Verify webhook signature
+    if (secret) {
+      const signature = req.headers['x-razorpay-signature'];
+      const body = JSON.stringify(req.body);
+      const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
+      if (signature !== expected) {
+        return res.status(400).json({ success: false, message: 'Invalid signature' });
+      }
+    }
+
+    const { event, payload } = req.body;
+    const logger = require('../utils/logger');
+    logger.info('Razorpay webhook: ' + event);
+
+    if (event === 'subscription.activated' || event === 'subscription.charged') {
+      const subId = payload?.subscription?.entity?.id;
+      if (subId) {
+        await Subscription.findOneAndUpdate(
+          { razorpaySubscriptionId: subId },
+          { status: 'active', lastRenewedAt: new Date() }
+        );
+      }
+    }
+
+    if (event === 'subscription.halted' || event === 'subscription.cancelled') {
+      const subId = payload?.subscription?.entity?.id;
+      if (subId) {
+        await Subscription.findOneAndUpdate(
+          { razorpaySubscriptionId: subId },
+          { status: 'cancelled' }
+        );
+      }
+    }
+
+    if (event === 'payment.failed') {
+      const subId = payload?.payment?.entity?.subscription_id;
+      if (subId) {
+        await Subscription.findOneAndUpdate(
+          { razorpaySubscriptionId: subId },
+          { status: 'past_due' }
+        );
+      }
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

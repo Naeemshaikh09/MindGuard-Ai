@@ -10,12 +10,8 @@ import Link from "next/link";
 import { Calendar, Clock, Video, Phone, MessageSquare, CheckCircle2, XCircle, AlertCircle, Star, RefreshCw } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { useLanguage } from "@/context/LanguageContext";
-
-type _BookingUnused = {
-  _id: string; date: string; time: string; duration: number; mode: string;
-  amount: number; status: string; paymentStatus: string; sessionLink: string; invoiceId: string;
-  doctorId: { _id: string; name: string; category: string; degree: string };
-};
+import SessionJoinButton from "@/components/bookings/SessionJoinButton";
+import { hapticLight, hapticSuccess, hapticError } from "@/lib/haptic";
 
 // ─── Reschedule Button ────────────────────────────────────────────────────────
 function RescheduleButton({ bookingId, doctorId, onRescheduled }: { bookingId: string; doctorId?: string; onRescheduled: () => void }) {
@@ -193,9 +189,11 @@ export default function BookingsPage() {
     setCancelling(id);
     try {
       const res = await api.put(`/bookings/${id}/cancel`, { reason: "User cancelled" });
+      hapticSuccess();
       toast.success(res.data.message);
       load();
     } catch (e: any) {
+      hapticError();
       toast.error(e?.response?.data?.message || "Failed to cancel. Please try again.");
     } finally { setCancelling(null); }
   };
@@ -233,9 +231,21 @@ export default function BookingsPage() {
               <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-28 skeleton" />)}</div>
             ) : bookings.length === 0 ? (
               <div className="card p-10 text-center">
-                <p className="text-sm text-slate-400 mb-3">No sessions found.</p>
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100">
+                  <Calendar className="h-8 w-8 text-slate-300" />
+                </div>
+                <p className="text-sm text-slate-700 mb-1" style={{ fontWeight: 700 }}>
+                  {filter === "all" ? "No sessions yet" : `No ${filter} sessions`}
+                </p>
+                <p className="text-xs text-slate-400 mb-5">
+                  {filter === "all"
+                    ? "Book your first therapy session with a verified therapist."
+                    : `You don't have any ${filter} sessions.`}
+                </p>
                 <Link href="/doctors">
-                  <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0" style={{ fontWeight: 700 }}>Find a Therapist</Button>
+                  <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0" style={{ fontWeight: 700 }}>
+                    Find a Therapist →
+                  </Button>
                 </Link>
               </div>
             ) : (
@@ -263,14 +273,7 @@ export default function BookingsPage() {
                       <div className="flex flex-col gap-2 shrink-0">
                         {b.status === "upcoming" && (
                           <>
-                            {/* Check if session date has passed */}
-                            {new Date(`${b.date}T${b.time}`) > new Date() ? (
-                              <a href={b.sessionLink} target="_blank" rel="noopener noreferrer">
-                                <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>{t("book.join")}</Button>
-                              </a>
-                            ) : (
-                              <span className="text-[10px] text-slate-400">Session expired</span>
-                            )}
+                            <SessionJoinButton date={b.date} time={b.time} sessionLink={b.sessionLink} />
                             <RescheduleButton bookingId={b._id} doctorId={b.doctorId?._id} onRescheduled={load} />
                             <Link href={`/bookings/${b._id}/intake`}>
                               <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>

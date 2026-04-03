@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import TwoFactorSetup from "@/components/settings/TwoFactorSetup";
+import PhotoUpload from "@/components/doctor/PhotoUpload";
 
 type Session = {
   _id: string; date: string; time: string; duration: number; mode: string;
@@ -147,11 +148,18 @@ export default function DoctorDashboardPage() {
         <div className="py-6 space-y-5">
           {/* Header */}
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>
-                {doctor ? `Dr. ${doctor.name}` : "Doctor Dashboard"}
-              </h1>
-              <p className="text-xs text-slate-500 capitalize">{doctor?.category?.replace("_", " ")} · {doctor?.verificationStatus}</p>
+            <div className="flex items-center gap-3">
+              <PhotoUpload
+                currentPhoto={doctor?.photo}
+                doctorName={doctor?.name || "D"}
+                onUploaded={(url) => setDashboard((d: any) => d ? { ...d, doctor: { ...d.doctor, photo: url } } : d)}
+              />
+              <div>
+                <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>
+                  {doctor ? `Dr. ${doctor.name}` : "Doctor Dashboard"}
+                </h1>
+                <p className="text-xs text-slate-500 capitalize">{doctor?.category?.replace("_", " ")} · {doctor?.verificationStatus}</p>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               {doctor?.isVerified && (

@@ -1,7 +1,7 @@
 "use client";
+// Item 18: Onboarding progress persistence — saves step to localStorage
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import PageContainer from "@/components/layout/PageContainer";
 import WelcomeCard from "@/components/onboarding/WelcomeCard";
@@ -10,9 +10,32 @@ import ProfileSetup from "@/components/onboarding/ProfileSetup";
 import OnboardingExtended from "@/components/onboarding/OnboardingExtended";
 
 const STEPS = ["Welcome", "Privacy", "Profile", "Your Needs", "Preferences"];
+const STORAGE_KEY = "onboarding_step";
 
 export default function OnboardingPage() {
   const [step, setStep] = useState(1);
+  const [mounted, setMounted] = useState(false);
+
+  // Restore progress on mount
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      const n = parseInt(saved, 10);
+      if (n >= 1 && n <= STEPS.length) setStep(n);
+    }
+    setMounted(true);
+  }, []);
+
+  const goTo = (n: number) => {
+    setStep(n);
+    localStorage.setItem(STORAGE_KEY, String(n));
+  };
+
+  const finish = () => {
+    localStorage.removeItem(STORAGE_KEY);
+  };
+
+  if (!mounted) return null;
 
   return (
     <main className="min-h-screen bg-slate-50/50">
@@ -34,11 +57,11 @@ export default function OnboardingPage() {
             </div>
           </div>
 
-          {step === 1 && <WelcomeCard onNext={() => setStep(2)} />}
-          {step === 2 && <ConsentCard onBack={() => setStep(1)} onNext={() => setStep(3)} />}
-          {step === 3 && <ProfileSetup onBack={() => setStep(2)} onNext={() => setStep(4)} />}
-          {step === 4 && <OnboardingExtended step={4} onBack={() => setStep(3)} onNext={() => setStep(5)} />}
-          {step === 5 && <OnboardingExtended step={5} onBack={() => setStep(4)} onNext={() => {}} />}
+          {step === 1 && <WelcomeCard onNext={() => goTo(2)} />}
+          {step === 2 && <ConsentCard onBack={() => goTo(1)} onNext={() => goTo(3)} />}
+          {step === 3 && <ProfileSetup onBack={() => goTo(2)} onNext={() => goTo(4)} />}
+          {step === 4 && <OnboardingExtended step={4} onBack={() => goTo(3)} onNext={() => goTo(5)} />}
+          {step === 5 && <OnboardingExtended step={5} onBack={() => goTo(4)} onNext={finish} />}
         </PageContainer>
       </section>
     </main>
