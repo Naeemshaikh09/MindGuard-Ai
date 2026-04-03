@@ -1,0 +1,324 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Navbar from "@/components/layout/Navbar";
+import PageContainer from "@/components/layout/PageContainer";
+import AuthGuard from "@/components/auth/AuthGuard";
+import { Button } from "@/components/ui/button";
+import api from "@/lib/api";
+import Link from "next/link";
+import { Calendar, Clock, Video, Phone, MessageSquare, CheckCircle2, XCircle, AlertCircle, Star, RefreshCw } from "lucide-react";
+import { toast } from "@/lib/toast";
+import { useLanguage } from "@/context/LanguageContext";
+
+type _BookingUnused = {
+  _id: string; date: string; time: string; duration: number; mode: string;
+  amount: number; status: string; paymentStatus: string; sessionLink: string; invoiceId: string;
+  doctorId: { _id: string; name: string; category: string; degree: string };
+};
+
+// ─── Reschedule Button ────────────────────────────────────────────────────────
+function RescheduleButton({ bookingId, doctorId, onRescheduled }: { bookingId: string; doctorId?: string; onRescheduled: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [slots, setSlots] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!date || !doctorId) return;
+    api.get(`/doctors/${doctorId}/slots?date=${date}`).then(r => setSlots(r.data.data.slots || [])).catch(() => {});
+  }, [date, doctorId]);
+
+  const handleReschedule = async () => {
+    if (!date || !time) return;
+    setSaving(true);
+    try {
+      await api.put(`/bookings/${bookingId}/reschedule`, { date, time });
+      toast.success("Session rescheduled successfully!");
+      setOpen(false);
+      onRescheduled();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Reschedule failed.");
+    } finally { setSaving(false); }
+  };
+
+  if (!open) return (
+    <Button size="sm" variant="outline" onClick={() => setOpen(true)}
+      className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
+      <RefreshCw className="h-3 w-3 mr-1" /> Reschedule
+    </Button>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+        <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 800 }}>Reschedule Session</p>
+        <div className="space-y-3 mb-5">
+          <div>
+            <label className="mb-1 block text-xs text-slate-600" style={{ fontWeight: 600 }}>New Date</label>
+            <input type="date" value={date} onChange={e => { setDate(e.target.value); setTime(""); }}
+              min={new Date().toISOString().split("T")[0]}
+              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+          </div>
+          {slots.length > 0 && (
+            <div>
+              <label className="mb-1 block text-xs text-slate-600" style={{ fontWeight: 600 }}>New Time</label>
+              <div className="flex flex-wrap gap-2">
+                {slots.map(s => (
+                  <button key={s} onClick={() => setTime(s)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs transition-all ${time === s ? "border-primary bg-primary/5 text-primary" : "border-slate-200 bg-white text-slate-600"}`}
+                    style={{ fontWeight: time === s ? 700 : 500 }}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex gap-3">
+          <Button onClick={handleReschedule} disabled={!date || !time || saving}
+            className="flex-1 h-9 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+            {saving ? "Saving..." : "Confirm"}
+          </Button>
+          <Button variant="outline" onClick={() => setOpen(false)} className="h-9 rounded-xl px-4 text-sm border-slate-200" style={{ fontWeight: 600 }}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Review Modal ─────────────────────────────────────────────────────────────
+function ReviewModal({ doctorId, doctorName, onClose }: { doctorId: string; doctorName: string; onClose: () => void }) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!rating) { toast.error("Please select a rating."); return; }
+    setSubmitting(true);
+    try {
+      await api.post(`/doctors/${doctorId}/review`, { rating, comment, isAnonymous: true });
+      toast.success("Review submitted! Thank you.");
+      onClose();
+    } catch { toast.error("Failed to submit review."); }
+    finally { setSubmitting(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+        <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 800 }}>Rate your session</p>
+        <p className="text-xs text-slate-500 mb-4">with {doctorName}</p>
+        <div className="flex gap-2 mb-4">
+          {[1,2,3,4,5].map(s => (
+            <button key={s} onClick={() => setRating(s)}>
+              <Star className={`h-7 w-7 transition-colors ${s <= rating ? "fill-amber-400 text-amber-400" : "text-slate-200 hover:text-amber-300"}`} />
+            </button>
+          ))}
+        </div>
+        <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3}
+          placeholder="Share your experience (optional)..."
+          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-primary resize-none mb-4" />
+        <div className="flex gap-3">
+          <Button onClick={handleSubmit} disabled={submitting || !rating}
+            className="flex-1 h-9 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+            {submitting ? "Submitting..." : "Submit Review"}
+          </Button>
+          <Button variant="outline" onClick={onClose} className="h-9 rounded-xl px-4 text-sm border-slate-200" style={{ fontWeight: 600 }}>
+            Skip
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type BookingItem = {
+  _id: string; date: string; time: string; duration: number; mode: string;
+  amount: number; status: string; paymentStatus: string; sessionLink: string; invoiceId: string;
+  doctorId: { _id: string; name: string; category: string; degree: string };
+};
+
+const STATUS_STYLE: Record<string, string> = {
+  upcoming: "bg-blue-50 text-blue-700 border-blue-200",
+  completed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  cancelled: "bg-red-50 text-red-700 border-red-200",
+  in_progress: "bg-amber-50 text-amber-700 border-amber-200",
+};
+
+const STATUS_ICON: Record<string, React.ReactNode> = {
+  upcoming: <Clock className="h-3 w-3" />,
+  completed: <CheckCircle2 className="h-3 w-3" />,
+  cancelled: <XCircle className="h-3 w-3" />,
+  in_progress: <AlertCircle className="h-3 w-3" />,
+};
+
+const MODE_ICON: Record<string, React.ReactNode> = {
+  video: <Video className="h-3.5 w-3.5" />, audio: <Phone className="h-3.5 w-3.5" />, chat: <MessageSquare className="h-3.5 w-3.5" />,
+};
+
+export default function BookingsPage() {
+  const [bookings, setBookings] = useState<BookingItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState("all");
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [reviewFor, setReviewFor] = useState<{ doctorId: string; doctorName: string } | null>(null);
+  const { t } = useLanguage();
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const params = filter !== "all" ? `?status=${filter}` : "";
+      const res = await api.get(`/bookings/my${params}`);
+      setBookings(res.data.data.bookings || []);
+    } catch { /* silent */ }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, [filter]);
+
+  const handleCancel = async (id: string, date: string, time: string) => {
+    const sessionDateTime = new Date(`${date}T${time}:00`);
+    const hoursUntil = (sessionDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
+    const within24h = hoursUntil < 24 && hoursUntil > 0;
+
+    const confirmMsg = within24h
+      ? "⚠️ This session is within 24 hours. Cancellation will NOT be refunded per our policy. Cancel anyway?"
+      : "Cancel this session? You'll receive a full refund within 5-7 business days.";
+
+    if (!confirm(confirmMsg)) return;
+    setCancelling(id);
+    try {
+      const res = await api.put(`/bookings/${id}/cancel`, { reason: "User cancelled" });
+      toast.success(res.data.message);
+      load();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Failed to cancel. Please try again.");
+    } finally { setCancelling(null); }
+  };
+
+  return (
+    <AuthGuard>
+      <main className="min-h-screen bg-slate-50/50 pb-16">
+        <Navbar />
+        <PageContainer>
+          <div className="py-6">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>My Sessions</h1>
+                <p className="text-xs text-slate-500">All your therapy session bookings</p>
+              </div>
+              <Link href="/doctors">
+                <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                  Book New Session
+                </Button>
+              </Link>
+            </div>
+
+            {/* Filter tabs */}
+            <div className="mb-4 flex gap-2">
+              {["all", "upcoming", "completed", "cancelled"].map(f => (
+                <button key={f} onClick={() => setFilter(f)}
+                  className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${filter === f ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                  style={{ fontWeight: filter === f ? 700 : 500 }}>
+                  {f === "upcoming" ? t("book.upcoming") : f === "completed" ? t("book.completed") : f === "cancelled" ? t("book.cancelled") : f}
+                </button>
+              ))}
+            </div>
+
+            {loading ? (
+              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-28 skeleton" />)}</div>
+            ) : bookings.length === 0 ? (
+              <div className="card p-10 text-center">
+                <p className="text-sm text-slate-400 mb-3">No sessions found.</p>
+                <Link href="/doctors">
+                  <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0" style={{ fontWeight: 700 }}>Find a Therapist</Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {bookings.map(b => (
+                  <div key={b._id} className="card p-5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="mb-2 flex items-center gap-2 flex-wrap">
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{b.doctorId?.name || "Doctor"}</p>
+                          <span className="text-xs text-slate-400 capitalize">{b.doctorId?.category?.replace("_", " ")}</span>
+                          <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] capitalize ${STATUS_STYLE[b.status] || "bg-slate-50 text-slate-600 border-slate-200"}`} style={{ fontWeight: 600 }}>
+                            {STATUS_ICON[b.status]} {b.status.replace("_", " ")}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+                          <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {b.date}</span>
+                          <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {b.time} · {b.duration}min</span>
+                          <span className="flex items-center gap-1 capitalize">{MODE_ICON[b.mode]} {b.mode}</span>
+                          <span className="text-slate-900" style={{ fontWeight: 700 }}>₹{b.amount}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2 shrink-0">
+                        {b.status === "upcoming" && (
+                          <>
+                            {/* Check if session date has passed */}
+                            {new Date(`${b.date}T${b.time}`) > new Date() ? (
+                              <a href={b.sessionLink} target="_blank" rel="noopener noreferrer">
+                                <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>{t("book.join")}</Button>
+                              </a>
+                            ) : (
+                              <span className="text-[10px] text-slate-400">Session expired</span>
+                            )}
+                            <RescheduleButton bookingId={b._id} doctorId={b.doctorId?._id} onRescheduled={load} />
+                            <Link href={`/bookings/${b._id}/intake`}>
+                              <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
+                                Intake
+                              </Button>
+                            </Link>
+                            <Link href={`/bookings/${b._id}/messages`}>
+                              <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
+                                <MessageSquare className="h-3 w-3 mr-1" /> Msg
+                              </Button>
+                            </Link>
+                            <Button size="sm" variant="outline" onClick={() => handleCancel(b._id, b.date, b.time)} disabled={cancelling === b._id}
+                              className="h-7 rounded-lg px-3 text-[10px] border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                              {cancelling === b._id ? t("common.loading") : t("book.cancel")}
+                            </Button>
+                          </>
+                        )}
+                        {b.status === "completed" && (
+                          <>
+                            <Link href={`/bookings/${b._id}/summary`}>
+                              <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 600 }}>Summary</Button>
+                            </Link>
+                            <Link href={`/bookings/${b._id}/invoice`}>
+                              <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Invoice</Button>
+                            </Link>
+                            <Button size="sm" variant="outline"
+                              onClick={() => setReviewFor({ doctorId: b.doctorId?._id || "", doctorName: b.doctorId?.name || "Doctor" })}
+                              className="h-7 rounded-lg px-3 text-[10px] border-amber-200 text-amber-600 hover:bg-amber-50" style={{ fontWeight: 600 }}>
+                              <Star className="h-3 w-3 mr-1" /> Rate
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </PageContainer>
+      </main>
+      {reviewFor && (
+        <ReviewModal
+          doctorId={reviewFor.doctorId}
+          doctorName={reviewFor.doctorName}
+          onClose={() => setReviewFor(null)}
+        />
+      )}
+    </AuthGuard>
+  );
+}

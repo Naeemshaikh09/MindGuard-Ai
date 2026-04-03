@@ -1,0 +1,627 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Navbar from "@/components/layout/Navbar";
+import PageContainer from "@/components/layout/PageContainer";
+import { Button } from "@/components/ui/button";
+import api from "@/lib/api";
+import Link from "next/link";
+import { toast } from "@/lib/toast";
+import {
+  Calendar, Clock, Users, IndianRupee, FileText, CheckCircle2,
+  AlertTriangle, Star, TrendingUp, Video, Phone, MessageSquare,
+  ChevronRight, BarChart2, Settings, Flag, ShieldCheck
+} from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import TwoFactorSetup from "@/components/settings/TwoFactorSetup";
+
+type Session = {
+  _id: string; date: string; time: string; duration: number; mode: string;
+  amount: number; status: string; sessionLink: string;
+  userId?: { displayName: string; avatar: string; currentRiskLevel: string };
+};
+type Patient = {
+  user: { _id: string; displayName: string; avatar: string; currentRiskLevel: string; wellnessScore: number };
+  sessionCount: number; lastSession: string; totalSpent: number;
+};
+type Earnings = {
+  monthly: { month: string; sessions: number; gross: number; net: number }[];
+  totalNet: number; totalGross: number; commissionRate: string;
+  payoutStatus: string; payoutCycle: string; bankDetailsAdded: boolean;
+};
+
+const MODE_ICON: Record<string, React.ReactNode> = {
+  video: <Video className="h-3 w-3" />,
+  audio: <Phone className="h-3 w-3" />,
+  chat: <MessageSquare className="h-3 w-3" />,
+};
+const RISK_COLOR: Record<string, string> = {
+  low: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  moderate: "bg-amber-50 text-amber-700 border-amber-200",
+  high: "bg-orange-50 text-orange-700 border-orange-200",
+  critical: "bg-red-50 text-red-700 border-red-200",
+};
+
+// SOAP Notes modal
+function NotesModal({ bookingId, onClose }: { bookingId: string; onClose: () => void }) {
+  const [notes, setNotes] = useState({ subjective: "", objective: "", assessment: "", plan: "" });
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.put(`/sessions/${bookingId}/doctor-notes`, notes);
+      setSaved(true);
+      setTimeout(onClose, 1200);
+    } catch { toast.error("Failed to save notes."); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+      <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <p className="text-sm text-slate-900" style={{ fontWeight: 800 }}>SOAP Notes</p>
+          <button onClick={onClose} className="text-xs text-slate-400 hover:text-slate-600">✕</button>
+        </div>
+        <div className="space-y-3 mb-5">
+          {(["subjective", "objective", "assessment", "plan"] as const).map(f => (
+            <div key={f}>
+              <label className="block text-[10px] text-slate-500 uppercase tracking-wider mb-1" style={{ fontWeight: 600 }}>
+                {f === "subjective" ? "S — Subjective" : f === "objective" ? "O — Objective" : f === "assessment" ? "A — Assessment" : "P — Plan"}
+              </label>
+              <textarea rows={2} value={notes[f]} onChange={e => setNotes(n => ({ ...n, [f]: e.target.value }))}
+                placeholder={f === "subjective" ? "Patient's reported feelings..." : f === "objective" ? "Observable behaviors..." : f === "assessment" ? "Clinical impression..." : "Treatment plan..."}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none focus:border-primary resize-none" />
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-3">
+          <Button onClick={save} disabled={saving}
+            className="flex-1 h-9 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+            {saving ? "Saving..." : saved ? "✓ Saved!" : "Save Notes"}
+          </Button>
+          <Button onClick={onClose} variant="outline" className="h-9 rounded-xl px-4 text-sm border-slate-200" style={{ fontWeight: 600 }}>Cancel</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const TABS = ["overview", "sessions", "patients", "earnings", "availability", "security"] as const;
+type Tab = typeof TABS[number];
+
+export default function DoctorDashboardPage() {
+  const [tab, setTab] = useState<Tab>("overview");
+  const [dashboard, setDashboard] = useState<any>(null);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [earnings, setEarnings] = useState<Earnings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [sessionFilter, setSessionFilter] = useState("upcoming");
+  const [notesFor, setNotesFor] = useState<string | null>(null);
+  const [completeness, setCompleteness] = useState<{ score: number; missing: string[] } | null>(null);
+  const [twoFAEnabled, setTwoFAEnabled] = useState(false);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await api.get("/doctor/dashboard");
+        setDashboard(res.data.data);
+        // Load completeness score
+        const doctorId = res.data.data?.doctor?._id;
+        if (doctorId) {
+          api.get(`/doctors/${doctorId}/completeness`)
+            .then(r => setCompleteness(r.data.data))
+            .catch(() => {});
+        }
+        // Load 2FA status
+        api.get('/2fa/status').then(r => setTwoFAEnabled(r.data.data.enabled)).catch(() => {});
+      } catch { /* silent */ }
+      finally { setLoading(false); }
+    };
+    load();
+  }, []);
+
+  useEffect(() => {
+    if (tab === "sessions") {
+      api.get(`/doctor/sessions?status=${sessionFilter}`).then(r => setSessions(r.data.data.sessions || [])).catch(() => {});
+    }
+    if (tab === "patients") {
+      api.get("/doctor/patients").then(r => setPatients(r.data.data.patients || [])).catch(() => {});
+    }
+    if (tab === "earnings") {
+      api.get("/doctor/earnings").then(r => setEarnings(r.data.data)).catch(() => {});
+    }
+  }, [tab, sessionFilter]);
+
+  const stats = dashboard?.stats;
+  const doctor = dashboard?.doctor;
+
+  return (
+    <main className="min-h-screen bg-slate-50/50 pb-16">
+      <Navbar />
+      <PageContainer>
+        <div className="py-6 space-y-5">
+          {/* Header */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>
+                {doctor ? `Dr. ${doctor.name}` : "Doctor Dashboard"}
+              </h1>
+              <p className="text-xs text-slate-500 capitalize">{doctor?.category?.replace("_", " ")} · {doctor?.verificationStatus}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {doctor?.isVerified && (
+                <div className="flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  <span className="text-xs text-emerald-700" style={{ fontWeight: 600 }}>Verified</span>
+                </div>
+              )}
+              <div className="flex items-center gap-1 text-xs text-amber-600">
+                <Star className="h-3.5 w-3.5 fill-amber-400 stroke-amber-400" />
+                <span style={{ fontWeight: 700 }}>{doctor?.rating || "—"}</span>
+                <span className="text-slate-400">({doctor?.reviewCount || 0})</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-1 overflow-x-auto pb-1">
+            {TABS.map(t => (
+              <button key={t} onClick={() => setTab(t)}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs capitalize transition-all ${tab === t ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                style={{ fontWeight: tab === t ? 700 : 500 }}>
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {loading ? (
+            <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-24 skeleton" />)}</div>
+          ) : (
+            <>
+              {/* OVERVIEW TAB */}
+              {tab === "overview" && stats && (
+                <div className="space-y-4">
+                  {/* Stats grid */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {[
+                      { label: "Today's Sessions", value: stats.todaySessions, icon: Calendar, color: "bg-blue-50 text-blue-600" },
+                      { label: "Upcoming", value: stats.upcomingSessions, icon: Clock, color: "bg-violet-50 text-violet-600" },
+                      { label: "Completed", value: stats.completedSessions, icon: CheckCircle2, color: "bg-emerald-50 text-emerald-600" },
+                      { label: "Total Patients", value: stats.totalSessions, icon: Users, color: "bg-indigo-50 text-indigo-600" },
+                      { label: "Pending Notes", value: stats.pendingNotes, icon: FileText, color: "bg-amber-50 text-amber-600" },
+                      { label: "Net Earnings", value: `₹${stats.totalEarnings.toLocaleString()}`, icon: IndianRupee, color: "bg-emerald-50 text-emerald-600" },
+                    ].map((s, i) => {
+                      const Icon = s.icon;
+                      return (
+                        <div key={i} className="card p-4">
+                          <div className={`mb-2 flex h-8 w-8 items-center justify-center rounded-lg ${s.color}`}><Icon className="h-4 w-4" /></div>
+                          <p className="text-xs text-slate-400" style={{ fontWeight: 500 }}>{s.label}</p>
+                          <p className="text-xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Profile completeness */}
+                  {completeness && completeness.score < 100 && (
+                    <div className="card p-5">
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Profile Completeness</p>
+                        <span className={`text-sm ${completeness.score >= 80 ? "text-emerald-600" : completeness.score >= 50 ? "text-amber-600" : "text-red-500"}`} style={{ fontWeight: 800 }}>
+                          {completeness.score}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 mb-3">
+                        <div className={`h-full rounded-full transition-all duration-700 ${completeness.score >= 80 ? "bg-emerald-500" : completeness.score >= 50 ? "bg-amber-400" : "bg-red-400"}`}
+                          style={{ width: `${completeness.score}%` }} />
+                      </div>
+                      {completeness.missing.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {completeness.missing.map(m => (
+                            <span key={m} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>
+                              Missing: {m}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Today's sessions */}
+                  {dashboard?.todaySessions?.length > 0 && (
+                    <div className="card p-5">
+                      <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Today's Sessions</p>
+                      <div className="space-y-2">
+                        {dashboard.todaySessions.map((s: Session) => (
+                          <div key={s._id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-lg">
+                                {s.userId?.avatar || "👤"}
+                              </div>
+                              <div>
+                                <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
+                                <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                                  <span>{s.time}</span>
+                                  <span>·</span>
+                                  <span>{s.duration}min</span>
+                                  <span className="flex items-center gap-0.5 capitalize">{MODE_ICON[s.mode]} {s.mode}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
+                                <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
+                              </a>
+                              <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
+                                className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick actions */}
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    {[
+                      { label: "Sessions", icon: Calendar, tab: "sessions" as Tab },
+                      { label: "Patients", icon: Users, tab: "patients" as Tab },
+                      { label: "Earnings", icon: BarChart2, tab: "earnings" as Tab },
+                      { label: "Availability", icon: Settings, tab: "availability" as Tab },
+                    ].map(a => {
+                      const Icon = a.icon;
+                      return (
+                        <button key={a.tab} onClick={() => setTab(a.tab)}
+                          className="card card-hover p-4 text-center">
+                          <Icon className="mx-auto h-5 w-5 text-primary mb-2" />
+                          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{a.label}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* SESSIONS TAB */}
+              {tab === "sessions" && (
+                <div className="space-y-4">
+                  <div className="flex gap-2">
+                    {["upcoming", "completed", "cancelled"].map(f => (
+                      <button key={f} onClick={() => setSessionFilter(f)}
+                        className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${sessionFilter === f ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600"}`}
+                        style={{ fontWeight: sessionFilter === f ? 700 : 500 }}>
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="space-y-3">
+                    {sessions.length === 0 ? (
+                      <div className="card p-10 text-center">
+                        <p className="text-sm text-slate-400">No {sessionFilter} sessions.</p>
+                      </div>
+                    ) : sessions.map(s => (
+                      <div key={s._id} className="card p-4 flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-lg">{s.userId?.avatar || "👤"}</div>
+                          <div>
+                            <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
+                            <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                              <span>{s.date} · {s.time}</span>
+                              <span>·</span>
+                              <span>{s.duration}min {s.mode}</span>
+                              <span className="text-emerald-600" style={{ fontWeight: 700 }}>₹{s.amount}</span>
+                            </div>
+                            {s.userId?.currentRiskLevel && (
+                              <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[s.userId.currentRiskLevel] || ""}`} style={{ fontWeight: 600 }}>
+                                {s.userId.currentRiskLevel} risk
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2 shrink-0">
+                          {s.status === "upcoming" && (
+                            <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
+                              <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
+                            </a>
+                          )}
+                          <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
+                            className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
+                          <Link href={`/bookings/${s._id}/intake`}>
+                            <Button size="sm" variant="outline"
+                              className="h-7 rounded-lg px-3 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
+                              Intake
+                            </Button>
+                          </Link>
+                          <Link href={`/bookings/${s._id}/messages`}>
+                            <Button size="sm" variant="outline"
+                              className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
+                              <MessageSquare className="h-3 w-3 mr-1" /> Msg
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* PATIENTS TAB */}
+              {tab === "patients" && (
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-500">{patients.length} unique patients</p>
+                  {patients.length === 0 ? (
+                    <div className="card p-10 text-center"><p className="text-sm text-slate-400">No patients yet.</p></div>
+                  ) : patients.map((p, i) => (
+                    <div key={i} className="card p-4 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-lg">{p.user.avatar}</div>
+                        <div>
+                          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{p.user.displayName}</p>
+                          <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                            <span>{p.sessionCount} sessions</span>
+                            <span>·</span>
+                            <span>Last: {p.lastSession}</span>
+                            <span>·</span>
+                            <span className="text-emerald-600" style={{ fontWeight: 600 }}>₹{p.totalSpent}</span>
+                          </div>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className={`rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[p.user.currentRiskLevel] || RISK_COLOR.low}`} style={{ fontWeight: 600 }}>
+                              {p.user.currentRiskLevel} risk
+                            </span>
+                            <span className="text-[10px] text-slate-400">Wellness: {p.user.wellnessScore}/100</span>
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* EARNINGS TAB */}
+              {tab === "earnings" && earnings && (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {[
+                      { label: "Total Gross", value: `₹${earnings.totalGross.toLocaleString()}` },
+                      { label: "Your Earnings (80%)", value: `₹${earnings.totalNet.toLocaleString()}` },
+                      { label: "Commission", value: earnings.commissionRate },
+                    ].map((s, i) => (
+                      <div key={i} className="card p-4 text-center">
+                        <p className="text-xs text-slate-400 mb-1" style={{ fontWeight: 500 }}>{s.label}</p>
+                        <p className="text-xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {earnings.monthly.length > 0 && (
+                    <div className="card p-5">
+                      <p className="mb-4 text-sm text-slate-900" style={{ fontWeight: 700 }}>Monthly Earnings</p>
+                      <ResponsiveContainer width="100%" height={200}>
+                        <BarChart data={[...earnings.monthly].reverse()}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                          <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                          <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} tickFormatter={v => `₹${v}`} />
+                          <Tooltip formatter={(v: any) => [`₹${v}`, ""]} contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid #e2e8f0" }} />
+                          <Bar dataKey="net" fill="#6c63ff" radius={[4, 4, 0, 0]} name="Net Earnings" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+
+                  <div className="card p-5">
+                    <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>Payout Details</p>
+                    <div className="space-y-2 text-xs text-slate-600">
+                      <div className="flex justify-between"><span>Payout Cycle</span><span style={{ fontWeight: 600 }}>{earnings.payoutCycle}</span></div>
+                      <div className="flex justify-between"><span>Status</span><span className="capitalize text-amber-600" style={{ fontWeight: 600 }}>{earnings.payoutStatus}</span></div>
+                      <div className="flex justify-between"><span>Commission Rate</span><span style={{ fontWeight: 600 }}>{earnings.commissionRate}</span></div>
+                      {!earnings.bankDetailsAdded && (
+                        <p className="text-[10px] text-amber-600 mt-2">⚠️ Add bank details in your profile to request payouts.</p>
+                      )}
+                    </div>
+                    {earnings.bankDetailsAdded && earnings.payoutStatus !== 'requested' && (
+                      <Button onClick={async () => {
+                        try {
+                          const res = await api.post("/doctor/payout-request");
+                          toast.success(res.data.message);
+                        } catch (e: any) { toast.error(e?.response?.data?.message || "Payout request failed."); }
+                      }} className="mt-3 w-full h-9 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                        Request Payout
+                      </Button>
+                    )}
+                    {earnings.payoutStatus === 'requested' && (
+                      <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700" style={{ fontWeight: 600 }}>
+                        ✓ Payout requested — processing within 3-5 business days
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* AVAILABILITY TAB */}
+              {tab === "availability" && (
+                <AvailabilityManager />
+              )}
+
+              {/* SECURITY TAB */}
+              {tab === "security" && (
+                <div className="space-y-4 max-w-lg">
+                  <div>
+                    <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>Account Security</p>
+                    <p className="text-xs text-slate-500">Protect your doctor account with two-factor authentication.</p>
+                  </div>
+                  <TwoFactorSetup
+                    enabled={twoFAEnabled}
+                    required={false}
+                    onStatusChange={setTwoFAEnabled}
+                  />
+                  <div className="card p-5">
+                    <div className="flex items-center gap-2 mb-3">
+                      <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                      <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Security Tips</p>
+                    </div>
+                    <ul className="space-y-2 text-xs text-slate-500">
+                      {[
+                        "Enable 2FA to protect patient data",
+                        "Never share your login credentials",
+                        "Log out from shared devices",
+                        "Use a strong, unique password",
+                        "Report suspicious activity immediately",
+                      ].map(tip => (
+                        <li key={tip} className="flex items-start gap-2">
+                          <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+                          {tip}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </PageContainer>
+
+      {notesFor && <NotesModal bookingId={notesFor} onClose={() => setNotesFor(null)} />}
+    </main>
+  );
+}
+
+// ─── Availability Manager Component ──────────────────────────────────────────
+const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TIME_SLOTS = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+
+function AvailabilityManager() {
+  const [availability, setAvailability] = useState<Record<string, string[]>>({});
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // Load existing availability on mount
+  useEffect(() => {
+    api.get("/doctor/dashboard").then(r => {
+      const avail: Record<string, string[]> = {};
+      (r.data.data?.doctor?.availability || []).forEach((a: any) => {
+        avail[a.day] = a.slots || [];
+      });
+      setAvailability(avail);
+    }).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  const toggleSlot = (day: string, slot: string) => {
+    setAvailability(prev => {
+      const daySlots = prev[day] || [];
+      return {
+        ...prev,
+        [day]: daySlots.includes(slot) ? daySlots.filter(s => s !== slot) : [...daySlots, slot].sort(),
+      };
+    });
+    setSaved(false);
+  };
+
+  const toggleDay = (day: string) => {
+    setAvailability(prev => {
+      const hasAll = TIME_SLOTS.every(s => (prev[day] || []).includes(s));
+      return { ...prev, [day]: hasAll ? [] : [...TIME_SLOTS] };
+    });
+    setSaved(false);
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const avail = DAYS.map(day => ({
+        day,
+        slots: (availability[day] || []).sort(),
+        isAvailable: (availability[day] || []).length > 0,
+      }));
+      await api.put("/doctor/availability", { availability: avail });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
+    } catch { toast.error("Failed to save availability."); }
+    finally { setSaving(false); }
+  };
+
+  const totalSlots = DAYS.reduce((sum, d) => sum + (availability[d]?.length || 0), 0);
+
+  if (loading) return <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-16 skeleton" />)}</div>;
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Weekly Availability</p>
+          <p className="text-xs text-slate-400">{totalSlots} slots selected across the week</p>
+        </div>
+        <Button onClick={save} disabled={saving}
+          className="h-8 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+          {saving ? "Saving..." : saved ? "✓ Saved" : "Save Availability"}
+        </Button>
+      </div>
+
+      {/* Week grid — visual calendar style */}
+      <div className="card overflow-hidden">
+        {/* Day headers */}
+        <div className="grid border-b border-slate-100" style={{ gridTemplateColumns: "80px repeat(7, 1fr)" }}>
+          <div className="border-r border-slate-100 bg-slate-50 p-2" />
+          {DAYS.map((day, i) => {
+            const slotCount = availability[day]?.length || 0;
+            const allSelected = TIME_SLOTS.every(s => (availability[day] || []).includes(s));
+            return (
+              <div key={day} className="border-r border-slate-100 bg-slate-50 p-2 text-center last:border-r-0">
+                <button onClick={() => toggleDay(day)} className="w-full group">
+                  <p className="text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>{DAY_SHORT[i]}</p>
+                  <div className={`mx-auto mt-1 h-5 w-5 rounded-full flex items-center justify-center text-[9px] transition-all ${allSelected ? "bg-primary text-white" : slotCount > 0 ? "bg-primary/20 text-primary" : "bg-slate-200 text-slate-400 group-hover:bg-slate-300"}`} style={{ fontWeight: 700 }}>
+                    {slotCount}
+                  </div>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Time rows */}
+        <div className="overflow-y-auto" style={{ maxHeight: "420px" }}>
+          {TIME_SLOTS.map(slot => (
+            <div key={slot} className="grid border-b border-slate-50 last:border-b-0 hover:bg-slate-50/50 transition-colors" style={{ gridTemplateColumns: "80px repeat(7, 1fr)" }}>
+              {/* Time label */}
+              <div className="border-r border-slate-100 px-3 py-2.5 flex items-center">
+                <span className="text-[10px] text-slate-400" style={{ fontWeight: 600 }}>{slot}</span>
+              </div>
+              {/* Day cells */}
+              {DAYS.map(day => {
+                const active = (availability[day] || []).includes(slot);
+                return (
+                  <button key={day} onClick={() => toggleSlot(day, slot)}
+                    className={`border-r border-slate-50 last:border-r-0 py-2.5 px-1 transition-all ${active ? "bg-primary/10 hover:bg-primary/20" : "hover:bg-slate-100"}`}>
+                    <div className={`mx-auto h-4 w-4 rounded transition-all ${active ? "bg-primary shadow-sm shadow-primary/30 scale-110" : "bg-slate-200 hover:bg-slate-300"}`} />
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div className="flex items-center gap-4 text-[10px] text-slate-400">
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded bg-primary" />
+          <span>Available</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded bg-slate-200" />
+          <span>Unavailable</span>
+        </div>
+        <span>· Click a day header to toggle all slots</span>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,67 @@
+import { Mic } from "lucide-react";
+import EmotionBadge from "./EmotionBadge";
+
+type ChatBubbleProps = {
+  role: "user" | "assistant";
+  content: string;
+  emotion: string;
+  timestamp: string;
+  isVoice?: boolean;
+};
+
+function renderContent(text: string) {
+  return text.split("\n").map((line, i, arr) => {
+    const parts = line.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
+      part.startsWith("**") && part.endsWith("**")
+        ? <strong key={j} className="font-semibold">{part.slice(2, -2)}</strong>
+        : <span key={j}>{part}</span>
+    );
+    return <span key={i}>{parts}{i < arr.length - 1 && <br />}</span>;
+  });
+}
+
+export default function ChatBubble({ role, content, emotion, timestamp, isVoice }: ChatBubbleProps) {
+  const isUser = role === "user";
+
+  return (
+    <div className={`flex items-end gap-2.5 ${isUser ? "justify-end" : "justify-start"}`}>
+
+      {/* AI avatar */}
+      {!isUser && (
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-indigo-100 text-sm shadow-sm">
+          🧠
+        </div>
+      )}
+
+      <div className={`flex max-w-[78%] flex-col gap-1.5 ${isUser ? "items-end" : "items-start"}`}>
+        {!isUser && <EmotionBadge emotion={emotion} />}
+
+        <div
+          className={`relative rounded-[1.5rem] px-4 py-3 text-sm leading-relaxed shadow-sm ${
+            isUser
+              ? "rounded-br-sm bg-gradient-to-br from-primary to-indigo-600 text-white"
+              : "rounded-bl-sm border border-slate-100 bg-white text-slate-800"
+          }`}
+        >
+          {renderContent(content)}
+        </div>
+
+        <div className={`flex items-center gap-1.5 px-1 ${isUser ? "flex-row-reverse" : "flex-row"}`}>
+          <span className="text-[10px] font-medium text-slate-400">{timestamp}</span>
+          {isVoice && (
+            <span className="flex items-center gap-0.5 rounded-full bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-500">
+              <Mic className="h-2.5 w-2.5" /> voice
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* User avatar */}
+      {isUser && (
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-indigo-600 text-[10px] font-black text-white shadow-sm">
+          You
+        </div>
+      )}
+    </div>
+  );
+}

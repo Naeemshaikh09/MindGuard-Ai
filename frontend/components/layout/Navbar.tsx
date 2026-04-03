@@ -1,0 +1,279 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Menu, X, ChevronDown, LogOut, Settings, LayoutDashboard, Bell, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import PageContainer from "./PageContainer";
+import { getToken, getStoredUser } from "@/lib/storage";
+import { logoutUser } from "@/lib/auth";
+import { useLanguage } from "@/context/LanguageContext";
+
+const APP_LINKS = [
+  { labelKey: "nav.dashboard", label: "Dashboard", href: "/dashboard" },
+  { labelKey: "nav.chat",      label: "Chat",       href: "/chat" },
+  { labelKey: "nav.journal",   label: "Journal",    href: "/journal" },
+  { labelKey: "nav.assessment",label: "Assessment", href: "/assessment" },
+  { labelKey: "nav.sessions",  label: "My Sessions",href: "/bookings" },
+];
+
+const MORE_LINKS = [
+  { label: "Vent Space", href: "/vent", desc: "Just say it — no advice" },
+  { label: "Student Mode", href: "/student", desc: "Exam stress & academic pressure" },
+  { label: "Meditate", href: "/meditation", desc: "Pranayama & Yoga Nidra" },
+  { label: "Groups", href: "/groups", desc: "Anonymous peer support" },
+  { label: "Forum", href: "/forum", desc: "Community sharing" },
+  { label: "Find Therapist", href: "/doctors", desc: "Verified mental health professionals" },
+  { label: "My Progress", href: "/progress", desc: "Session history & trends" },
+  { label: "Upgrade", href: "/upgrade", desc: "Unlock Plus or Care plan" },
+];
+
+export default function Navbar() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { language, setLanguage, t } = useLanguage();
+
+  const [mounted, setMounted] = useState(false);
+  const [hasToken, setHasToken] = useState(false);
+  const [user, setUser] = useState<any>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    setMounted(true);
+    setHasToken(!!getToken());
+    setUser(getStoredUser());
+  }, [pathname]);
+
+  // Fetch unread notification count when logged in
+  useEffect(() => {
+    if (!getToken()) return;
+    import("@/lib/api").then(({ default: api }) => {
+      api.get("/notifications").then(r => setUnreadCount(r.data.data.unreadCount || 0)).catch(() => {});
+    });
+  }, [pathname]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const handleLogout = () => {
+    logoutUser();
+    setHasToken(false);
+    setUser(null);
+    setMobileOpen(false);
+    router.push("/");
+  };
+
+  const isActive = (href: string) => pathname === href;
+
+  return (
+    <header className={`sticky top-0 z-50 transition-all duration-200 ${
+      scrolled
+        ? "bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-sm"
+        : "bg-white/80 backdrop-blur-md border-b border-transparent"
+    }`}>
+      <PageContainer className="flex h-16 items-center justify-between gap-4">
+
+        {/* Logo */}
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 group">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl gradient-brand shadow-brand">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
+              <path d="M8 12s1.5-2 4-2 4 2 4 2"/>
+              <path d="M9 9h.01M15 9h.01"/>
+            </svg>
+          </div>
+          <div>
+            <span className="text-sm font-800 tracking-tight text-slate-900 group-hover:text-primary transition-colors" style={{ fontWeight: 800 }}>
+              MindGuard <span className="gradient-text">AI</span>
+            </span>
+          </div>
+        </Link>
+
+        {/* Desktop Nav */}
+        <nav className="hidden items-center gap-1 lg:flex">
+          {!hasToken ? (
+            <>
+              <Link href="/doctors" className={`px-3 py-1.5 rounded-lg text-sm font-500 transition-colors ${isActive("/doctors") ? "bg-accent text-accent-foreground" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"}`} style={{ fontWeight: 500 }}>
+                Find Therapist
+              </Link>
+              <Link href="/pricing" className={`px-3 py-1.5 rounded-lg text-sm font-500 transition-colors ${isActive("/pricing") ? "bg-accent text-accent-foreground" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"}`} style={{ fontWeight: 500 }}>
+                Pricing
+              </Link>
+              <Link href="/for-institutions" className={`px-3 py-1.5 rounded-lg text-sm font-500 transition-colors ${isActive("/for-institutions") ? "bg-accent text-accent-foreground" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"}`} style={{ fontWeight: 500 }}>
+                For Orgs
+              </Link>
+              <Link href="/for-doctors" className={`px-3 py-1.5 rounded-lg text-sm font-500 transition-colors ${isActive("/for-doctors") ? "bg-accent text-accent-foreground" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"}`} style={{ fontWeight: 500 }}>
+                For Doctors
+              </Link>
+              <Link href="/resources" className={`px-3 py-1.5 rounded-lg text-sm font-500 transition-colors ${isActive("/resources") ? "bg-accent text-accent-foreground" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"}`} style={{ fontWeight: 500 }}>
+                Resources
+              </Link>
+            </>
+          ) : (
+            <>
+              {APP_LINKS.map(l => (
+                <Link key={l.href} href={l.href}
+                  className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${isActive(l.href) ? "bg-accent text-accent-foreground font-600" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-500"}`}
+                  style={{ fontWeight: isActive(l.href) ? 600 : 500 }}>
+                  {t(l.labelKey)}
+                </Link>
+              ))}
+
+              {/* More dropdown */}
+              <div className="relative">
+                <button
+                  onClick={() => setMoreOpen(o => !o)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                  style={{ fontWeight: 500 }}
+                >
+                  More <ChevronDown className={`h-3.5 w-3.5 transition-transform ${moreOpen ? "rotate-180" : ""}`} />
+                </button>
+                {moreOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setMoreOpen(false)} />
+                    <div className="absolute left-0 top-full mt-1.5 z-20 w-64 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-200/50">
+                      {MORE_LINKS.map(l => (
+                        <Link key={l.href} href={l.href} onClick={() => setMoreOpen(false)}
+                          className="flex flex-col gap-0.5 rounded-lg px-3 py-2.5 hover:bg-slate-50 transition-colors">
+                          <span className="text-sm font-600 text-slate-900" style={{ fontWeight: 600 }}>{l.label}</span>
+                          <span className="text-xs text-slate-500">{l.desc}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </nav>
+
+        {/* Right side */}
+        <div className="flex items-center gap-2">
+          {/* Language */}
+          <select
+            value={language}
+            onChange={e => setLanguage(e.target.value as "en" | "hi" | "mr")}
+            className="hidden sm:block h-8 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs font-600 text-slate-600 outline-none cursor-pointer hover:bg-white transition-colors"
+            style={{ fontWeight: 600 }}
+          >
+            <option value="en">EN</option>
+            <option value="hi">हि</option>
+            <option value="mr">म</option>
+          </select>
+
+          {!mounted ? (
+            <div className="h-8 w-20 skeleton" />
+          ) : hasToken ? (
+            <div className="flex items-center gap-2">
+              <Link href="/dashboard">
+                <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex" style={{ fontWeight: 600 }}>
+                  <LayoutDashboard className="h-3.5 w-3.5" />
+                  Dashboard
+                </Button>
+              </Link>
+              <Link href="/notifications">
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg relative" aria-label="Notifications">
+                  <Bell className="h-3.5 w-3.5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] text-white" style={{ fontWeight: 800 }}>
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </Button>
+              </Link>
+              <Link href="/search">
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label="Search">
+                  <Search className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+              <Link href="/settings">
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
+                  <Settings className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
+              <Button variant="ghost" size="sm" onClick={handleLogout}
+                className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 text-slate-600 hover:text-red-600 hover:bg-red-50 hidden sm:flex" style={{ fontWeight: 600 }}>
+                <LogOut className="h-3.5 w-3.5" />
+                {t("nav.logout")}
+              </Button>
+            </div>
+          ) : (
+            <div className="hidden items-center gap-2 sm:flex">
+              <Link href="/doctor-login">
+                <Button variant="ghost" size="sm" className="h-8 rounded-lg px-4 text-xs font-600 text-slate-600" style={{ fontWeight: 600 }}>
+                  Doctor Login
+                </Button>
+              </Link>
+              <Link href="/login">
+                <Button variant="ghost" size="sm" className="h-8 rounded-lg px-4 text-xs font-600 text-slate-700" style={{ fontWeight: 600 }}>
+                  {t("nav.login")}
+                </Button>
+              </Link>
+              <Link href="/onboarding">
+                <Button size="sm" className="h-8 rounded-lg px-4 text-xs font-700 gradient-brand border-0 shadow-brand hover:opacity-90 transition-opacity" style={{ fontWeight: 700 }}>
+                  {t("nav.getStarted")}
+                </Button>
+              </Link>
+            </div>
+          )}
+
+          {/* Mobile toggle */}
+          <button
+            onClick={() => setMobileOpen(o => !o)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 lg:hidden"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
+      </PageContainer>
+
+      {/* Mobile menu */}
+      {mobileOpen && (
+        <div className="border-t border-slate-100 bg-white lg:hidden">
+          <div className="px-4 py-3 space-y-1">
+            {hasToken ? (
+              <>
+                {[...APP_LINKS, ...MORE_LINKS].map(l => (
+                  <Link key={l.href} href={l.href} onClick={() => setMobileOpen(false)}
+                    className={`flex items-center rounded-lg px-3 py-2.5 text-sm transition-colors ${isActive(l.href) ? "bg-accent text-accent-foreground font-600" : "text-slate-700 hover:bg-slate-50 font-500"}`}
+                    style={{ fontWeight: isActive(l.href) ? 600 : 500 }}>
+                    {"labelKey" in l ? t(l.labelKey) : l.label}
+                  </Link>
+                ))}
+                <div className="pt-2 border-t border-slate-100 flex gap-2">
+                  <Link href="/settings" className="flex-1" onClick={() => setMobileOpen(false)}>
+                    <Button variant="outline" size="sm" className="w-full h-9 text-xs font-600" style={{ fontWeight: 600 }}>Settings</Button>
+                  </Link>
+                  <Button variant="outline" size="sm" onClick={handleLogout} className="flex-1 h-9 text-xs font-600 text-red-600 border-red-200 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                    Logout
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <Link href="/therapist" onClick={() => setMobileOpen(false)} className="flex rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 font-500" style={{ fontWeight: 500 }}>Therapist</Link>
+                <Link href="/pricing" onClick={() => setMobileOpen(false)} className="flex rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 font-500" style={{ fontWeight: 500 }}>Pricing</Link>
+                <Link href="/resources" onClick={() => setMobileOpen(false)} className="flex rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 font-500" style={{ fontWeight: 500 }}>Resources</Link>
+                <div className="pt-2 border-t border-slate-100 flex gap-2">
+                  <Link href="/login" className="flex-1" onClick={() => setMobileOpen(false)}>
+                    <Button variant="outline" size="sm" className="w-full h-9 text-xs font-600" style={{ fontWeight: 600 }}>Sign In</Button>
+                  </Link>
+                  <Link href="/onboarding" className="flex-1" onClick={() => setMobileOpen(false)}>
+                    <Button size="sm" className="w-full h-9 text-xs font-700 gradient-brand border-0" style={{ fontWeight: 700 }}>Get Started</Button>
+                  </Link>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}

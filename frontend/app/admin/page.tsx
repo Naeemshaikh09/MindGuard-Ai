@@ -1,0 +1,429 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Navbar from "@/components/layout/Navbar";
+import PageContainer from "@/components/layout/PageContainer";
+import AuthGuard from "@/components/auth/AuthGuard";
+import api from "@/lib/api";
+import { getStoredUser } from "@/lib/storage";
+import {
+  Users, MessageSquare, AlertTriangle, BookOpen, Trash2,
+  ShieldAlert, CheckCircle2, XCircle, Flag, Stethoscope
+} from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
+
+type Stats = {
+  overview: { totalUsers: number; activeToday: number; highRiskUsers: number; totalChats: number; totalJournals: number; crisisMessages: number };
+  riskDistribution: { _id: string; count: number }[];
+  weeklySignups: { _id: string; count: number }[];
+  recentPosts: { _id: string; content: string; authorName: string; createdAt: string }[];
+};
+type PendingDoctor = { _id: string; name: string; category: string; degree: string; email: string; yearsOfExperience: number; createdAt: string };
+type Report = { _id: string; reportType: string; description: string; status: string; createdAt: string; reportedBy?: { displayName: string }; reportedUser?: { displayName: string }; reportedDoctor?: { name: string } };
+
+const RISK_COLOR: Record<string, string> = {
+  critical: "bg-red-50 text-red-700", high: "bg-orange-50 text-orange-700",
+  moderate: "bg-amber-50 text-amber-700", low: "bg-emerald-50 text-emerald-700",
+};
+const TABS = ["overview", "doctors", "reports", "crisis", "coupons"] as const;
+type Tab = typeof TABS[number];
+
+export default function AdminPage() {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [pendingDoctors, setPendingDoctors] = useState<PendingDoctor[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [crisisAlerts, setCrisisAlerts] = useState<any[]>([]);
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [newCoupon, setNewCoupon] = useState({ code: "", discountType: "percent", discountValue: "10", maxUses: "100", description: "", expiresAt: "" });
+  const [savingCoupon, setSavingCoupon] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const user = getStoredUser();
+    const adminName = process.env.NEXT_PUBLIC_ADMIN_USERNAME || "admin";
+    if (!user || (user.role !== "admin" && user.displayName !== adminName)) { router.push("/dashboard"); return; }
+    loadStats();
+  }, []);
+
+  useEffect(() => {
+    if (tab === "doctors") loadPendingDoctors();
+    if (tab === "reports") loadReports();
+    if (tab === "crisis") loadCrisisAlerts();
+    if (tab === "coupons") api.get("/coupons").then(r => setCoupons(r.data.data.coupons || [])).catch(() => {});
+  }, [tab]);
+
+  const loadStats = async () => {
+    try { const res = await api.get("/admin/stats"); setStats(res.data.data); }
+    catch (e: any) { setError(e?.response?.data?.message || "Failed to load stats"); }
+    finally { setLoading(false); }
+  };
+
+  const loadPendingDoctors = async () => {
+    try { const res = await api.get("/admin/doctors?status=pending"); setPendingDoctors(res.data.data.doctors || []); }
+    catch { /* silent */ }
+  };
+
+  const loadReports = async () => {
+    try { const res = await api.get("/doctor/reports?status=pending"); setReports(res.data.data.reports || []); }
+    catch { /* silent */ }
+  };
+
+  const loadCrisisAlerts = async () => {
+    try { const res = await api.get("/admin/crisis-alerts"); setCrisisAlerts(res.data.data.alerts || []); }
+    catch { /* silent */ }
+  };
+
+  const verifyDoctor = async (id: string, status: "approved" | "rejected") => {
+    try {
+      await api.put(`/admin/doctors/${id}/verify`, { status, notes: status === "approved" ? "Verified by admin" : "Rejected by admin" });
+      toast.success(`Doctor ${status} successfully.`);
+      loadPendingDoctors();
+    } catch { toast.error("Failed to update doctor status."); }
+  };
+
+  const resolveReport = async (id: string, status: "resolved" | "dismissed") => {
+    try {
+      await api.put(`/doctor/reports/${id}`, { status, adminNotes: `Marked as ${status} by admin` });
+      toast.success(`Report ${status}.`);
+      loadReports();
+    } catch { toast.error("Failed to update report."); }
+  };
+
+  const deletePost = async (id: string) => {
+    if (!window.confirm("Delete this post?")) return;
+    try { await api.delete(`/admin/forum/${id}`); toast.success("Post deleted."); loadStats(); }
+    catch { toast.error("Failed to delete post."); }
+  };
+
+  if (loading) return (
+    <AuthGuard>
+      <main className="min-h-screen bg-slate-50/50"><Navbar />
+        <div className="flex h-96 items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>
+      </main>
+    </AuthGuard>
+  );
+
+  return (
+    <AuthGuard>
+      <main className="min-h-screen bg-slate-50/50 pb-16">
+        <Navbar />
+        <PageContainer>
+          <div className="py-6 space-y-5">
+            <div>
+              <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>Admin Dashboard</h1>
+              <p className="text-xs text-slate-500">Platform overview, moderation, and doctor approvals</p>
+            </div>
+
+            {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">{error}</div>}
+
+            {/* Tabs */}
+            <div className="flex gap-2">
+              {TABS.map(t => (
+                <button key={t} onClick={() => setTab(t)}
+                  className={`rounded-full px-4 py-1.5 text-xs capitalize transition-all ${tab === t ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                  style={{ fontWeight: tab === t ? 700 : 500 }}>
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            {/* OVERVIEW */}
+            {tab === "overview" && stats && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                  {[
+                    { label: "Total Users", value: stats.overview.totalUsers, icon: <Users className="h-4 w-4" />, color: "bg-indigo-50 text-indigo-600" },
+                    { label: "Active Today", value: stats.overview.activeToday, icon: <Users className="h-4 w-4" />, color: "bg-emerald-50 text-emerald-600" },
+                    { label: "High Risk", value: stats.overview.highRiskUsers, icon: <AlertTriangle className="h-4 w-4" />, color: "bg-rose-50 text-rose-600" },
+                    { label: "Total Chats", value: stats.overview.totalChats, icon: <MessageSquare className="h-4 w-4" />, color: "bg-violet-50 text-violet-600" },
+                    { label: "Journals", value: stats.overview.totalJournals, icon: <BookOpen className="h-4 w-4" />, color: "bg-amber-50 text-amber-600" },
+                    { label: "Crisis Msgs", value: stats.overview.crisisMessages, icon: <ShieldAlert className="h-4 w-4" />, color: "bg-red-50 text-red-600" },
+                  ].map((c, i) => (
+                    <div key={i} className="card p-4">
+                      <div className={`mb-2 flex h-8 w-8 items-center justify-center rounded-lg ${c.color}`}>{c.icon}</div>
+                      <p className="text-xs text-slate-400" style={{ fontWeight: 500 }}>{c.label}</p>
+                      <p className="text-2xl text-slate-900" style={{ fontWeight: 900 }}>{c.value}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="card p-5">
+                    <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Risk Distribution</p>
+                    <div className="flex flex-wrap gap-3">
+                      {stats.riskDistribution.map(r => (
+                        <div key={r._id} className={`rounded-xl px-4 py-3 text-center ${RISK_COLOR[r._id] || "bg-slate-50 text-slate-600"}`}>
+                          <p className="text-2xl" style={{ fontWeight: 900 }}>{r.count}</p>
+                          <p className="text-xs capitalize" style={{ fontWeight: 600 }}>{r._id}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Weekly signups chart */}
+                  <div className="card p-5">
+                    <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>New Users (Last 7 Days)</p>
+                    {stats.weeklySignups?.length > 0 ? (
+                      <ResponsiveContainer width="100%" height={120}>
+                        <BarChart data={stats.weeklySignups}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                          <XAxis dataKey="_id" tickFormatter={d => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} tick={{ fontSize: 9, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                          <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                          <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid #e2e8f0" }} />
+                          <Bar dataKey="count" fill="#6c63ff" radius={[4, 4, 0, 0]} name="New Users" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <p className="text-xs text-slate-400 py-4 text-center">No signups data yet.</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Recent forum posts */}
+                <div className="card p-5">
+                  <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Recent Forum Posts</p>
+                  <div className="space-y-2">
+                    {stats.recentPosts.slice(0, 5).map(post => (
+                      <div key={post._id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs text-slate-600" style={{ fontWeight: 700 }}>{post.authorName}</p>
+                          <p className="mt-0.5 text-xs text-slate-500 line-clamp-1">{post.content}</p>
+                        </div>
+                        <Button variant="outline" size="sm" onClick={() => deletePost(post._id)}
+                          className="shrink-0 h-7 rounded-lg border-red-200 text-red-500 hover:bg-red-50 text-xs px-2" style={{ fontWeight: 600 }}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* DOCTORS APPROVAL */}
+            {tab === "doctors" && (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-500">{pendingDoctors.length} pending approvals</p>
+                {pendingDoctors.length === 0 ? (
+                  <div className="card p-10 text-center">
+                    <Stethoscope className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-sm text-slate-400">No pending doctor approvals.</p>
+                  </div>
+                ) : pendingDoctors.map(doc => (
+                  <div key={doc._id} className="card p-5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{doc.name}</p>
+                          <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>Pending</span>
+                        </div>
+                        <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+                          <span className="capitalize">{doc.category?.replace("_", " ")}</span>
+                          <span>·</span>
+                          <span>{doc.degree}</span>
+                          <span>·</span>
+                          <span>{doc.yearsOfExperience}yr exp</span>
+                          <span>·</span>
+                          <span>{doc.email}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1">
+                          Applied {new Date(doc.createdAt).toLocaleDateString("en-IN")}
+                        </p>
+                      </div>
+                      <div className="flex gap-2 shrink-0">
+                        <Button size="sm" onClick={() => verifyDoctor(doc._id, "approved")}
+                          className="h-8 rounded-xl px-3 text-xs bg-emerald-500 hover:bg-emerald-600 text-white border-0" style={{ fontWeight: 700 }}>
+                          <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => verifyDoctor(doc._id, "rejected")}
+                          className="h-8 rounded-xl px-3 text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                          <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* REPORTS */}
+            {tab === "reports" && (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-500">{reports.length} pending reports</p>
+                {reports.length === 0 ? (
+                  <div className="card p-10 text-center">
+                    <Flag className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-sm text-slate-400">No pending reports.</p>
+                  </div>
+                ) : reports.map(r => (
+                  <div key={r._id} className="card p-5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="text-xs text-slate-900 capitalize" style={{ fontWeight: 700 }}>{r.reportType?.replace("_", " ")}</p>
+                          <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>{r.status}</span>
+                        </div>
+                        <p className="text-xs text-slate-500 mb-1">{r.description}</p>
+                        <div className="flex flex-wrap gap-2 text-[10px] text-slate-400">
+                          {r.reportedBy && <span>By: {r.reportedBy.displayName}</span>}
+                          {r.reportedUser && <span>· Against user: {r.reportedUser.displayName}</span>}
+                          {r.reportedDoctor && <span>· Against doctor: {r.reportedDoctor.name}</span>}
+                          <span>· {new Date(r.createdAt).toLocaleDateString("en-IN")}</span>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 shrink-0">
+                        <Button size="sm" onClick={() => resolveReport(r._id, "resolved")}
+                          className="h-7 rounded-lg px-3 text-[10px] bg-emerald-500 hover:bg-emerald-600 text-white border-0" style={{ fontWeight: 700 }}>
+                          Resolve
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => resolveReport(r._id, "dismissed")}
+                          className="h-7 rounded-lg px-3 text-[10px] border-slate-200 text-slate-500" style={{ fontWeight: 600 }}>
+                          Dismiss
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* CRISIS ALERTS */}
+            {tab === "crisis" && (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-500">{crisisAlerts.length} crisis alerts</p>
+                {crisisAlerts.length === 0 ? (
+                  <div className="card p-10 text-center">
+                    <ShieldAlert className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-sm text-slate-400">No active crisis alerts.</p>
+                  </div>
+                ) : crisisAlerts.map((alert: any) => (
+                  <div key={alert._id} className="card p-5 border-red-200 bg-red-50/30">
+                    <div className="flex items-start gap-3">
+                      <AlertTriangle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{alert.userId?.displayName || "Anonymous"}</p>
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${RISK_COLOR[alert.crisisLevel] || RISK_COLOR.high}`} style={{ fontWeight: 600 }}>
+                            {alert.crisisLevel}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 line-clamp-2">{alert.content}</p>
+                        <p className="text-[10px] text-slate-400 mt-1">{new Date(alert.createdAt).toLocaleString("en-IN")}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* COUPONS TAB */}
+            {tab === "coupons" && (
+              <div className="space-y-4">
+                {/* Create coupon */}
+                <div className="card p-5">
+                  <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Create Coupon</p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Code</label>
+                      <input value={newCoupon.code} onChange={e => setNewCoupon(c => ({ ...c, code: e.target.value.toUpperCase() }))}
+                        placeholder="STUDENT40" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary uppercase" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Type</label>
+                      <select value={newCoupon.discountType} onChange={e => setNewCoupon(c => ({ ...c, discountType: e.target.value }))}
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary">
+                        <option value="percent">Percent (%)</option>
+                        <option value="flat">Flat (₹)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Value</label>
+                      <input type="number" value={newCoupon.discountValue} onChange={e => setNewCoupon(c => ({ ...c, discountValue: e.target.value }))}
+                        placeholder="10" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Max Uses</label>
+                      <input type="number" value={newCoupon.maxUses} onChange={e => setNewCoupon(c => ({ ...c, maxUses: e.target.value }))}
+                        placeholder="100" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Description</label>
+                      <input value={newCoupon.description} onChange={e => setNewCoupon(c => ({ ...c, description: e.target.value }))}
+                        placeholder="Student discount" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Expiry Date <span className="normal-case text-slate-400">(optional)</span></label>
+                      <input type="date" value={newCoupon.expiresAt} onChange={e => setNewCoupon(c => ({ ...c, expiresAt: e.target.value }))}
+                        min={new Date().toISOString().split("T")[0]}
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+                    </div>
+                  </div>
+                  <Button onClick={async () => {
+                    setSavingCoupon(true);
+                    try {
+                      await api.post("/coupons/create", {
+                        code: newCoupon.code,
+                        discountType: newCoupon.discountType,
+                        discountValue: Number(newCoupon.discountValue),
+                        maxUses: Number(newCoupon.maxUses),
+                        description: newCoupon.description,
+                        ...(newCoupon.expiresAt ? { expiresAt: new Date(newCoupon.expiresAt).toISOString() } : {}),
+                      });
+                      setNewCoupon({ code: "", discountType: "percent", discountValue: "10", maxUses: "100", description: "", expiresAt: "" });
+                      const res = await api.get("/coupons");
+                      setCoupons(res.data.data.coupons || []);
+                    } catch (e: any) { toast.error(e?.response?.data?.message || "Failed to create coupon"); }
+                    finally { setSavingCoupon(false); }
+                  }} disabled={savingCoupon || !newCoupon.code}
+                    className="mt-3 h-9 rounded-xl px-5 text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                    {savingCoupon ? "Creating..." : "Create Coupon"}
+                  </Button>
+                </div>
+
+                {/* Coupon list */}
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-500">{coupons.length} coupons</p>
+                  {coupons.length === 0 ? (
+                    <div className="card p-8 text-center"><p className="text-sm text-slate-400">No coupons yet.</p></div>
+                  ) : coupons.map((c: any) => (
+                    <div key={c._id} className="card p-4 flex items-center justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{c.code}</p>
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] ${c.isActive ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-red-200 bg-red-50 text-red-600"}`} style={{ fontWeight: 600 }}>
+                            {c.isActive ? "Active" : "Inactive"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          {c.discountType === "percent" ? `${c.discountValue}% off` : `₹${c.discountValue} off`}
+                          {" · "}{c.usedCount}/{c.maxUses} used
+                          {c.description && ` · ${c.description}`}
+                          {c.expiresAt && ` · Expires ${new Date(c.expiresAt).toLocaleDateString("en-IN")}`}
+                        </p>
+                      </div>
+                      <Button size="sm" variant="outline" onClick={async () => {
+                        try {
+                          await api.put(`/coupons/${c._id}`, { isActive: !c.isActive });
+                          const res = await api.get("/coupons");
+                          setCoupons(res.data.data.coupons || []);
+                        } catch { /* silent */ }
+                      }} className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
+                        {c.isActive ? "Deactivate" : "Activate"}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </PageContainer>
+      </main>
+    </AuthGuard>
+  );
+}

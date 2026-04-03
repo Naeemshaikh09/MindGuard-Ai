@@ -1,0 +1,25 @@
+{
+  "name": "MindGuard AI",
+  "short_name": "MindGuard",
+  "description": "Your private mental wellness companion — Hindi, Marathi, English & Hinglish",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/icon-192.svg", "sizes": "72x72",   "type": "image/svg+xml" },
+    { "src": "/icon-192.svg", "sizes": "96x96",   "type": "image/svg+xml" },
+    { "src": "/icon-192.svg", "sizes": "128x128", "type": "image/svg+xml" },
+    { "src": "/icon-192.svg", "sizes": "256x256", "type": "image/svg+xml" }
+  ],
+  "categories": ["health", "lifestyle", "medical"],
+  "lang": "en-IN",
+  "shortcuts": [
+    { "name": "Chat with AI",  "short_name": "Chat", "url": "/chat",      "icons": [{ "src": "/icon-192.svg", "sizes": "96x96" }] },
+    { "name": "Vent Space",    "short_name": "Vent", "url": "/vent",      "icons": [{ "src": "/icon-192.svg", "sizes": "96x96" }] },
+    { "name": "Mood Check-in", "short_name": "Mood", "url": "/dashboard", "icons": [{ "src": "/icon-192.svg", "sizes": "96x96" }] }
+  ]
+}
