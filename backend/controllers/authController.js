@@ -1,0 +1,427 @@
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const MoodLog = require('../models/MoodLog');
+const ChatMessage = require('../models/ChatMessage');
+const Assessment = require('../models/Assessment');
+const JournalEntry = require('../models/JournalEntry');
+const ForumPost = require('../models/ForumPost');
+const { generateOTP, sendOTPEmail, storeOTP, verifyOTP, isEmailConfigured } = require('../utils/emailService');
+const logger = require('../utils/logger');
+const { logAuthFailure } = require('../middleware/securityLogger');
+
+const generateToken = (id) => {
+  return jwt.sign({ id }, process.env.JWT_SECRET, {
+    expiresIn: '7d',
+  });
+};
+
+const generateRefreshToken = (id) => {
+  return jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', {
+    expiresIn: '30d',
+  });
+};
+
+const register = async (req, res) => {
+  try {
+    const body = req.body || {};
+    let { displayName, avatar, ageGroup, gender, password, email } = body;
+
+    if (!displayName || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Display name and password are required',
+        receivedBody: body,
+      });
+    }
+
+    displayName = displayName.trim().toLowerCase();
+
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters',
+      });
+    }
+
+    const existingUser = await User.findOne({ displayName });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'Display name already taken. Try another one!',
+      });
+    }
+
+    const user = await User.create({
+      displayName,
+      avatar: avatar || '🦋',
+      ageGroup: ageGroup || '18-24',
+      gender: gender || 'prefer_not_to_say',
+      password,
+      email: email?.trim().toLowerCase() || undefined,
+      badges: ['first_step'],
+    });
+
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Welcome to MindGuard! 🧠💙',
+      data: {
+        token,
+        refreshToken,
+        user: {
+          id: user._id,
+          displayName: user.displayName,
+          avatar: user.avatar,
+          ageGroup: user.ageGroup,
+          wellnessScore: user.wellnessScore,
+          currentRiskLevel: user.currentRiskLevel,
+          streakDays: user.streakDays,
+          badges: user.badges,
+          settings: user.settings,
+          isFirstLogin: user.isFirstLogin,
+          role: user.role,
+        },
+      },
+    });
+  } catch (error) {
+    logger.error('REGISTER ERROR: ' + error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const login = async (req, res) => {
+  try {
+    const body = req.body || {};
+    let { displayName, password } = body;
+
+    if (!displayName || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Display name and password are required',
+      });
+    }
+
+    displayName = displayName.trim().toLowerCase();
+
+    const user = await User.findOne({ displayName });
+    if (!user) {
+      logAuthFailure(req, 'user_not_found');
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid display name or password',
+      });
+    }
+
+    const isMatch = await user.comparePassword(password);
+    if (!isMatch) {
+      logAuthFailure(req, 'wrong_password');
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid display name or password',
+      });
+    }
+
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    return res.json({
+      success: true,
+      message: `Welcome back, ${user.displayName}! 👋`,
+      data: {
+        token,
+        refreshToken,
+        user: {
+          id: user._id,
+          displayName: user.displayName,
+          avatar: user.avatar,
+          ageGroup: user.ageGroup,
+          wellnessScore: user.wellnessScore,
+          currentRiskLevel: user.currentRiskLevel,
+          streakDays: user.streakDays,
+          badges: user.badges,
+          settings: user.settings,
+          isFirstLogin: user.isFirstLogin,
+          role: user.role,
+        },
+      },
+    });
+  } catch (error) {
+    logger.error('LOGIN ERROR: ' + error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const getMe = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select('-password');
+
+    return res.json({
+      success: true,
+      data: { user },
+    });
+  } catch (error) {
+    logger.error('GET ME ERROR: ' + error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const updateProfile = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const { displayName, avatar, settings, emergencyContact } = body;
+
+    const updateData = {};
+
+    if (displayName) {
+      const normalizedName = displayName.trim().toLowerCase();
+
+      const existingUser = await User.findOne({
+        displayName: normalizedName,
+        _id: { $ne: req.user._id },
+      });
+
+      if (existingUser) {
+        return res.status(400).json({
+          success: false,
+          message: 'Display name already taken by another user',
+        });
+      }
+
+      updateData.displayName = normalizedName;
+    }
+
+    if (avatar) updateData.avatar = avatar;
+    if (settings) updateData.settings = { ...req.user.settings, ...settings };
+    if (emergencyContact) updateData.emergencyContact = emergencyContact;
+
+    const user = await User.findByIdAndUpdate(req.user._id, updateData, {
+      new: true,
+      runValidators: true,
+    }).select('-password');
+
+    return res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: { user },
+    });
+  } catch (error) {
+    logger.error('UPDATE PROFILE ERROR: ' + error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const deleteAccount = async (req, res) => {
+  try {
+    await Promise.allSettled([
+      User.findByIdAndDelete(req.user._id),
+      MoodLog.deleteMany({ userId: req.user._id }),
+      ChatMessage.deleteMany({ userId: req.user._id }),
+      Assessment.deleteMany({ userId: req.user._id }),
+      JournalEntry.deleteMany({ userId: req.user._id }),
+      ForumPost.deleteMany({ userId: req.user._id }),
+    ]);
+
+    return res.json({
+      success: true,
+      message: 'Account and all data deleted successfully. Take care! 💙',
+    });
+  } catch (error) {
+    logger.error('DELETE ACCOUNT ERROR: ' + error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @route POST /api/auth/forgot-password
+const requestPasswordReset = async (req, res) => {
+  try {
+    const { displayName, email } = req.body;
+    if (!displayName || !email) {
+      return res.status(400).json({ success: false, message: 'Display name and email are required' });
+    }
+
+    const user = await User.findOne({ displayName: displayName.trim().toLowerCase() });
+    if (!user) {
+      return res.json({ success: true, message: 'If this account exists, an OTP has been sent.' });
+    }
+
+    const otp = generateOTP();
+    storeOTP(displayName, otp);
+
+    // Dev mode — email not configured, return OTP directly
+    if (!isEmailConfigured()) {
+      logger.debug(`DEV OTP for ${displayName}: ${otp}`);
+      return res.json({
+        success: true,
+        message: 'Email not configured — OTP shown below for development testing.',
+        devOTP: otp,
+        devNote: 'Set ALERT_EMAIL and ALERT_EMAIL_PASSWORD (Gmail App Password) in .env to send real emails.',
+      });
+    }
+
+    // Production mode — send real email
+    try {
+      await sendOTPEmail(email, user.displayName, otp);
+    } catch (emailErr) {
+      logger.error('Email send error: ' + emailErr.message);
+      // Fall back to dev mode — show OTP in response so user isn't blocked
+      return res.json({
+        success: true,
+        message: 'Email delivery failed — OTP shown below. Fix email credentials in .env to send real emails.',
+        devOTP: otp,
+        devNote: emailErr.message,
+      });
+    }
+
+    return res.json({ success: true, message: 'OTP sent to your email. Valid for 10 minutes.' });
+  } catch (error) {
+    logger.error('FORGOT PASSWORD ERROR: ' + error.message);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @route POST /api/auth/reset-password
+const verifyOTPAndReset = async (req, res) => {
+  try {
+    const { displayName, otp, newPassword } = req.body;
+    if (!displayName || !otp || !newPassword) {
+      return res.status(400).json({ success: false, message: 'All fields are required' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
+    }
+
+    const result = verifyOTP(displayName, otp);
+    if (!result.valid) {
+      return res.status(400).json({ success: false, message: result.reason });
+    }
+
+    const user = await User.findOne({ displayName: displayName.trim().toLowerCase() });
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    user.password = newPassword;
+    await user.save(); // triggers bcrypt pre-save hook
+
+    return res.json({ success: true, message: 'Password reset successfully. You can now login.' });
+  } catch (error) {
+    logger.error('RESET PASSWORD ERROR: ' + error.message);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+module.exports = {
+  register,
+  login,
+  refreshToken,
+  getMe,
+  updateProfile,
+  deleteAccount,
+  requestPasswordReset,
+  verifyOTPAndReset,
+  updateOnboarding,
+  requestEmailVerification,
+  verifyEmail,
+};
+
+// ─── POST /api/auth/refresh ───────────────────────────────────────────────────
+function refreshToken(req, res) {
+  try {
+    const { refreshToken: token } = req.body;
+    if (!token) return res.status(400).json({ success: false, message: 'Refresh token required' });
+
+    const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh';
+    const decoded = jwt.verify(token, secret);
+    if (decoded.type !== 'refresh') throw new Error('Invalid token type');
+
+    const newAccessToken = generateToken(decoded.id);
+    const newRefreshToken = generateRefreshToken(decoded.id);
+
+    return res.json({ success: true, data: { token: newAccessToken, refreshToken: newRefreshToken } });
+  } catch {
+    return res.status(401).json({ success: false, message: 'Invalid or expired refresh token' });
+  }
+}
+
+// ─── POST /api/auth/verify-email/request ─────────────────────────────────────
+async function requestEmailVerification(req, res) {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ success: false, message: 'Email required' });
+
+    const { generateOTP, storeOTP, sendOTPEmail, isEmailConfigured } = require('../utils/emailService');
+    const otp = generateOTP();
+    storeOTP(`email_verify_${req.user._id}`, otp);
+
+    if (!isEmailConfigured()) {
+      return res.json({ success: true, message: 'Email not configured — OTP shown for dev.', devOTP: otp });
+    }
+
+    await sendOTPEmail(email, req.user.displayName, otp);
+    return res.json({ success: true, message: 'Verification OTP sent to your email.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/auth/verify-email/confirm ─────────────────────────────────────
+async function verifyEmail(req, res) {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !otp) return res.status(400).json({ success: false, message: 'Email and OTP required' });
+
+    const { verifyOTP } = require('../utils/emailService');
+    const result = verifyOTP(`email_verify_${req.user._id}`, otp);
+    if (!result.valid) return res.status(400).json({ success: false, message: result.reason });
+
+    await User.findByIdAndUpdate(req.user._id, { email: email.trim().toLowerCase(), emailVerified: true });
+    return res.json({ success: true, message: 'Email verified successfully!' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── PUT /api/auth/onboarding ─────────────────────────────────────────────────
+async function updateOnboarding(req, res) {
+  try {
+    const {
+      issueCategory, urgencyLevel, sessionPreference, budgetRange,
+      doctorGenderPreference, priorTherapyHistory, workStatus, city,
+    } = req.body;
+
+    const update = {
+      onboardingComplete: true,
+      isFirstLogin: false,
+    };
+    if (issueCategory) update.issueCategory = issueCategory;
+    if (urgencyLevel) update.urgencyLevel = urgencyLevel;
+    if (sessionPreference) update.sessionPreference = sessionPreference;
+    if (budgetRange) update.budgetRange = budgetRange;
+    if (doctorGenderPreference !== undefined) update.doctorGenderPreference = doctorGenderPreference;
+    if (priorTherapyHistory !== undefined) update.priorTherapyHistory = priorTherapyHistory;
+    if (workStatus) update.workStatus = workStatus;
+    if (city) update.city = city;
+
+    const user = await User.findByIdAndUpdate(req.user._id, update, { new: true }).select('-password');
+    return res.json({ success: true, message: 'Onboarding saved', data: { user } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

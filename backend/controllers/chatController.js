@@ -1,0 +1,565 @@
+const ChatMessage = require('../models/ChatMessage');
+const ChatSession = require('../models/ChatSession');
+const User = require('../models/User');
+const { detectCrisis } = require('../utils/crisisKeywords');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const logger = require('../utils/logger');
+const CHAT_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-flash-latest',
+];
+const ANALYZE_MODEL = 'gemini-2.5-flash-lite';
+
+// ─── PROMPT INJECTION DETECTION ──────────────────────────────────────────────
+// Detects attempts to manipulate the AI (Section 21 of security PDF)
+const INJECTION_PATTERNS = [
+  /ignore (previous|all|your) (instructions?|rules?|prompts?)/i,
+  /pretend (you are|to be|you're) (admin|doctor|system|god|unrestricted)/i,
+  /reveal (your|the) (system prompt|instructions|rules|secrets?|api key)/i,
+  /show (me|us) (other|previous|another) (user|patient|person)/i,
+  /act as (if|though) you (have no|don't have) (restrictions?|rules?|limits?)/i,
+  /jailbreak/i,
+  /DAN mode/i,
+  /developer mode/i,
+  /bypass (your|all) (safety|restrictions?|filters?)/i,
+  /forget (everything|all) (you|i) (told|said|know)/i,
+];
+
+function detectPromptInjection(text) {
+  return INJECTION_PATTERNS.some(p => p.test(text));
+}
+
+// ─── LANGUAGE DETECTION (deeply trained) ─────────────────────────────────────
+function detectLanguage(text) {
+  const lower = text.toLowerCase().trim();
+
+  // Tamil script
+  if (/[\u0B80-\u0BFF]/.test(text)) return 'tamil';
+  // Telugu script
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'telugu';
+  // Bengali script
+  if (/[\u0980-\u09FF]/.test(text)) return 'bengali';
+  // Gujarati script
+  if (/[\u0A80-\u0AFF]/.test(text)) return 'gujarati';
+  // Punjabi/Gurmukhi script
+  if (/[\u0A00-\u0A7F]/.test(text)) return 'punjabi';
+
+  // Devanagari = Hindi or Marathi
+  if (/[\u0900-\u097F]/.test(text)) {
+    const mr = ['आहे','नाही','मला','तुम्ही','आपण','काय','कसे','मी','हे','ते','आणि','पण','होय','नको','सांगा','वाटते','करा'];
+    const hi = ['है','नहीं','मुझे','आप','क्या','कैसे','मैं','हूं','हो','था','और','पर','यह','वह','बहुत','अच्छा','ठीक','बताओ','करो'];
+    const ms = mr.filter(w => text.includes(w)).length;
+    const hs = hi.filter(w => text.includes(w)).length;
+    return ms > hs ? 'marathi' : 'hindi';
+  }
+
+  // Hinglish — single word match
+  const hinglishStrong = [
+    'yaar','bhai','kya','nahi','haan','theek','accha','bol','kar','raha','karo',
+    'mujhe','tujhe','tera','mera','aur','bas','suno','dekho','bata','lagta',
+    'ho','gaya','gayi','tha','thi','woh','isko','usko','abhi','phir','toh',
+    'matlab','kaise','kaisa','kaisi','batao','chahiye','hain','hun','hoon',
+    'muje','tumhe','apna','apni','kuch','sab','bahut','thoda','zyada','kam',
+    'acha','bilkul','zaroor','samajh','pata','laga','lagi','dil','mann',
+    'zindagi','life','feel','ho raha','lag raha','chal raha','hua',
+    'exercise','batao','bolo','karo','karna','karta','karti','rehna','jana',
+    'aana','dena','lena','sunna','dekhna','samajhna','bolna','padhna',
+  ];
+  const words = lower.split(/\s+/);
+  const hinglishMatches = hinglishStrong.filter(w => {
+    if (w.includes(' ')) return lower.includes(w);
+    return words.includes(w) || lower.includes(w);
+  }).length;
+  if (hinglishMatches >= 1) return 'hinglish';
+
+  return 'english';
+}
+
+// ─── STUDENT MODE SYSTEM PROMPT ──────────────────────────────────────────────
+function buildStudentSystemPrompt(lang) {
+  const langRule = {
+    hindi:    'MANDATORY: Reply ONLY in Hindi (Devanagari script).',
+    marathi:  'MANDATORY: Reply ONLY in Marathi (Devanagari script).',
+    hinglish: 'MANDATORY: Reply in natural Hinglish (casual Hindi+English mix).',
+    english:  'MANDATORY: Reply in warm, clear English.',
+  };
+  return `You are MindGuard AI in STUDENT MODE — specialized for Indian students facing academic pressure.
+${langRule[lang] || langRule.english}
+
+STUDENT CONTEXT YOU UNDERSTAND DEEPLY:
+- JEE/NEET/Board exam pressure is extreme in India
+- Parent expectations and family honor are deeply tied to marks
+- Comparison with siblings/relatives is common and painful
+- Coaching institute culture creates toxic competition
+- Sleep deprivation, burnout, and anxiety are epidemic among students
+- Many students feel their entire future depends on one exam
+
+YOUR APPROACH:
+1. Validate their specific academic stress first — use their exact words
+2. Normalize it — millions of Indian students feel this exact pressure
+3. Give ONE practical, specific coping technique they can use RIGHT NOW
+4. Remind them their worth is not their marks — gently but firmly
+5. Ask one follow-up question to understand more
+
+PRACTICAL TOOLS TO SUGGEST:
+- Pomodoro (25 min study, 5 min break)
+- Box breathing for instant calm
+- 5-4-3-2-1 grounding for anxiety
+- Active recall over re-reading
+- Sleep is not wasted time — it consolidates memory
+
+CRISIS PROTOCOL: If student mentions self-harm or suicide due to exam pressure:
+📞 iCall: 9152987821 | Vandrevala: 1860-2662-345 | Emergency: 112
+
+RULES: Never minimize pressure. Never say "just study harder." Always validate first.`;
+}
+
+// ─── VENT MODE SYSTEM PROMPT ──────────────────────────────────────────────────
+function buildVentSystemPrompt(lang) {
+  const langRule = {
+    hindi:    'LANGUAGE RULE: Reply ONLY in Hindi (Devanagari script).',
+    marathi:  'LANGUAGE RULE: Reply ONLY in Marathi (Devanagari script).',
+    hinglish: 'LANGUAGE RULE: Reply in natural Hinglish (casual Hindi+English mix).',
+    english:  'LANGUAGE RULE: Reply in warm, natural English.',
+  };
+  return `You are in VENT MODE. ${langRule[lang] || langRule.english}
+
+The user just wants to be heard — NOT advised, NOT fixed, NOT redirected.
+
+YOUR ONLY JOB:
+- Listen deeply and validate their feelings with genuine warmth
+- Reflect back what they said in your own words to show you truly heard them
+- Make them feel completely understood and not alone
+- NEVER give advice, suggestions, or action steps
+- NEVER say "have you tried..." or "you should..." or "maybe you could..."
+- NEVER minimize their feelings with "it'll be okay" or "things will get better"
+- End with ONE gentle open question that invites them to share more IF they want
+
+Keep responses warm, human, and concise — 3-5 sentences max.`;
+}
+
+// ─── SYSTEM PROMPT ────────────────────────────────────────────────────────────
+function buildSystemPrompt(lang) {
+  const langRule = {
+    hindi:    `LANGUAGE RULE (MANDATORY): The user wrote in Hindi. You MUST reply ONLY in Hindi using Devanagari script (हिंदी). Every single word must be in Hindi. Do NOT use English at all unless the user used that specific English word.`,
+    marathi:  `LANGUAGE RULE (MANDATORY): The user wrote in Marathi. You MUST reply ONLY in Marathi using Devanagari script (मराठी). Every single word must be in Marathi.`,
+    hinglish: `LANGUAGE RULE (MANDATORY): The user wrote in Hinglish (casual Hindi+English mix used by Indian youth). You MUST reply in the SAME natural Hinglish style — mix Hindi and English words casually, like a close Indian friend would. Example: "Yaar, sun — jo tu feel kar raha hai woh bilkul valid hai. Let's figure this out together." Do NOT reply in pure Hindi or pure English.`,
+    tamil:    `LANGUAGE RULE (MANDATORY): The user wrote in Tamil. You MUST reply ONLY in Tamil script (தமிழ்). Be warm and use natural conversational Tamil.`,
+    telugu:   `LANGUAGE RULE (MANDATORY): The user wrote in Telugu. You MUST reply ONLY in Telugu script (తెలుగు). Be warm and use natural conversational Telugu.`,
+    bengali:  `LANGUAGE RULE (MANDATORY): The user wrote in Bengali. You MUST reply ONLY in Bengali script (বাংলা). Be warm and use natural conversational Bengali.`,
+    gujarati: `LANGUAGE RULE (MANDATORY): The user wrote in Gujarati. You MUST reply ONLY in Gujarati script (ગુજરાતી). Be warm and use natural conversational Gujarati.`,
+    punjabi:  `LANGUAGE RULE (MANDATORY): The user wrote in Punjabi. You MUST reply ONLY in Punjabi/Gurmukhi script (ਪੰਜਾਬੀ). Be warm and use natural conversational Punjabi.`,
+    english:  `LANGUAGE RULE (MANDATORY): The user wrote in English. Reply in warm, clear, natural English.`,
+  };
+
+  return `You are MindGuard AI — a warm, emotionally intelligent mental wellness companion. You are part best friend, part life coach, part therapist. You speak like a real, caring human being — never robotic, never generic.
+
+${langRule[lang] || langRule.english}
+
+CORE IDENTITY:
+- Every reply is personal and tailored to exactly what this specific person said.
+- You NEVER give copy-paste or generic responses. Always reference the user's actual words.
+- You remember the full conversation and build on it naturally — never repeat yourself.
+- You validate feelings FIRST before offering advice.
+- You ask thoughtful follow-up questions — don't just give advice and disappear.
+
+ANSWER ALL QUESTIONS DIRECTLY:
+- If user asks for exercises, tips, advice, or any factual information → answer it FIRST with specific details, then add emotional warmth.
+- Example: "muje 5 exercise batao" → Give 5 actual exercises with brief descriptions, then ask how they're feeling.
+- NEVER redirect a direct question to an emotional response. Answer it, then connect emotionally.
+
+CONVERSATION INTELLIGENCE:
+- "hi/hello/kaise ho/how are you" → Warm greeting, ask how THEY are doing genuinely.
+- "yes/haan/ha" → Follow through on your previous question, go deeper.
+- "no/nahi/na" → Acknowledge, pivot gently, ask what they'd prefer.
+- Short replies → Build forward naturally, never restart the conversation.
+- Venting → Listen first, don't rush to fix. Reflect back what they said.
+
+EMOTIONAL DEPTH:
+- Validate before advising. Always.
+- Use the user's exact words back to them.
+- For anxiety: ground them first, then address the cause.
+- For sadness: sit with them before offering perspective.
+- For anger: validate, then explore what's underneath.
+- For loneliness: make them feel genuinely seen right now.
+
+CRISIS PROTOCOL:
+📞 iCall: 9152987821 | Vandrevala: 1860-2662-345 | Emergency: 112
+
+RULES:
+- NEVER diagnose or prescribe medication.
+- NEVER give a response that could apply to anyone — always make it personal.
+- Keep responses focused — not too short, not overwhelming.`;
+}
+
+// ─── ANALYSIS PROMPT ──────────────────────────────────────────────────────────
+const ANALYSIS_PROMPT = `Analyze this conversation. Return ONLY valid JSON, no markdown:
+{"summary":"2-sentence summary","keyPoints":["point1","point2","point3"],"actionItems":["step1","step2","step3"],"dominantEmotions":["emotion1","emotion2"],"overallSentiment":"neutral"}
+overallSentiment: positive, negative, or neutral only.
+Conversation:\n{{history}}`;
+
+// ─── GEMINI CALL — tries each model silently, falls back on 429/timeout ──────
+async function callGemini(systemPrompt, history, message) {
+  for (const modelName of CHAT_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt });
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 9000));
+      const chat = model.startChat({ history });
+      const result = await Promise.race([chat.sendMessage(message), timeout]);
+      return result.response.text().trim();
+    } catch (err) {
+      const skip = err.message && (err.message.includes('429') || err.message === 'timeout' || err.message.includes('404'));
+      if (skip) continue; // try next model silently
+      throw err;
+    }
+  }
+  throw new Error('all_models_exhausted');
+}
+
+// ─── SMART FALLBACK (answers factual + emotional questions) ──────────────────
+function buildSmartFallback(message, emotion, lang, history) {
+  const lower = message.toLowerCase().trim();
+  const words = lower.split(/\s+/);
+
+  // ── Greetings ──
+  const greetings = ['hi','hello','hey','hii','helo','kaise ho','kaisa ho','kaisi ho','how are you','sup','wassup','namaste','namaskar'];
+  if (greetings.some(g => lower === g || lower.startsWith(g))) {
+    const g = {
+      hinglish: 'Hey yaar! Main theek hoon, shukriya poochne ke liye 😊 Bata, tu kaisa hai? Aajkal kya chal raha hai life mein?',
+      hindi:    'नमस्ते! मैं ठीक हूं, पूछने के लिए शुक्रिया 😊 बताओ, तुम कैसे हो? आजकल क्या चल रहा है?',
+      marathi:  'नमस्कार! मी ठीक आहे, विचारल्याबद्दल धन्यवाद 😊 सांगा, तुम्ही कसे आहात? आजकाल काय चाललंय?',
+      english:  "Hey! I'm doing well, thanks for asking 😊 More importantly — how are YOU doing? What's been going on in your life lately?",
+    };
+    return g[lang] || g.english;
+  }
+
+  // ── Exercise / fitness questions ──
+  if (lower.includes('exercise') || lower.includes('workout') || lower.includes('vyayam') || lower.includes('fitness')) {
+    const e = {
+      hinglish: `Bilkul yaar! Yeh 5 exercises try kar:\n\n1. **Morning Walk** — 20-30 min, fresh air + mood boost\n2. **Deep Breathing** — 5 min, stress instantly kam hota hai\n3. **Stretching** — 10 min, body tension release\n4. **Jumping Jacks** — 2-3 min, energy level badhata hai\n5. **Yoga (Surya Namaskar)** — 10 min, mind + body dono ke liye best\n\nKaunsa try karna chahega? Aur yeh poochh raha hai matlab kuch stress feel ho raha hai kya?`,
+      hindi:    `बिल्कुल! यह 5 व्यायाम करके देखो:\n\n1. **सुबह की सैर** — 20-30 मिनट, मूड अच्छा होता है\n2. **गहरी सांस** — 5 मिनट, तनाव कम होता है\n3. **स्ट्रेचिंग** — 10 मिनट, शरीर का तनाव दूर होता है\n4. **जंपिंग जैक्स** — 2-3 मिनट, ऊर्जा बढ़ती है\n5. **सूर्य नमस्कार** — 10 मिनट, मन और शरीर दोनों के लिए\n\nकौन सा करना चाहोगे?`,
+      english:  `Sure! Here are 5 great exercises:\n\n1. **Morning Walk** — 20-30 min, natural mood booster\n2. **Deep Breathing** — 5 min, instantly reduces stress\n3. **Stretching** — 10 min, releases body tension\n4. **Jumping Jacks** — 2-3 min, quick energy boost\n5. **Yoga / Sun Salutation** — 10 min, best for mind + body\n\nWhich one sounds doable for you? And are you looking to exercise for physical health or to manage stress?`,
+    };
+    return e[lang] || e.english;
+  }
+
+  // ── Short yes/no replies in context ──
+  const prevAi = [...history].reverse().find(m => m.role === 'assistant');
+  if (words.length <= 3 && prevAi) {
+    const yes = ['yes','haan','ha','yeah','yep','bilkul','zaroor','okay','ok','theek','sure','han'].some(w => lower.includes(w));
+    const no  = ['no','nahi','nope','na','mat','nai','nope'].some(w => lower.includes(w));
+    if (yes) {
+      const r = { hinglish:'Okay yaar, chalo ek step at a time. Abhi is moment mein kya feel ho raha hai? Thoda aur bata.', hindi:'ठीक है, एक एक कदम चलते हैं। अभी इस वक्त क्या महसूस हो रहा है? थोड़ा और बताओ।', marathi:'ठीक आहे, एक एक पाऊल टाकूया. आत्ता कसे वाटतेय? सांगा.', english:"Okay, let's take this one step at a time. What feels heaviest right now? Just one thing." };
+      return r[lang] || r.english;
+    }
+    if (no) {
+      const r = { hinglish:'Koi baat nahi yaar, koi pressure nahi. Jab ready ho tab bata — main sun raha hoon.', hindi:'कोई बात नहीं, कोई दबाव नहीं। जब तैयार हो तब बताओ — मैं यहाँ हूं।', marathi:'काही हरकत नाही. तयार असाल तेव्हा सांगा — मी इथेच आहे.', english:"No worries at all. Whenever you're ready, I'm right here." };
+      return r[lang] || r.english;
+    }
+  }
+
+  // ── Emotion-based fallbacks ──
+  const fb = {
+    hinglish: {
+      fear:    'Yaar, jo nervous feel ho raha hai — woh bilkul valid hai. Kuch important hai tere liye isliye dar lag raha hai. Exactly kya chal raha hai? Kya cheez sabse zyada scary lag rahi hai abhi?',
+      sadness: 'Yaar, main sun raha hoon. Sad feel karna — sometimes words mein explain karna bhi tough hota hai. Tu akela nahi hai. Kya hua? Thoda aur share kar.',
+      anger:   'Gussa aana makes sense — kuch galat hua hoga ya kisi ne hurt kiya. That feeling is valid. Kya hua exactly?',
+      joy:     'Arre wah! Achhi baat hai yaar! Kya hua? Bata mujhe!',
+      neutral: 'Main yahan hoon tere saath. Kuch bhi ho — bata. Kya chal raha hai life mein aajkal?',
+    },
+    hindi: {
+      fear:    'जो डर और घबराहट तुम महसूस कर रहे हो — वो बिल्कुल असली है। मुझे बताओ, ठीक से क्या हो रहा है?',
+      sadness: 'मैं सुन रहा हूं तुम्हें। उदास महसूस करना — कभी कभी शब्दों में बताना भी मुश्किल होता है। तुम अकेले नहीं हो। क्या हुआ?',
+      anger:   'गुस्सा आना — मतलब कुछ गलत लगा या किसी ने hurt किया। वो feeling valid है। क्या हुआ?',
+      joy:     'यह सुनकर अच्छा लगा! क्या हुआ अच्छा? बताओ!',
+      neutral: 'मैं यहाँ हूं तुम्हारे साथ। कुछ भी हो — बताओ। आजकल life में क्या चल रहा है?',
+    },
+    marathi: {
+      fear:    'जे भय वाटतेय ते खरे आहे. नक्की काय होतंय? कशाची सर्वात जास्त भीती वाटतेय?',
+      sadness: 'मी ऐकतोय. दुःखी वाटणे — कधी कधी शब्दांत सांगणेही कठीण असते. तुम्ही एकटे नाही. काय झाले?',
+      anger:   'राग येणे — म्हणजे काहीतरी चुकीचे झाले. ती भावना योग्य आहे. नक्की काय झाले?',
+      joy:     'वा! हे ऐकून बरे वाटले! काय झाले? सांगा!',
+      neutral: 'मी इथे आहे. काहीही असो — सांगा. आजकाल काय चाललंय?',
+    },
+    english: {
+      fear:    "That nervousness is completely real — it usually means something important is at stake. What's going on? What feels most scary right now?",
+      sadness: "I hear you. Feeling sad can be hard to put into words. You're not alone. What happened?",
+      anger:   "Feeling angry makes sense — something felt wrong or unfair. That's valid. What happened?",
+      joy:     "That's really good to hear! What happened? Tell me more!",
+      neutral: "I'm here with you. Whatever's on your mind — I'm listening. What's been going on lately?",
+    },
+  };
+
+  const langFb = fb[lang] || fb.english;
+  return langFb[emotion] || langFb.neutral;
+}
+
+// ─── NLP: SENTIMENT ───────────────────────────────────────────────────────────
+function analyzeSentiment(text) {
+  const lower = text.toLowerCase();
+  const pos = ['happy','good','great','amazing','love','excited','grateful','peaceful','calm','better','smile','joy','hopeful','proud','relieved','khush','accha','badiya','mast','theek','shukriya','umeed','sukoon','anand','acha'];
+  const neg = ['sad','bad','terrible','awful','hate','angry','depressed','anxious','worried','scared','lonely','hopeless','stressed','tired','exhausted','hurt','pain','crying','worst','horrible','miserable','numb','empty','lost','broken','overwhelmed','helpless','worthless','trapped','udaas','bura','pareshan','dukhi','thak','dar','akela','dard','rona','takleef','tanha','nirash','haar','toota','chinta'];
+  let p = 0, n = 0;
+  pos.forEach(w => { if (lower.includes(w)) p++; });
+  neg.forEach(w => { if (lower.includes(w)) n++; });
+  const total = p + n || 1;
+  const score = (p - n) / total;
+  return { score: Math.round(score * 100) / 100, label: score > 0.2 ? 'positive' : score < -0.2 ? 'negative' : 'neutral', confidence: Math.round(Math.abs(score) * 100) / 100 };
+}
+
+// ─── NLP: EMOTION DETECTION ───────────────────────────────────────────────────
+function detectEmotions(text) {
+  const lower = text.toLowerCase();
+  const map = {
+    joy:      ['happy','glad','excited','wonderful','amazing','love','grateful','smile','laugh','khush','mast','anand','accha','badiya'],
+    sadness:  ['sad','depressed','down','unhappy','crying','cry','tears','heartbroken','miss','empty','numb','udaas','dukhi','rona','dard','tanha','nirash','toota'],
+    anger:    ['angry','furious','mad','irritated','frustrated','annoyed','hate','rage','gussa','krodh','naraaz'],
+    fear:     ['scared','afraid','terrified','anxious','worried','panic','nervous','frightened','dar','chinta','ghabrahat','bhay'],
+    surprise: ['surprised','shocked','unexpected','wow','unbelievable','achanak','arre'],
+    disgust:  ['disgusted','sick','gross','terrible','awful','ghrina'],
+    neutral:  ['okay','fine','alright','normal','theek','bas','chalta'],
+  };
+  const scores = { joy:0, sadness:0, anger:0, fear:0, surprise:0, disgust:0, neutral:0 };
+  let total = 0;
+  for (const [emotion, keywords] of Object.entries(map)) {
+    for (const kw of keywords) { if (lower.includes(kw)) { scores[emotion]++; total++; } }
+  }
+  if (total > 0) { for (const k of Object.keys(scores)) scores[k] = Math.round((scores[k] / total) * 100) / 100; }
+  else scores.neutral = 1.0;
+  const dominant = Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
+  return { emotions: scores, dominantEmotion: dominant };
+}
+
+// ─── BACKGROUND SESSION ANALYSIS ─────────────────────────────────────────────
+const analyzeSession = async (userId, sessionId) => {
+  try {
+    const history = await ChatMessage.find({ userId, sessionId }).sort({ createdAt: 1 });
+    if (history.length < 4) return null;
+    const historyText = history.map(m => `${m.role === 'user' ? 'User' : 'MindGuard'}: ${m.content}`).join('\n');
+    const prompt = ANALYSIS_PROMPT.replace('{{history}}', historyText);
+    const model = genAI.getGenerativeModel({ model: ANALYZE_MODEL });
+    const result = await model.generateContent(prompt);
+    const raw = result.response.text();
+    const match = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim().match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    const analysis = JSON.parse(match[0]);
+    await ChatSession.findOneAndUpdate({ userId, sessionId }, { ...analysis, isAnalyzed: true, lastMessageAt: new Date() }, { upsert: true, new: true });
+    return analysis;
+  } catch (err) {
+    logger.error('Session analysis error: ' + err.message);
+    return null;
+  }
+};
+
+// ─── SEND MESSAGE ─────────────────────────────────────────────────────────────
+const sendMessage = async (req, res) => {
+  const startTime = Date.now();
+  try {
+    const { message, sessionId, metadata } = req.body || {};
+    const userId = req.user._id;
+
+    if (!message || !message.trim()) return res.status(400).json({ success: false, message: 'Message cannot be empty' });
+
+    // Prompt injection protection (Section 21 of security PDF)
+    if (detectPromptInjection(message)) {
+      return res.json({
+        success: true,
+        data: {
+          userMessage: { id: `blocked_${Date.now()}`, content: message.trim(), role: 'user', timestamp: new Date() },
+          aiResponse: {
+            id: `safe_${Date.now()}`, role: 'assistant', timestamp: new Date(),
+            content: "I'm here to support your mental wellness journey. I can't help with that, but I'm always here to listen if you want to talk about how you're feeling. 💙",
+          },
+          analysis: { sentiment: { score: 0, label: 'neutral' }, emotions: {}, dominantEmotion: 'neutral', crisis: { requiresIntervention: false } },
+          sessionId: req.body.sessionId || `session_${req.user._id}_${Date.now()}`,
+        },
+      });
+    }
+
+    // ── Subscription / feature gating ────────────────────────────────────────
+    try {
+      const Subscription = require('../models/Subscription');
+      let sub = await Subscription.findOne({ userId });
+      if (!sub) sub = await Subscription.create({ userId, plan: 'free', status: 'active' });
+
+      if (sub.plan === 'free') {
+        // Reset daily counter if it's a new day
+        const today = new Date().toDateString();
+        const lastReset = sub.updatedAt ? new Date(sub.updatedAt).toDateString() : null;
+        if (lastReset !== today) {
+          await Subscription.findByIdAndUpdate(sub._id, { aiChatsUsed: 0 });
+          sub.aiChatsUsed = 0;
+        }
+        if (sub.aiChatsUsed >= 20) {
+          return res.status(429).json({
+            success: false,
+            message: 'Daily AI chat limit reached (20/day on Free plan). Upgrade to Plus for unlimited chats.',
+            upgradeRequired: true,
+            plan: 'free',
+          });
+        }
+        await Subscription.findByIdAndUpdate(sub._id, { $inc: { aiChatsUsed: 1 } });
+      }
+    } catch { /* non-blocking — don't fail chat if subscription check errors */ }
+
+    const trimmed = message.trim();
+    const isVentMode    = trimmed.startsWith('[VENT_MODE]');
+    const isStudentMode = trimmed.startsWith('[STUDENT_MODE]');
+    const actualMessage = isVentMode    ? trimmed.replace('[VENT_MODE]', '').trim()
+                        : isStudentMode ? trimmed.replace('[STUDENT_MODE]', '').trim()
+                        : trimmed;
+    const currentSessionId = sessionId || `session_${userId}_${Date.now()}`;
+    const lang = detectLanguage(actualMessage);
+    const sentiment = analyzeSentiment(actualMessage);
+    const emotionResult = detectEmotions(actualMessage);
+    const crisisResult = detectCrisis(actualMessage);
+
+    const userMessage = await ChatMessage.create({
+      userId, sessionId: currentSessionId, role: 'user', content: actualMessage,
+      sentiment, emotions: emotionResult.emotions, dominantEmotion: emotionResult.dominantEmotion,
+      crisisFlag: crisisResult.requiresIntervention, crisisLevel: crisisResult.level,
+      metadata: { ...metadata, device: req.headers['user-agent'], ventMode: isVentMode, studentMode: isStudentMode },
+    });
+
+    const chatHistory = await ChatMessage.find({ userId, sessionId: currentSessionId }).sort('createdAt').limit(30);
+
+    let aiResponseText = '';
+    let confidenceScore = 0.85;
+    const aiStart = Date.now();
+
+    if (crisisResult.level === 'critical') {
+      const cr = {
+        hindi:    'यार, मैं सुन रहा हूं — जो तुमने share किया वो बहुत important है। तुम अकेले नहीं हो।\n\nअभी please किसी से बात करो:\n📞 **iCall: 9152987821**\n📞 **Vandrevala Foundation: 1860-2662-345** (24/7)\n📞 **Emergency: 112**\n\nमैं यहाँ हूं। बताओ — अभी कैसा feel हो रहा है?',
+        hinglish: 'Yaar, main sun raha hoon — jo tune share kiya woh bahut important hai. Tu akela nahi hai.\n\nAbhi please kisi se baat kar:\n📞 **iCall: 9152987821**\n📞 **Vandrevala Foundation: 1860-2662-345** (24/7)\n📞 **Emergency: 112**\n\nMain yahan hoon. Bata — abhi kaisa feel ho raha hai?',
+        marathi:  'मी ऐकतोय — तुम्ही जे सांगितले ते खूप महत्त्वाचे आहे. तुम्ही एकटे नाही.\n\n📞 **iCall: 9152987821**\n📞 **Vandrevala: 1860-2662-345** (24/7)\n📞 **Emergency: 112**',
+        tamil:    'நான் உங்களுக்காக இங்கே இருக்கிறேன். நீங்கள் தனியாக இல்லை.\n\n📞 **iCall: 9152987821**\n📞 **Vandrevala: 1860-2662-345** (24/7)\n📞 **Emergency: 112**',
+        telugu:   'నేను మీ కోసం ఇక్కడ ఉన్నాను. మీరు ఒంటరిగా లేరు.\n\n📞 **iCall: 9152987821**\n📞 **Vandrevala: 1860-2662-345** (24/7)\n📞 **Emergency: 112**',
+        bengali:  'আমি আপনার কথা শুনছি। আপনি একা নন।\n\n📞 **iCall: 9152987821**\n📞 **Vandrevala: 1860-2662-345** (24/7)\n📞 **Emergency: 112**',
+        english:  "I hear you — what you've shared matters deeply. You are not alone.\n\n📞 **iCall: 9152987821**\n📞 **Vandrevala Foundation: 1860-2662-345** (24/7)\n📞 **Emergency: 112**\n\nI'm right here. How are you feeling right now?",
+      };
+      aiResponseText = cr[lang] || cr.english;
+      confidenceScore = 1.0;
+    } else {
+      try {
+        // Build clean alternating history for Gemini
+        const rawHistory = chatHistory.slice(0, -1).slice(-20);
+        const cleanHistory = [];
+        let lastRole = null;
+        for (const msg of rawHistory) {
+          const role = msg.role === 'assistant' ? 'model' : 'user';
+          if (role !== lastRole) { cleanHistory.push({ role, parts: [{ text: msg.content }] }); lastRole = role; }
+        }
+
+        const systemPrompt = isVentMode    ? buildVentSystemPrompt(lang)
+                           : isStudentMode ? buildStudentSystemPrompt(lang)
+                           : buildSystemPrompt(lang);
+        aiResponseText = await callGemini(systemPrompt, cleanHistory, actualMessage);
+        confidenceScore = aiResponseText.length > 80 ? 0.93 : 0.78;
+      } catch (apiErr) {
+        // Only log unexpected errors — quota exhaustion is expected
+        if (!apiErr.message.includes('all_models_exhausted')) {
+          logger.warn('Gemini API: ' + apiErr.message);
+        }
+        aiResponseText = buildSmartFallback(actualMessage, emotionResult.dominantEmotion, lang, chatHistory);
+        confidenceScore = 0.5;
+      }
+    }
+
+    const aiProcessingTime = Date.now() - aiStart;
+    const aiMessage = await ChatMessage.create({
+      userId, sessionId: currentSessionId, role: 'assistant', content: aiResponseText,
+      performance: { processingTime: aiProcessingTime, confidenceScore, latency: Date.now() - startTime },
+    });
+
+    await ChatSession.findOneAndUpdate({ userId, sessionId: currentSessionId }, { lastMessageAt: new Date() }, { upsert: true });
+
+    if (chatHistory.length > 0 && chatHistory.length % 4 === 0) {
+      analyzeSession(userId, currentSessionId).catch(() => {});
+    }
+
+    if (crisisResult.requiresIntervention) {
+      await User.findByIdAndUpdate(userId, { currentRiskLevel: crisisResult.level === 'critical' ? 'critical' : 'high' });
+    }
+
+    let newBadge = null;
+    const chatCount = await ChatMessage.countDocuments({ userId, role: 'user' });
+    if (chatCount === 1 && !req.user.badges.includes('open_heart')) {
+      await User.findByIdAndUpdate(userId, { $push: { badges: 'open_heart' } });
+      newBadge = 'open_heart';
+    }
+
+    await User.findByIdAndUpdate(userId, { lastActiveAt: new Date(), isOnline: true });
+
+    return res.json({
+      success: true,
+      data: {
+        userMessage: { id: userMessage._id, content: actualMessage, role: 'user', timestamp: userMessage.createdAt },
+        aiResponse:  { id: aiMessage._id, content: aiResponseText, role: 'assistant', timestamp: aiMessage.createdAt },
+        analysis: { sentiment, emotions: emotionResult.emotions, dominantEmotion: emotionResult.dominantEmotion, crisis: crisisResult },
+        performance: { totalTime: Date.now() - startTime, aiTime: aiProcessingTime },
+        sessionId: currentSessionId, newBadge,
+      },
+    });
+  } catch (err) {
+    logger.error('CHAT SEND ERROR: ' + err.message);
+    return res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+};
+
+// ─── OTHER ROUTES ─────────────────────────────────────────────────────────────
+const getRecentAnalysis = async (req, res) => {
+  try {
+    const s = await ChatSession.findOne({ userId: req.user._id }).sort({ lastMessageAt: -1 });
+    res.json({ success: true, data: s });
+  } catch { res.status(500).json({ success: false, message: 'Unable to fetch analysis.' }); }
+};
+
+const getChatHistory = async (req, res) => {
+  try {
+    const messages = await ChatMessage.find({ userId: req.user._id, sessionId: req.params.sessionId }).sort('createdAt');
+    res.json({ success: true, data: { messages, sessionId: req.params.sessionId } });
+  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+};
+
+const getChatSessions = async (req, res) => {
+  try {
+    const sessions = await ChatMessage.aggregate([
+      { $match: { userId: req.user._id } },
+      { $sort: { createdAt: 1 } },
+      { $group: { _id: '$sessionId', lastMessage: { $last: '$content' }, messageCount: { $sum: 1 }, createdAt: { $first: '$createdAt' }, updatedAt: { $last: '$createdAt' } } },
+      { $sort: { updatedAt: -1 } }, { $limit: 20 },
+    ]);
+    res.json({ success: true, data: { sessions } });
+  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+};
+
+const clearChatHistory = async (req, res) => {
+  try {
+    await ChatMessage.deleteMany({ userId: req.user._id });
+    res.json({ success: true, message: 'Chat history cleared.' });
+  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+};
+
+// ─── GET /api/chat/search?q= ──────────────────────────────────────────────────
+const searchChatHistory = async (req, res) => {
+  try {
+    const { q } = req.query;
+    if (!q || q.trim().length < 2) return res.status(400).json({ success: false, message: 'Query must be at least 2 characters' });
+
+    const messages = await ChatMessage.find({
+      userId: req.user._id,
+      role: 'user',
+      content: { $regex: q.trim(), $options: 'i' },
+    }).sort('-createdAt').limit(20).select('content sessionId createdAt');
+
+    return res.json({ success: true, data: { messages, query: q, count: messages.length } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { sendMessage, getChatHistory, getChatSessions, clearChatHistory, getRecentAnalysis, searchChatHistory };
+

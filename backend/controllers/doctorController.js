@@ -1,0 +1,334 @@
+const Doctor = require('../models/Doctor');
+const DoctorReview = require('../models/DoctorReview');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { encrypt, decrypt } = require('../utils/encrypt');
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+
+// ─── PUBLIC: GET /api/doctors ─────────────────────────────────────────────────
+const getDoctors = async (req, res) => {
+  try {
+    const {
+      category, language, minFee, maxFee, mode, gender,
+      specialization, page = 1, limit = 12, sort = 'rating',
+    } = req.query;
+
+    const filter = { verificationStatus: 'approved', isActive: true };
+
+    if (category) filter.category = category;
+    if (language) filter.languages = { $in: [language] };
+    if (mode) filter.sessionModes = { $in: [mode] };
+    if (specialization) filter.specializations = { $in: [specialization] };
+    if (minFee || maxFee) {
+      filter['sessionFees.thirtyMin'] = {};
+      if (minFee) filter['sessionFees.thirtyMin'].$gte = Number(minFee);
+      if (maxFee) filter['sessionFees.thirtyMin'].$lte = Number(maxFee);
+    }
+
+    const sortMap = { rating: { rating: -1 }, experience: { yearsOfExperience: -1 }, fee: { 'sessionFees.thirtyMin': 1 }, newest: { createdAt: -1 } };
+    const sortObj = sortMap[sort] || sortMap.rating;
+
+    const skip = (Number(page) - 1) * Number(limit);
+    const [doctors, total] = await Promise.all([
+      Doctor.find(filter).sort(sortObj).skip(skip).limit(Number(limit)).select('-bankDetails -documents -registrationNumber'),
+      Doctor.countDocuments(filter),
+    ]);
+
+    // Sort by completeness as secondary factor: doctors with photo+bio+availability rank higher
+    const ranked = sort === 'rating' ? doctors.sort((a, b) => {
+      const scoreA = (a.photo ? 1 : 0) + (a.bio?.length > 50 ? 1 : 0) + (a.availability?.some(av => av.slots?.length > 0) ? 1 : 0);
+      const scoreB = (b.photo ? 1 : 0) + (b.bio?.length > 50 ? 1 : 0) + (b.availability?.some(av => av.slots?.length > 0) ? 1 : 0);
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return (b.rating || 0) - (a.rating || 0);
+    }) : doctors;
+
+    return res.json({
+      success: true,
+      data: { doctors: ranked, total, page: Number(page), totalPages: Math.ceil(total / Number(limit)) },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── PUBLIC: GET /api/doctors/:id ─────────────────────────────────────────────
+const getDoctorById = async (req, res) => {
+  try {
+    const doctor = await Doctor.findOne({ _id: req.params.id, verificationStatus: 'approved', isActive: true })
+      .select('-bankDetails -documents');
+
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const reviews = await DoctorReview.find({ doctorId: doctor._id })
+      .sort('-createdAt').limit(10)
+      .populate('userId', 'displayName avatar');
+
+    return res.json({ success: true, data: { doctor, reviews } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── PUBLIC: GET /api/doctors/:id/slots ──────────────────────────────────────
+const getDoctorSlots = async (req, res) => {
+  try {
+    const { date } = req.query;
+    if (!date) return res.status(400).json({ success: false, message: 'Date is required' });
+
+    const doctor = await Doctor.findById(req.params.id).select('availability');
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const dayName = new Date(date).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+    const dayAvailability = doctor.availability.find(a => a.day === dayName);
+    const allSlots = dayAvailability?.slots || [];
+
+    // Filter out already-booked slots
+    const Booking = require('../models/Booking');
+    const bookedSlots = await Booking.find({
+      doctorId: req.params.id,
+      date,
+      status: { $in: ['upcoming', 'in_progress'] },
+    }).select('time');
+
+    const bookedTimes = new Set(bookedSlots.map(b => b.time));
+    const availableSlots = allSlots.filter(slot => !bookedTimes.has(slot));
+
+    return res.json({ success: true, data: { date, day: dayName, slots: availableSlots, bookedSlots: [...bookedTimes] } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── AUTH: POST /api/doctors/register ────────────────────────────────────────
+const registerDoctor = async (req, res) => {
+  try {
+    const {
+      name, email, phone, category, specializations, degree, university,
+      registrationNumber, issuingAuthority, yearsOfExperience, bio,
+      languages, sessionFees, sessionModes, availability, approachStyle,
+      sessionExpectations, bankDetails,
+    } = req.body;
+
+    if (!name || !email || !category || !degree || !registrationNumber) {
+      return res.status(400).json({ success: false, message: 'Name, email, category, degree, and registration number are required' });
+    }
+
+    const existing = await Doctor.findOne({ email: email.toLowerCase() });
+    if (existing) return res.status(400).json({ success: false, message: 'A doctor with this email already exists' });
+
+    const doctor = await Doctor.create({
+      name, email, phone, category, specializations: specializations || [],
+      degree, university, registrationNumber, issuingAuthority,
+      yearsOfExperience: yearsOfExperience || 0, bio,
+      languages: languages || ['English'],
+      sessionFees: sessionFees || {},
+      sessionModes: sessionModes || ['video'],
+      availability: availability || [],
+      approachStyle, sessionExpectations,
+      bankDetails: bankDetails ? {
+        accountNumber: encrypt(bankDetails.accountNumber || ''),
+        ifscCode: encrypt(bankDetails.ifscCode || ''),
+        accountName: bankDetails.accountName || '',
+        panNumber: encrypt(bankDetails.panNumber || ''),
+      } : {},
+      verificationStatus: 'pending',
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Registration submitted. Our team will review your profile within 2-3 business days.',
+      data: { doctorId: doctor._id, status: doctor.verificationStatus },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── AUTH: POST /api/doctors/:id/review ──────────────────────────────────────
+const addReview = async (req, res) => {
+  try {
+    const { rating, comment, isAnonymous = true } = req.body;
+    const userId = req.user._id;
+
+    if (!rating || rating < 1 || rating > 5) {
+      return res.status(400).json({ success: false, message: 'Rating must be between 1 and 5' });
+    }
+
+    const doctor = await Doctor.findById(req.params.id);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    // Upsert review
+    await DoctorReview.findOneAndUpdate(
+      { doctorId: doctor._id, userId },
+      { rating, comment, isAnonymous },
+      { upsert: true, new: true }
+    );
+
+    // Recalculate average rating
+    const reviews = await DoctorReview.find({ doctorId: doctor._id });
+    const avgRating = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
+    await Doctor.findByIdAndUpdate(doctor._id, { rating: Math.round(avgRating * 10) / 10, reviewCount: reviews.length });
+
+    return res.json({ success: true, message: 'Review submitted successfully' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── AUTH: GET /api/doctors/match — AI-powered matching ──────────────────────
+const matchDoctors = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { phq9Score = 0, gad7Score = 0, language = 'english', budget = 500, issueCategory = 'general' } = req.query;
+
+    // Determine recommended category based on scores
+    let recommendedCategory = 'counselor';
+    const phq = Number(phq9Score);
+    const gad = Number(gad7Score);
+    if (phq >= 20 || gad >= 15) recommendedCategory = 'psychiatrist';
+    else if (phq >= 10 || gad >= 10) recommendedCategory = 'clinical_psychologist';
+    else if (phq >= 5 || gad >= 5) recommendedCategory = 'psychologist';
+
+    const filter = {
+      verificationStatus: 'approved',
+      isActive: true,
+      'sessionFees.thirtyMin': { $lte: Number(budget) },
+    };
+
+    // Language matching
+    const langMap = {
+      hindi: ['Hindi', 'English'], marathi: ['Marathi', 'Hindi', 'English'],
+      tamil: ['Tamil', 'English'], telugu: ['Telugu', 'English'],
+      bengali: ['Bengali', 'English'], english: ['English'],
+    };
+    const langs = langMap[language.toLowerCase()] || ['English'];
+    filter.languages = { $in: langs };
+
+    // Gender preference filtering
+    const { genderPreference } = req.query;
+    if (genderPreference && genderPreference !== 'no_preference') {
+      filter.gender = genderPreference;
+    }
+
+    const doctors = await Doctor.find(filter)
+      .sort({ rating: -1, yearsOfExperience: -1 })
+      .limit(6)
+      .select('-bankDetails -documents -registrationNumber');
+
+    // If no exact match, broaden search
+    if (doctors.length === 0) {
+      const broadDoctors = await Doctor.find({ verificationStatus: 'approved', isActive: true })
+        .sort({ rating: -1 }).limit(6).select('-bankDetails -documents -registrationNumber');
+      return res.json({ success: true, data: { doctors: broadDoctors, recommendedCategory, matchReason: 'Showing top-rated doctors' } });
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        doctors,
+        recommendedCategory,
+        matchReason: `Based on your assessment scores and ${language} language preference`,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── ADMIN: PUT /api/admin/doctors/:id/verify ─────────────────────────────────
+const verifyDoctor = async (req, res) => {
+  try {
+    const { status, notes } = req.body;
+    if (!['approved', 'rejected', 'under_review'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status' });
+    }
+
+    const doctor = await Doctor.findByIdAndUpdate(
+      req.params.id,
+      {
+        verificationStatus: status,
+        verificationNotes: notes || '',
+        isVerified: status === 'approved',
+        verifiedAt: status === 'approved' ? new Date() : null,
+      },
+      { new: true }
+    );
+
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    // Send verification email to doctor
+    if (status === 'approved' && doctor.email) {
+      try {
+        const { isEmailConfigured } = require('../utils/emailService');
+        if (isEmailConfigured()) {
+          const nodemailer = require('nodemailer');
+          const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+          await transporter.sendMail({
+            from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+            to: doctor.email,
+            subject: '🎉 Your MindGuard Care profile is approved!',
+            html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
+              <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${doctor.name}! 🧠</h2>
+              <p style="color:#475569;">Your profile has been verified and is now live on our platform.</p>
+              <p style="color:#475569;">Patients can now find and book sessions with you.</p>
+              <a href="${process.env.FRONTEND_URL}/doctor-login" style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">Login to Your Dashboard →</a>
+              <p style="color:#94a3b8;font-size:12px;margin-top:24px;">MindGuard Care · DPDP Act 2023 Compliant</p>
+            </div>`,
+          }).catch(() => {});
+        }
+      } catch { /* non-blocking */ }
+    }
+
+    return res.json({ success: true, message: `Doctor ${status}`, data: { doctor } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── ADMIN: GET /api/admin/doctors ────────────────────────────────────────────
+const getAdminDoctors = async (req, res) => {
+  try {
+    const { status = 'pending', page = 1 } = req.query;
+    const filter = status === 'all' ? {} : { verificationStatus: status };
+    const skip = (Number(page) - 1) * 20;
+
+    const [doctors, total] = await Promise.all([
+      Doctor.find(filter).sort('-createdAt').skip(skip).limit(20),
+      Doctor.countDocuments(filter),
+    ]);
+
+    return res.json({ success: true, data: { doctors, total, page: Number(page) } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { getDoctors, getDoctorById, getDoctorSlots, registerDoctor, addReview, matchDoctors, verifyDoctor, getAdminDoctors, getDoctorCompleteness };
+
+// ─── GET /api/doctors/:id/completeness ───────────────────────────────────────
+async function getDoctorCompleteness(req, res) {
+  try {
+    const doctor = await Doctor.findById(req.params.id);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const checks = [
+      { field: 'name', label: 'Full name', done: !!doctor.name },
+      { field: 'photo', label: 'Profile photo', done: !!doctor.photo },
+      { field: 'bio', label: 'Bio', done: doctor.bio?.length > 50 },
+      { field: 'specializations', label: 'Specializations', done: doctor.specializations?.length > 0 },
+      { field: 'languages', label: 'Languages', done: doctor.languages?.length > 0 },
+      { field: 'availability', label: 'Availability set', done: doctor.availability?.some(a => a.slots?.length > 0) },
+      { field: 'bankDetails', label: 'Bank details', done: !!doctor.bankDetails?.accountNumber },
+      { field: 'sessionFees', label: 'Session fees', done: doctor.sessionFees?.thirtyMin > 0 },
+      { field: 'degree', label: 'Degree', done: !!doctor.degree },
+      { field: 'registrationNumber', label: 'Registration number', done: !!doctor.registrationNumber },
+    ];
+
+    const completed = checks.filter(c => c.done).length;
+    const score = Math.round((completed / checks.length) * 100);
+
+    return res.json({ success: true, data: { score, completed, total: checks.length, checks } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

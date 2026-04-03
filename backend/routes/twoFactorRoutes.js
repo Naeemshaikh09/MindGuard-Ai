@@ -1,0 +1,27 @@
+const express = require('express');
+const router = express.Router();
+const { protect } = require('../middleware/authMiddleware');
+const { setup2FA, verify2FA, disable2FA, get2FAStatus } = require('../controllers/twoFactorController');
+
+router.get('/status', protect, get2FAStatus);
+router.post('/setup', protect, setup2FA);
+router.post('/verify', protect, verify2FA);
+router.post('/disable', protect, disable2FA);
+// Lightweight login challenge — validates TOTP without enabling/disabling
+router.post('/verify-login', protect, async (req, res) => {
+  try {
+    const speakeasy = require('speakeasy');
+    const User = require('../models/User');
+    const user = await User.findById(req.user._id).select('twoFactorSecret twoFactorEnabled');
+    if (!user?.twoFactorEnabled) return res.json({ success: true, message: '2FA not required' });
+    const { token } = req.body;
+    if (!token) return res.status(400).json({ success: false, message: 'Token required' });
+    const ok = speakeasy.totp.verify({ secret: user.twoFactorSecret, encoding: 'base32', token: token.replace(/\s/g, ''), window: 1 });
+    if (!ok) return res.status(401).json({ success: false, message: 'Invalid 2FA code' });
+    return res.json({ success: true, message: '2FA verified' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+module.exports = router;

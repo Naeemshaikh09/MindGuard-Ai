@@ -1,0 +1,84 @@
+const express = require('express');
+const router = express.Router();
+const { protect } = require('../middleware/authMiddleware');
+const { upload, processUpload } = require('../middleware/fileUpload');
+const Doctor = require('../models/Doctor');
+const logger = require('../utils/logger');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+
+// Upload rate limit: 10 files per hour — user ID preferred, IP fallback via ipKeyGenerator
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  message: { success: false, message: 'Too many upload attempts. Try again later.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
+router.post(
+  '/doctor-documents',
+  protect,
+  uploadLimiter,
+  upload.fields([
+    { name: 'degreeCertificate', maxCount: 1 },
+    { name: 'registrationProof', maxCount: 1 },
+    { name: 'governmentId', maxCount: 1 },
+  ]),
+  async (req, res) => {
+    try {
+      const { doctorId } = req.body;
+      if (!doctorId) return res.status(400).json({ success: false, message: 'doctorId required' });
+
+      const doctor = await Doctor.findById(doctorId);
+      if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+      const files = req.files || {};
+      const updates = {};
+
+      for (const [fieldName, fileArray] of Object.entries(files)) {
+        if (!fileArray?.length) continue;
+        const file = fileArray[0];
+        logger.info(`UPLOAD_START field=${fieldName} size=${file.size} mime=${file.mimetype} doctor=${doctorId}`);
+        const result = await processUpload(file, 'doctor-documents');
+        updates[`documents.${fieldName}`] = result.url || result.safeName;
+        logger.info(`UPLOAD_OK field=${fieldName} provider=${result.provider} doctor=${doctorId}`);
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ success: false, message: 'No valid files uploaded' });
+      }
+
+      await Doctor.findByIdAndUpdate(doctorId, updates);
+      return res.json({
+        success: true,
+        message: 'Documents uploaded successfully. Admin will review within 2-3 business days.',
+        data: { uploaded: Object.keys(updates) },
+      });
+    } catch (err) {
+      logger.error('Document upload error: ' + err.message);
+      return res.status(400).json({ success: false, message: err.message });
+    }
+  }
+);
+
+router.post(
+  '/profile-photo',
+  protect,
+  uploadLimiter,
+  upload.single('photo'),
+  async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
+      const result = await processUpload(req.file, 'profile-photos');
+      if (req.user.role === 'doctor' && req.user.linkedDoctorId) {
+        await Doctor.findByIdAndUpdate(req.user.linkedDoctorId, { photo: result.url || result.safeName });
+      }
+      return res.json({ success: true, message: 'Photo uploaded.', data: { url: result.url || result.safeName } });
+    } catch (err) {
+      logger.error('Photo upload error: ' + err.message);
+      return res.status(400).json({ success: false, message: err.message });
+    }
+  }
+);
+
+module.exports = router;

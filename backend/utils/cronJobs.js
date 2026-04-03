@@ -1,0 +1,172 @@
+const cron = require('node-cron');
+const Booking = require('../models/Booking');
+const User = require('../models/User');
+const logger = require('./logger');
+
+// Wrap async cron handlers to prevent blocking the event loop
+// setImmediate yields to the event loop before starting heavy work
+function safeAsync(fn) {
+  return () => setImmediate(async () => {
+    try { await fn(); }
+    catch (err) { logger.error('Cron unhandled error: ' + err.message); }
+  });
+}
+
+// ─── Weekly report cron: every Sunday at 8am IST ─────────────────────────────
+function startWeeklyReportCron() {
+  cron.schedule('0 8 * * 0', safeAsync(async () => {
+    const { generateWeeklyReport, sendWeeklyReportEmail } = require('./weeklyReport');
+    const { isEmailConfigured } = require('./emailService');
+    if (!isEmailConfigured()) return;
+
+    const users = await User.find({ 'settings.notifications': true }).limit(200).lean();
+    for (const user of users) {
+      try {
+        const report = await generateWeeklyReport(user._id);
+        if (report && report.stats.moodLogs > 0) {
+          await sendWeeklyReportEmail(process.env.ALERT_EMAIL, report);
+          logger.info('Weekly report sent for: ' + user.displayName);
+        }
+      } catch { /* per-user errors are non-fatal */ }
+      // Yield between users to avoid blocking
+      await new Promise(r => setImmediate(r));
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Weekly report cron started (every Sunday 8am IST)');
+}
+
+// ─── Session reminder: every 30 min ──────────────────────────────────────────
+function startSessionReminderCron() {
+  cron.schedule('*/30 * * * *', safeAsync(async () => {
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+
+    const upcoming = await Booking.find({
+      status: 'upcoming',
+      date: todayStr,
+      reminderSent: { $ne: true },
+    }).populate('userId', 'displayName phone').populate('doctorId', 'name').lean();
+
+    for (const booking of upcoming) {
+      const [h, m] = booking.time.split(':').map(Number);
+      const sessionTime = new Date(now);
+      sessionTime.setHours(h, m, 0, 0);
+
+      const diff = sessionTime - now;
+      if (diff > 0 && diff <= 65 * 60 * 1000) {
+        await Booking.findByIdAndUpdate(booking._id, { reminderSent: true });
+
+        const user = booking.userId;
+        if (!user) continue;
+
+        logger.info('Session reminder: ' + user.displayName + ' at ' + booking.time);
+
+        try {
+          const { sendSessionReminderWA } = require('../controllers/whatsappController');
+          await sendSessionReminderWA(user.phone || '', {
+            patientName: user.displayName,
+            doctorName: booking.doctorId?.name || 'Therapist',
+            time: booking.time,
+            sessionLink: booking.sessionLink,
+          });
+        } catch { /* silent */ }
+      }
+      await new Promise(r => setImmediate(r));
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Session reminder cron started (every 30 min)');
+}
+
+// ─── AI check-in: every 3 days at 10am IST ───────────────────────────────────
+function startAICheckInCron() {
+  cron.schedule('0 10 */3 * *', safeAsync(async () => {
+    const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+    const ChatMessage = require('../models/ChatMessage');
+    const ChatSession = require('../models/ChatSession');
+
+    const activeUserIds = await ChatMessage.distinct('userId', {
+      createdAt: { $gte: threeDaysAgo },
+      role: 'user',
+    });
+
+    const inactiveUsers = await User.find({
+      _id: { $nin: activeUserIds },
+      createdAt: { $lte: threeDaysAgo },
+      'settings.notifications': true,
+    }).limit(50).lean();
+
+    const CHECK_IN_MESSAGES = [
+      "Hey, just checking in on you 💙 How have you been feeling the past few days? I'm here whenever you want to talk.",
+      "It's been a few days — I've been thinking about you. How are you doing? No pressure, just here if you need me. 💙",
+      "Just a gentle check-in 🌱 Sometimes life gets busy and we forget to check in with ourselves. How are you feeling today?",
+      "Hey! I noticed it's been a while. How are things going? I'm here to listen whenever you're ready. 💙",
+    ];
+
+    for (const user of inactiveUsers) {
+      const sessionId = `checkin_${user._id}_${Date.now()}`;
+      const msg = CHECK_IN_MESSAGES[Math.floor(Math.random() * CHECK_IN_MESSAGES.length)];
+
+      await ChatMessage.create({
+        userId: user._id, sessionId, role: 'assistant', content: msg,
+        metadata: { isCheckIn: true },
+      });
+
+      await ChatSession.findOneAndUpdate(
+        { userId: user._id, sessionId },
+        { lastMessageAt: new Date(), isCheckIn: true },
+        { upsert: true }
+      );
+
+      logger.info('AI check-in sent to: ' + user.displayName);
+      await new Promise(r => setImmediate(r));
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('AI check-in cron started (every 3 days at 10am IST)');
+}
+
+// ─── Follow-up reminder: every Monday at 9am IST ─────────────────────────────
+function startFollowUpReminderCron() {
+  cron.schedule('0 9 * * 1', safeAsync(async () => {
+    const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+
+    const recentBookingUserIds = await Booking.distinct('userId', {
+      createdAt: { $gte: twoWeeksAgo },
+      status: { $in: ['upcoming', 'completed'] },
+    });
+
+    const usersNeedingFollowUp = await User.find({
+      _id: { $nin: recentBookingUserIds },
+      onboardingComplete: true,
+    }).limit(50).lean();
+
+    const { createNotification } = require('../controllers/notificationController');
+
+    for (const user of usersNeedingFollowUp) {
+      try {
+        await createNotification(
+          user._id,
+          'ai_checkin',
+          'Time for a follow-up session?',
+          "It's been 2 weeks since your last session. Regular therapy leads to better outcomes. 💙",
+          '/doctors'
+        );
+        logger.info('Follow-up reminder sent to: ' + user.displayName);
+      } catch { /* non-blocking */ }
+      await new Promise(r => setImmediate(r));
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Follow-up reminder cron started (every Monday 9am IST)');
+}
+
+function startAllCronJobs() {
+  startSessionReminderCron();
+  startAICheckInCron();
+  startFollowUpReminderCron();
+  startWeeklyReportCron();
+
+  // Daily backup at 2am IST
+  const { scheduleBackup } = require('./backup');
+  scheduleBackup(cron);
+}
+
+module.exports = { startAllCronJobs };

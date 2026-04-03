@@ -1,0 +1,42 @@
+const express = require('express');
+const router = express.Router();
+const { protect } = require('../middleware/authMiddleware');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const {
+  getDoctors, getDoctorById, getDoctorSlots,
+  registerDoctor, addReview, matchDoctors, getDoctorCompleteness,
+} = require('../controllers/doctorController');
+
+// Doctor registration: 3 per IP per day
+const doctorRegisterLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => ipKeyGenerator(req),
+  message: { success: false, message: 'Too many registration attempts. Try again tomorrow.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
+// Review: 3 per user per hour — user ID + doctor ID as key, IP fallback via ipKeyGenerator
+const reviewLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => {
+    const base = req.user?._id?.toString() || ipKeyGenerator(req);
+    return `${base}_${req.params.id || 'unknown'}`;
+  },
+  message: { success: false, message: 'Too many review attempts.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
+// Public
+router.get('/', getDoctors);
+router.get('/match', protect, matchDoctors);
+router.get('/:id', getDoctorById);
+router.get('/:id/slots', getDoctorSlots);
+router.get('/:id/completeness', getDoctorCompleteness);
+
+// Auth required
+router.post('/register', doctorRegisterLimiter, registerDoctor);
+router.post('/:id/review', protect, reviewLimiter, addReview);
+
+module.exports = router;

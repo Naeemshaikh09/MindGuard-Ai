@@ -1,0 +1,58 @@
+const mongoose = require('mongoose');
+
+const bookingSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    doctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', required: true },
+
+    // Session details
+    date: { type: String, required: true }, // YYYY-MM-DD
+    time: { type: String, required: true }, // HH:MM
+    duration: { type: Number, enum: [30, 45, 60], default: 30 }, // minutes
+    mode: { type: String, enum: ['video', 'audio', 'chat'], default: 'video' },
+    language: { type: String, default: 'English' },
+    reason: { type: String, maxlength: 500, default: '' },
+
+    // Pricing
+    amount: { type: Number, required: true },
+    currency: { type: String, default: 'INR' },
+
+    // Payment
+    paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refunded'], default: 'pending' },
+    paymentMethod: { type: String, default: '' },
+    paymentId: { type: String, default: '' },
+    invoiceId: { type: String, default: '' },
+
+    // Session
+    status: { type: String, enum: ['upcoming', 'in_progress', 'completed', 'cancelled', 'no_show'], default: 'upcoming' },
+    sessionLink: { type: String, default: '' },
+    sessionRoomId: { type: String, default: '' },
+
+    // Post-session
+    sessionSummary: { type: String, default: '' },
+    doctorNotes: { type: String, default: '' },
+    followUpDate: { type: Date },
+
+    // Notifications
+    reminderSent: { type: Boolean, default: false },
+    confirmationSent: { type: Boolean, default: false },
+
+    // Cancellation
+    cancelledBy: { type: String, enum: ['user', 'doctor', 'admin', ''], default: '' },
+    cancellationReason: { type: String, default: '' },
+    cancelledAt: { type: Date },
+  },
+  { timestamps: true }
+);
+
+bookingSchema.index({ userId: 1, status: 1 });
+bookingSchema.index({ doctorId: 1, date: 1 });
+bookingSchema.index({ date: 1, time: 1, doctorId: 1 });
+// Cron job index — session reminder queries this every 30 min
+bookingSchema.index({ status: 1, date: 1, reminderSent: 1 });
+// Follow-up reminder cron
+bookingSchema.index({ userId: 1, createdAt: -1, status: 1 });
+// Payment queries
+bookingSchema.index({ paymentStatus: 1, createdAt: -1 });
+
+module.exports = mongoose.model('Booking', bookingSchema);

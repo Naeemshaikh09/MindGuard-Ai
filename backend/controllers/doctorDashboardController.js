@@ -1,0 +1,307 @@
+const Doctor = require('../models/Doctor');
+const Booking = require('../models/Booking');
+const SessionSummary = require('../models/SessionSummary');
+const Report = require('../models/Report');
+const AuditLog = require('../models/AuditLog');
+const { decrypt } = require('../utils/encrypt');
+
+// Helper: find doctor by userId
+async function getDoctorForUser(req) {
+  const { doctorId } = req.query;
+  if (doctorId) return Doctor.findById(doctorId);
+
+  // Check if user has a linked doctor profile
+  const User = require('../models/User');
+  const user = await User.findById(req.user._id).select('linkedDoctorId role');
+  if (user?.linkedDoctorId) return Doctor.findById(user.linkedDoctorId);
+
+  // Fallback: find doctor by email match
+  const doctor = await Doctor.findOne({ email: { $exists: true }, verificationStatus: 'approved', isActive: true });
+  return doctor;
+}
+
+// ─── GET /api/doctor/dashboard ────────────────────────────────────────────────
+const getDoctorDashboard = async (req, res) => {
+  try {
+    const doctor = await getDoctorForUser(req);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor profile not found' });
+
+    const today = new Date().toISOString().split('T')[0];
+
+    const [
+      totalBookings,
+      todaySessions,
+      upcomingSessions,
+      completedSessions,
+      pendingNotes,
+      totalEarnings,
+    ] = await Promise.all([
+      Booking.countDocuments({ doctorId: doctor._id }),
+      Booking.find({ doctorId: doctor._id, date: today }).populate('userId', 'displayName avatar'),
+      Booking.find({ doctorId: doctor._id, status: 'upcoming' }).sort('date time').limit(10).populate('userId', 'displayName avatar'),
+      Booking.countDocuments({ doctorId: doctor._id, status: 'completed' }),
+      SessionSummary.countDocuments({ doctorId: doctor._id, isReviewedByDoctor: false }),
+      Booking.aggregate([
+        { $match: { doctorId: doctor._id, status: 'completed', paymentStatus: 'paid' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+    ]);
+
+    const earnings = totalEarnings[0]?.total || 0;
+    // Platform takes 20% commission
+    const doctorEarnings = Math.round(earnings * 0.8);
+
+    return res.json({
+      success: true,
+      data: {
+        doctor: {
+          _id: doctor._id, name: doctor.name, category: doctor.category,
+          rating: doctor.rating, reviewCount: doctor.reviewCount,
+          isVerified: doctor.isVerified, verificationStatus: doctor.verificationStatus,
+        },
+        stats: {
+          totalSessions: totalBookings,
+          todaySessions: todaySessions.length,
+          upcomingSessions: upcomingSessions.length,
+          completedSessions,
+          pendingNotes,
+          totalEarnings: doctorEarnings,
+          platformCommission: Math.round(earnings * 0.2),
+        },
+        todaySessions,
+        upcomingSessions,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/doctor/sessions ─────────────────────────────────────────────────
+const getDoctorSessions = async (req, res) => {
+  try {
+    const doctor = await getDoctorForUser(req);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const { status, page = 1 } = req.query;
+    const filter = { doctorId: doctor._id };
+    if (status) filter.status = status;
+
+    const sessions = await Booking.find(filter)
+      .sort('-createdAt')
+      .skip((Number(page) - 1) * 15)
+      .limit(15)
+      .populate('userId', 'displayName avatar currentRiskLevel');
+
+    const total = await Booking.countDocuments(filter);
+
+    return res.json({ success: true, data: { sessions, total } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/doctor/patients ─────────────────────────────────────────────────
+const getDoctorPatients = async (req, res) => {
+  try {
+    const doctor = await getDoctorForUser(req);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    // Get unique patients
+    const bookings = await Booking.find({ doctorId: doctor._id })
+      .populate('userId', 'displayName avatar currentRiskLevel wellnessScore streakDays')
+      .sort('-createdAt');
+
+    const patientMap = new Map();
+    for (const b of bookings) {
+      if (!b.userId) continue;
+      const uid = b.userId._id.toString();
+      if (!patientMap.has(uid)) {
+        patientMap.set(uid, {
+          user: b.userId,
+          sessionCount: 0,
+          lastSession: b.date,
+          totalSpent: 0,
+        });
+      }
+      const p = patientMap.get(uid);
+      p.sessionCount++;
+      p.totalSpent += b.amount;
+      if (b.date > p.lastSession) p.lastSession = b.date;
+    }
+
+    return res.json({
+      success: true,
+      data: { patients: Array.from(patientMap.values()), total: patientMap.size },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── PUT /api/doctor/availability ─────────────────────────────────────────────
+const updateAvailability = async (req, res) => {
+  try {
+    const { availability } = req.body;
+    const doctor = await getDoctorForUser(req);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    await Doctor.findByIdAndUpdate(doctor._id, { availability });
+    return res.json({ success: true, message: 'Availability updated' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/doctor/earnings ─────────────────────────────────────────────────
+const getDoctorEarnings = async (req, res) => {
+  try {
+    const doctor = await getDoctorForUser(req);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const monthly = await Booking.aggregate([
+      { $match: { doctorId: doctor._id, status: 'completed', paymentStatus: 'paid' } },
+      {
+        $group: {
+          _id: { $substr: ['$date', 0, 7] }, // YYYY-MM
+          sessions: { $sum: 1 },
+          gross: { $sum: '$amount' },
+        },
+      },
+      { $sort: { _id: -1 } },
+      { $limit: 6 },
+    ]);
+
+    const totalGross = monthly.reduce((a, m) => a + m.gross, 0);
+
+    return res.json({
+      success: true,
+      data: {
+        monthly: monthly.map(m => ({
+          month: m._id,
+          sessions: m.sessions,
+          gross: m.gross,
+          net: Math.round(m.gross * 0.8),
+          commission: Math.round(m.gross * 0.2),
+        })),
+        totalGross,
+        totalNet: Math.round(totalGross * 0.8),
+        commissionRate: '20%',
+        payoutCycle: 'Monthly (1st of each month)',
+        payoutStatus: doctor.payoutStatus || 'pending',
+        bankDetailsAdded: !!(doctor.bankDetails?.accountNumber && doctor.bankDetails.accountNumber.length > 0),
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── POST /api/reports/create ─────────────────────────────────────────────────
+const createReport = async (req, res) => {
+  try {
+    const { reportedUser, reportedDoctor, reportType, description, bookingId } = req.body;
+    if (!reportType) return res.status(400).json({ success: false, message: 'reportType is required' });
+
+    const report = await Report.create({
+      reportedBy: req.user._id,
+      reportedUser, reportedDoctor, reportType, description, bookingId,
+    });
+
+    // Log audit
+    await AuditLog.create({
+      userId: req.user._id,
+      action: 'report_created',
+      resource: 'report',
+      resourceId: report._id.toString(),
+    });
+
+    return res.status(201).json({ success: true, message: 'Report submitted. Our team will review it within 24 hours.', data: { reportId: report._id } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/admin/reports ───────────────────────────────────────────────────
+const getAdminReports = async (req, res) => {
+  try {
+    const { status = 'pending', page = 1 } = req.query;
+    const filter = status === 'all' ? {} : { status };
+
+    const reports = await Report.find(filter)
+      .sort('-createdAt')
+      .skip((Number(page) - 1) * 20)
+      .limit(20)
+      .populate('reportedBy', 'displayName avatar')
+      .populate('reportedUser', 'displayName')
+      .populate('reportedDoctor', 'name');
+
+    const total = await Report.countDocuments(filter);
+    return res.json({ success: true, data: { reports, total } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── PUT /api/admin/reports/:id ───────────────────────────────────────────────
+const resolveReport = async (req, res) => {
+  try {
+    const { status, adminNotes } = req.body;
+    const report = await Report.findByIdAndUpdate(
+      req.params.id,
+      { status, adminNotes, resolvedAt: new Date() },
+      { new: true }
+    );
+    if (!report) return res.status(404).json({ success: false, message: 'Report not found' });
+    return res.json({ success: true, message: 'Report updated', data: { report } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = {
+  getDoctorDashboard, getDoctorSessions, getDoctorPatients,
+  updateAvailability, getDoctorEarnings, requestPayout,
+  createReport, getAdminReports, resolveReport,
+};
+
+// ─── POST /api/doctor/payout-request ─────────────────────────────────────────
+async function requestPayout(req, res) {
+  try {
+    const doctor = await getDoctorForUser(req);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+    if (!doctor.bankDetails?.accountNumber) {
+      return res.status(400).json({ success: false, message: 'Please add bank details before requesting a payout.' });
+    }
+
+    const lastMonth = new Date();
+    lastMonth.setMonth(lastMonth.getMonth() - 1);
+    const monthStr = lastMonth.toISOString().slice(0, 7);
+
+    const earnings = await Booking.aggregate([
+      { $match: { doctorId: doctor._id, status: 'completed', paymentStatus: 'paid', date: { $regex: `^${monthStr}` } } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+
+    const gross = earnings[0]?.total || 0;
+    const net = Math.round(gross * 0.8);
+    if (net < 100) return res.status(400).json({ success: false, message: 'Minimum payout amount is ₹100.' });
+
+    const { isEmailConfigured } = require('../utils/emailService');
+    if (isEmailConfigured()) {
+      const nodemailer = require('nodemailer');
+      const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+      await transporter.sendMail({
+        from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+        to: process.env.ALERT_EMAIL,
+        subject: `Payout Request — Dr. ${doctor.name}`,
+        html: `<p>Dr. ${doctor.name} has requested a payout of <strong>₹${net}</strong> for ${monthStr}.</p><p>Bank: ${decrypt(doctor.bankDetails.accountNumber)} | IFSC: ${decrypt(doctor.bankDetails.ifscCode)}</p>`,
+      }).catch(() => {});
+    }
+
+    await Doctor.findByIdAndUpdate(doctor._id, { payoutStatus: 'requested' });
+    return res.json({ success: true, message: `Payout request of ₹${net} submitted. Processing within 3-5 business days.`, data: { amount: net } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

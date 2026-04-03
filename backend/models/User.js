@@ -1,0 +1,180 @@
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+
+const userSchema = new mongoose.Schema(
+  {
+    displayName: {
+      type: String,
+      required: [true, 'Display name is required'],
+      unique: true,
+      trim: true,
+      lowercase: true,
+      minlength: 3,
+      maxlength: 30,
+    },
+    avatar: {
+      type: String,
+      default: '🦋',
+      enum: ['🦋', '🌟', '🌈', '🎭', '🌻', '🐬', '🦉', '🌙', '🔥', '💎'],
+    },
+    ageGroup: {
+      type: String,
+      enum: ['under18', '18-24', '25-34', '35-44', '45+'],
+      default: '18-24',
+    },
+    gender: {
+      type: String,
+      enum: ['male', 'female', 'non-binary', 'prefer_not_to_say'],
+      default: 'prefer_not_to_say',
+    },
+    password: {
+      type: String,
+      required: [true, 'Password is required'],
+      minlength: 6,
+    },
+    wellnessScore: {
+      type: Number,
+      default: 50,
+      min: 0,
+      max: 100,
+    },
+    currentRiskLevel: {
+      type: String,
+      enum: ['low', 'moderate', 'high', 'critical'],
+      default: 'low',
+    },
+    streakDays: {
+      type: Number,
+      default: 0,
+    },
+    lastCheckIn: {
+      type: Date,
+      default: Date.now,
+    },
+    isOnline: {
+      type: Boolean,
+      default: false,
+    },
+    lastActiveAt: {
+      type: Date,
+      default: Date.now,
+    },
+    sessionDuration: {
+      type: Number, // Total seconds
+      default: 0,
+    },
+    location: {
+      country: String,
+      city: String,
+    },
+    badges: [
+      {
+        type: String,
+      },
+    ],
+    settings: {
+      language: {
+        type: String,
+        default: 'en',
+        enum: ['en', 'hi', 'mr'],
+      },
+      darkMode: {
+        type: Boolean,
+        default: false,
+      },
+      notifications: {
+        type: Boolean,
+        default: true,
+      },
+    },
+    emergencyContact: {
+      name: {
+        type: String,
+        trim: true,
+      },
+      phone: {
+        type: String,
+        trim: true,
+      },
+    },
+    isFirstLogin: {
+      type: Boolean,
+      default: true,
+    },
+    // Email + Phone (optional — for notifications)
+    email: { type: String, trim: true, lowercase: true, sparse: true },
+    emailVerified: { type: Boolean, default: false },
+    phone: { type: String, trim: true },
+    // Part 2 — Enhanced onboarding fields
+    onboardingComplete: { type: Boolean, default: false },
+    issueCategory: {
+      type: [String],
+      enum: ['anxiety', 'stress', 'depression', 'panic', 'relationship', 'academic_pressure', 'sleep_issues', 'work_stress', 'trauma', 'grief', 'other'],
+      default: [],
+    },
+    urgencyLevel: { type: String, enum: ['low', 'moderate', 'high', 'crisis'], default: 'low' },
+    sessionPreference: { type: String, enum: ['chat', 'audio', 'video'], default: 'video' },
+    budgetRange: { type: String, enum: ['under_300', '300_500', '500_800', 'above_800'], default: '300_500' },
+    doctorGenderPreference: { type: String, enum: ['male', 'female', 'no_preference'], default: 'no_preference' },
+    priorTherapyHistory: { type: Boolean, default: false },
+    workStatus: { type: String, enum: ['student', 'employed', 'self_employed', 'unemployed', 'other'], default: 'other' },
+    city: { type: String, trim: true },
+    role: { type: String, enum: ['patient', 'doctor', 'admin'], default: 'patient' },
+    linkedDoctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
+    // 2FA (TOTP) — for admin accounts
+    twoFactorSecret: { type: String, default: '' },
+    twoFactorEnabled: { type: Boolean, default: false },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// FIXED pre-save hook
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  const salt = await bcrypt.genSalt(12);
+  this.password = await bcrypt.hash(this.password, salt);
+});
+
+userSchema.methods.comparePassword = async function (candidatePassword) {
+  return bcrypt.compare(candidatePassword, this.password);
+};
+
+userSchema.methods.updateStreak = function () {
+  const now = new Date();
+
+  if (!this.lastCheckIn) {
+    this.streakDays = 1;
+    this.lastCheckIn = now;
+    return this.streakDays;
+  }
+
+  const last = new Date(this.lastCheckIn);
+  const lastDay = new Date(last.getFullYear(), last.getMonth(), last.getDate());
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const diffDays = Math.floor((today - lastDay) / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) {
+    return this.streakDays;
+  } else if (diffDays === 1) {
+    this.streakDays += 1;
+  } else {
+    this.streakDays = 1;
+  }
+
+  this.lastCheckIn = now;
+  return this.streakDays;
+};
+
+// Performance indexes
+userSchema.index({ lastActiveAt: -1 });                          // admin: activeToday query
+userSchema.index({ currentRiskLevel: 1 });                       // admin: highRiskUsers query
+userSchema.index({ 'settings.notifications': 1 });               // cron: AI check-in, weekly report
+userSchema.index({ onboardingComplete: 1 });                     // cron: follow-up reminder
+userSchema.index({ role: 1 });                                   // admin check, doctor lookup
+userSchema.index({ linkedDoctorId: 1 }, { sparse: true });       // doctor auth lookup
+userSchema.index({ createdAt: -1 });                             // admin: weeklySignups aggregate
+
+module.exports = mongoose.model('User', userSchema);

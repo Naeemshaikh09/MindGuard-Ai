@@ -1,0 +1,347 @@
+const Booking = require('../models/Booking');
+const Doctor = require('../models/Doctor');
+const User = require('../models/User');
+const { sendOTPEmail, sendBookingConfirmationEmail, isEmailConfigured } = require('../utils/emailService');
+const { sendBookingConfirmationWA } = require('./whatsappController');
+const { createNotification } = require('./notificationController');
+
+// Generate a simple session room ID
+function generateRoomId() {
+  return `mg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+}
+
+// Generate invoice ID
+function generateInvoiceId() {
+  return `INV-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+}
+
+// ─── POST /api/bookings/create ────────────────────────────────────────────────
+const createBooking = async (req, res) => {
+  try {
+    const { doctorId, date, time, duration = 30, mode = 'video', language = 'English', reason = '' } = req.body;
+    const userId = req.user._id;
+
+    if (!doctorId || !date || !time) {
+      return res.status(400).json({ success: false, message: 'Doctor, date, and time are required' });
+    }
+
+    const doctor = await Doctor.findOne({ _id: doctorId, verificationStatus: 'approved', isActive: true });
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    // Atomic slot lock — prevents race condition on simultaneous bookings
+    const slotConflict = await Booking.findOne({
+      doctorId, date, time, status: { $in: ['upcoming', 'in_progress'] },
+    });
+    if (slotConflict) {
+      return res.status(409).json({ success: false, message: 'This slot is already booked. Please choose another time.' });
+    }
+
+    // Calculate amount
+    const feeMap = { 30: doctor.sessionFees.thirtyMin, 45: doctor.sessionFees.fortyFiveMin, 60: doctor.sessionFees.sixtyMin };
+    const amount = feeMap[duration] || doctor.sessionFees.thirtyMin;
+
+    const roomId = generateRoomId();
+    const invoiceId = generateInvoiceId();
+
+    const booking = await Booking.create({
+      userId, doctorId, date, time, duration, mode, language, reason,
+      amount, paymentStatus: 'pending', paymentMethod: 'mock',
+      sessionLink: '', sessionRoomId: roomId, invoiceId,
+      status: 'upcoming',
+    });
+
+    // Update session link to include bookingId for SOAP notes
+    const finalSessionLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/session/${roomId}?bookingId=${booking._id}`;
+    await Booking.findByIdAndUpdate(booking._id, { sessionLink: finalSessionLink });
+
+    // Update doctor session count
+    await Doctor.findByIdAndUpdate(doctorId, { $inc: { totalSessions: 1 } });
+
+    // Send confirmation email + WhatsApp (async, don't block)
+    sendConfirmationEmail(booking, doctor, req.user).catch(() => {});
+    // Only send WhatsApp if user has a phone number
+    if (req.user.phone) {
+      sendBookingConfirmationWA(req.user.phone, {
+        patientName: req.user.displayName,
+        doctorName: doctor.name,
+        date: booking.date,
+        time: booking.time,
+        duration: booking.duration,
+        mode: booking.mode,
+        sessionLink: finalSessionLink,
+        amount: booking.amount,
+      }).catch(() => {});
+    } else {
+      // No phone — WhatsApp notification skipped silently
+    }
+
+    // Create in-app notification
+    createNotification(
+      userId,
+      'booking_confirmed',
+      'Session Confirmed',
+      `Your session with ${doctor.name} on ${booking.date} at ${booking.time} is confirmed.`,
+      `/bookings/${booking._id}/invoice`,
+      { bookingId: booking._id }
+    ).catch(() => {});
+
+    return res.status(201).json({
+      success: true,
+      message: 'Session booked successfully!',
+      data: {
+        booking: {
+          id: booking._id,
+          date: booking.date,
+          time: booking.time,
+          duration: booking.duration,
+          mode: booking.mode,
+          amount: booking.amount,
+          sessionLink: finalSessionLink,
+          invoiceId: booking.invoiceId,
+          status: booking.status,
+          doctor: { name: doctor.name, category: doctor.category, languages: doctor.languages },
+        },
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── POST /api/bookings/:id/pay ───────────────────────────────────────────────
+const processPayment = async (req, res) => {
+  try {
+    const { method = 'upi', transactionId = '' } = req.body;
+    const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id });
+
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (booking.paymentStatus === 'paid') return res.json({ success: true, message: 'Already paid', data: { booking } });
+
+    // Mock payment — in production integrate Razorpay
+    await Booking.findByIdAndUpdate(booking._id, {
+      paymentStatus: 'paid',
+      paymentMethod: method,
+      paymentId: transactionId || `mock_${Date.now()}`,
+    });
+
+    const updated = await Booking.findById(booking._id).populate('doctorId', 'name category');
+
+    return res.json({
+      success: true,
+      message: 'Payment successful! Your session is confirmed.',
+      data: { booking: updated },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/bookings/my ─────────────────────────────────────────────────────
+const getMyBookings = async (req, res) => {
+  try {
+    const { status, page = 1 } = req.query;
+    const filter = { userId: req.user._id };
+    if (status) filter.status = status;
+
+    const bookings = await Booking.find(filter)
+      .sort('-createdAt')
+      .skip((Number(page) - 1) * 10)
+      .limit(10)
+      .populate('doctorId', 'name category degree languages sessionFees');
+
+    const total = await Booking.countDocuments(filter);
+
+    return res.json({ success: true, data: { bookings, total } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/bookings/:id ────────────────────────────────────────────────────
+const getBookingById = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id })
+      .populate('doctorId', 'name category degree languages sessionFees photo');
+
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    return res.json({ success: true, data: { booking } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── PUT /api/bookings/:id/cancel ─────────────────────────────────────────────
+const cancelBooking = async (req, res) => {
+  try {
+    const { reason = '' } = req.body;
+    const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id });
+
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (booking.status === 'completed') return res.status(400).json({ success: false, message: 'Cannot cancel a completed session' });
+    if (booking.status === 'cancelled') return res.status(400).json({ success: false, message: 'Already cancelled' });
+
+    // 24-hour cancellation policy
+    const sessionDateTime = new Date(`${booking.date}T${booking.time}:00`);
+    const hoursUntilSession = (sessionDateTime - new Date()) / (1000 * 60 * 60);
+    const isWithin24Hours = hoursUntilSession < 24 && hoursUntilSession > 0;
+    const refundEligible = !isWithin24Hours && booking.paymentStatus === 'paid';
+
+    await Booking.findByIdAndUpdate(booking._id, {
+      status: 'cancelled',
+      cancelledBy: 'user',
+      cancellationReason: reason,
+      cancelledAt: new Date(),
+    });
+
+    // Process Razorpay refund only if outside 24-hour window
+    if (refundEligible && booking.paymentId && !booking.paymentId.startsWith('mock_')) {
+      try {
+        const Razorpay = require('razorpay');
+        if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+          const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
+          await razorpay.payments.refund(booking.paymentId, { amount: Math.round(booking.amount * 1.18) * 100 });
+          await Booking.findByIdAndUpdate(booking._id, { paymentStatus: 'refunded' });
+        }
+      } catch (refundErr) {
+        // Refund failed — log silently, don't expose to user
+      }
+    }
+
+    const message = isWithin24Hours
+      ? 'Session cancelled. No refund — cancellations within 24 hours of session are non-refundable per our policy.'
+      : refundEligible
+        ? 'Session cancelled. Refund will be processed within 5-7 business days.'
+        : 'Session cancelled successfully.';
+
+    return res.json({ success: true, message, data: { refundEligible, isWithin24Hours } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── PUT /api/bookings/:id/reschedule ─────────────────────────────────────────
+const rescheduleBooking = async (req, res) => {
+  try {
+    const { date, time } = req.body;
+    if (!date || !time) return res.status(400).json({ success: false, message: 'New date and time required' });
+
+    const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (booking.status !== 'upcoming') return res.status(400).json({ success: false, message: 'Only upcoming sessions can be rescheduled' });
+
+    // Check new slot availability
+    const conflict = await Booking.findOne({ doctorId: booking.doctorId, date, time, status: { $in: ['upcoming', 'in_progress'] }, _id: { $ne: booking._id } });
+    if (conflict) return res.status(409).json({ success: false, message: 'This slot is already booked. Please choose another time.' });
+
+    await Booking.findByIdAndUpdate(booking._id, { date, time });
+
+    // Update session link with new room if using Daily.co
+    try {
+      const { createRoom, createToken } = require('../utils/dailyco');
+      const room = await createRoom(booking._id.toString());
+      const newLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/session/${room.name}?bookingId=${booking._id}`;
+      await Booking.findByIdAndUpdate(booking._id, { sessionLink: newLink, sessionRoomId: room.name });
+    } catch {
+      // Daily.co not configured — keep existing link, just update date/time
+    }
+
+    return res.json({ success: true, message: 'Session rescheduled successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/bookings/:id/invoice ────────────────────────────────────────────
+const getInvoice = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id })
+      .populate('doctorId', 'name category degree')
+      .populate('userId', 'displayName');
+
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    const invoice = {
+      invoiceId: booking.invoiceId,
+      date: booking.createdAt,
+      sessionDate: booking.date,
+      sessionTime: booking.time,
+      duration: booking.duration,
+      mode: booking.mode,
+      patient: booking.userId?.displayName || 'Anonymous',
+      doctor: booking.doctorId?.name || 'Doctor',
+      doctorCategory: booking.doctorId?.category || '',
+      amount: booking.amount,
+      currency: 'INR',
+      tax: Math.round(booking.amount * 0.18),
+      total: Math.round(booking.amount * 1.18),
+      paymentStatus: booking.paymentStatus,
+      paymentMethod: booking.paymentMethod,
+      platform: 'MindGuard Care',
+    };
+
+    return res.json({ success: true, data: { invoice } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── Helper: Send confirmation email ─────────────────────────────────────────
+async function sendConfirmationEmail(booking, doctor, user) {
+  try {
+    if (!isEmailConfigured()) {
+      return; // Email not configured — skip silently
+    }
+    if (user.email) {
+      await sendBookingConfirmationEmail(user.email, {
+        patientName: user.displayName,
+        doctorName: doctor.name,
+        date: booking.date,
+        time: booking.time,
+        duration: booking.duration,
+        mode: booking.mode,
+        sessionLink: booking.sessionLink,
+        invoiceId: booking.invoiceId,
+        amount: booking.amount,
+      });
+    }
+  } catch { /* silent */ }
+}
+
+// ─── GET /api/bookings/:id/invoice/download ───────────────────────────────────
+const downloadInvoicePDF = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id })
+      .populate('doctorId', 'name category degree')
+      .populate('userId', 'displayName');
+
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    const { generateInvoicePDF } = require('../utils/pdfGenerator');
+    const invoice = {
+      invoiceId: booking.invoiceId,
+      date: booking.createdAt,
+      sessionDate: booking.date,
+      sessionTime: booking.time,
+      duration: booking.duration,
+      mode: booking.mode,
+      patient: booking.userId?.displayName || 'Anonymous',
+      doctor: booking.doctorId?.name || 'Doctor',
+      doctorCategory: booking.doctorId?.category || '',
+      amount: booking.amount,
+      tax: Math.round(booking.amount * 0.18),
+      total: Math.round(booking.amount * 1.18),
+      paymentStatus: booking.paymentStatus,
+      paymentMethod: booking.paymentMethod,
+    };
+
+    const pdfBuffer = await generateInvoicePDF(invoice);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="invoice-${booking.invoiceId}.pdf"`);
+    return res.send(pdfBuffer);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF };

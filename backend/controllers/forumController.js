@@ -1,0 +1,201 @@
+const logger = require('../utils/logger');
+const ForumPost = require('../models/ForumPost');
+const User = require('../models/User');
+
+// @route   POST /api/forum/create
+const createPost = async (req, res) => {
+  try {
+    const body = req.body || {};
+    const { content, category } = body;
+    const userId = req.user._id;
+
+    if (!content || content.trim().length === 0) {
+      return res.status(400).json({ success: false, message: 'Post content is required' });
+    }
+
+    // Basic moderation — block harmful content using crisis keywords
+    const { detectCrisis } = require('../utils/crisisKeywords');
+    const BLOCKED_PATTERNS = [
+      /\b(spam|advertisement|buy now|click here|free money|earn \$|make money fast)\b/i,
+      /\b(hate|kill|murder|rape|abuse)\s+(all|every|those)\b/i,
+    ];
+    const isBlocked = BLOCKED_PATTERNS.some(p => p.test(content));
+    if (isBlocked) {
+      return res.status(400).json({ success: false, message: 'Post contains content that violates our community guidelines.' });
+    }
+
+    const post = await ForumPost.create({
+      userId,
+      authorName: req.user.displayName,
+      authorAvatar: req.user.avatar,
+      content,
+      category: category || 'general',
+    });
+
+    let newBadge = null;
+    const postCount = await ForumPost.countDocuments({ userId });
+
+    if (postCount === 1 && !req.user.badges.includes('community_love')) {
+      await User.findByIdAndUpdate(userId, {
+        $push: { badges: 'community_love' },
+      });
+      newBadge = 'community_love';
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: 'Post shared! Thank you for opening up. 💙',
+      data: { post, newBadge },
+    });
+  } catch (error) {
+    logger.error('CREATE FORUM POST ERROR:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @route   GET /api/forum/posts
+const getPosts = async (req, res) => {
+  try {
+    const { category, page = 1, search } = req.query;
+    const limit = 20;
+    const skip = (Number(page) - 1) * limit;
+
+    const filter = {};
+    if (category && category !== 'all') filter.category = category;
+    if (search?.trim()) {
+      filter.content = { $regex: search.trim(), $options: 'i' };
+    }
+
+    const posts = await ForumPost.find(filter)
+      .sort('-createdAt')
+      .skip(skip)
+      .limit(limit);
+
+    const total = await ForumPost.countDocuments(filter);
+
+    return res.json({
+      success: true,
+      data: {
+        posts,
+        pagination: { page: parseInt(page), totalPages: Math.ceil(total / limit), totalPosts: total },
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @route   POST /api/forum/like/:postId
+const likePost = async (req, res) => {
+  try {
+    const { postId } = req.params;
+    const userId = req.user._id;
+
+    const post = await ForumPost.findById(postId);
+    if (!post) {
+      return res.status(404).json({
+        success: false,
+        message: 'Post not found',
+      });
+    }
+
+    const alreadyLiked = post.likes.some((id) => id.toString() === userId.toString());
+
+    if (alreadyLiked) {
+      post.likes = post.likes.filter((id) => id.toString() !== userId.toString());
+      post.likeCount = Math.max(0, post.likeCount - 1);
+    } else {
+      post.likes.push(userId);
+      post.likeCount += 1;
+    }
+
+    await post.save();
+
+    return res.json({
+      success: true,
+      data: {
+        liked: !alreadyLiked,
+        likeCount: post.likeCount,
+      },
+    });
+  } catch (error) {
+    logger.error('LIKE FORUM POST ERROR:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @route   POST /api/forum/comment/:postId
+const addComment = async (req, res) => {
+  try {
+    const { postId } = req.params;
+    const body = req.body || {};
+    const { content } = body;
+
+    if (!content || content.trim().length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Comment content is required',
+      });
+    }
+
+    const post = await ForumPost.findById(postId);
+    if (!post) {
+      return res.status(404).json({
+        success: false,
+        message: 'Post not found',
+      });
+    }
+
+    post.comments.push({
+      userId: req.user._id,
+      authorName: req.user.displayName,
+      authorAvatar: req.user.avatar,
+      content,
+    });
+
+    await post.save();
+
+    return res.json({
+      success: true,
+      message: 'Comment added! 💙',
+      data: { post },
+    });
+  } catch (error) {
+    logger.error('COMMENT FORUM POST ERROR:', error);
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// @route   GET /api/forum/search
+const searchPosts = async (req, res) => {
+  try {
+    const { q } = req.query;
+    if (!q || q.trim().length < 2) {
+      return res.status(400).json({ success: false, message: 'Search query must be at least 2 characters' });
+    }
+    const posts = await ForumPost.find({
+      content: { $regex: q, $options: 'i' },
+    }).sort('-createdAt').limit(20);
+
+    return res.json({ success: true, data: { posts, query: q, count: posts.length } });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+module.exports = {
+  createPost,
+  getPosts,
+  likePost,
+  addComment,
+  searchPosts,
+};
