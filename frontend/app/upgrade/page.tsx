@@ -65,6 +65,7 @@ export default function UpgradePage() {
   const [loading, setLoading] = useState(true);
   const [upgrading, setUpgrading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -93,12 +94,12 @@ export default function UpgradePage() {
   };
 
   const handleCancel = async () => {
-    if (!window.confirm("Cancel your subscription? You'll keep access until the end of your billing period.")) return;
     try {
       await api.post("/subscription/cancel", { reason: "User requested" });
       const res = await api.get("/subscription/my");
       setCurrent(res.data.data.subscription);
       toast.success("Subscription cancelled. Access continues until end of billing period.");
+      setShowCancelConfirm(false);
     } catch { toast.error("Failed to cancel. Please try again."); }
   };
 
@@ -238,9 +239,32 @@ export default function UpgradePage() {
             {/* Cancel current */}
             {current && current.plan !== "free" && current.status === "active" && (
               <div className="mt-6 text-center">
-                <button onClick={handleCancel} className="text-xs text-slate-400 hover:text-red-500 transition-colors underline underline-offset-2">
+                <button onClick={() => setShowCancelConfirm(true)} className="text-xs text-slate-400 hover:text-red-500 transition-colors underline underline-offset-2">
                   Cancel current subscription
                 </button>
+              </div>
+            )}
+
+            {/* Inline cancel confirmation */}
+            {showCancelConfirm && (
+              <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-4 sm:pb-0">
+                <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+                  <div className="mb-4">
+                    <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-50">
+                      <span className="text-xl">💳</span>
+                    </div>
+                    <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 800 }}>Cancel subscription?</p>
+                    <p className="text-xs text-slate-500">You'll keep access until the end of your current billing period. No refund for unused time.</p>
+                  </div>
+                  <div className="flex gap-3">
+                    <Button onClick={handleCancel} className="flex-1 h-9 rounded-xl text-xs bg-red-500 hover:bg-red-600 text-white border-0" style={{ fontWeight: 700 }}>
+                      Yes, Cancel
+                    </Button>
+                    <Button variant="outline" onClick={() => setShowCancelConfirm(false)} className="flex-1 h-9 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                      Keep Plan
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
           </div>

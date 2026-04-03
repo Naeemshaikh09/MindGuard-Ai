@@ -5,7 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import PageContainer from "@/components/layout/PageContainer";
 import AuthGuard from "@/components/auth/AuthGuard";
 import { Button } from "@/components/ui/button";
-import { Download, Trash2, Shield, Bell, Zap, TrendingUp, MessageSquare, Mail, Phone } from "lucide-react";
+import { Download, Trash2, Shield, Bell, Zap, TrendingUp, MessageSquare, Mail, Phone, Sun, Moon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getToken, clearStorage } from "@/lib/storage";
 import { useRouter } from "next/navigation";
@@ -14,6 +14,7 @@ import { useMoodReminder } from "@/components/MoodReminder";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import TwoFactorSetup from "@/components/settings/TwoFactorSetup";
+import { useTheme } from "@/context/ThemeContext";
 
 type Sub = { plan: string; status: string; endDate?: string; billingCycle?: string; amount?: number };
 
@@ -27,6 +28,7 @@ const PLAN_COLOR: Record<string, string> = {
 export default function SettingsPage() {
   const router = useRouter();
   const { t } = useLanguage();
+  const { isDark, toggle: toggleDark } = useTheme();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [msg, setMsg] = useState("");
@@ -289,6 +291,32 @@ export default function SettingsPage() {
                     </Button>
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* Dark Mode */}
+            <div className="card p-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isDark ? "bg-slate-800 text-amber-400" : "bg-amber-50 text-amber-600"}`}>
+                    {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>
+                      {isDark ? "Dark Mode" : "Light Mode"}
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {isDark ? "Switch to light theme" : "Switch to dark theme"}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={toggleDark}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${isDark ? "bg-primary" : "bg-slate-200"}`}
+                  aria-label="Toggle dark mode"
+                >
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${isDark ? "translate-x-5" : "translate-x-0.5"}`} />
+                </button>
               </div>
             </div>
 

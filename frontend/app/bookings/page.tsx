@@ -161,6 +161,7 @@ export default function BookingsPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<{ id: string; date: string; time: string; within24h: boolean } | null>(null);
   const [reviewFor, setReviewFor] = useState<{ doctorId: string; doctorName: string } | null>(null);
   const { t } = useLanguage();
 
@@ -180,12 +181,14 @@ export default function BookingsPage() {
     const sessionDateTime = new Date(`${date}T${time}:00`);
     const hoursUntil = (sessionDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
     const within24h = hoursUntil < 24 && hoursUntil > 0;
+    // Show inline confirmation instead of browser confirm()
+    setConfirmCancel({ id, date, time, within24h });
+  };
 
-    const confirmMsg = within24h
-      ? "⚠️ This session is within 24 hours. Cancellation will NOT be refunded per our policy. Cancel anyway?"
-      : "Cancel this session? You'll receive a full refund within 5-7 business days.";
-
-    if (!confirm(confirmMsg)) return;
+  const doCancel = async () => {
+    if (!confirmCancel) return;
+    const { id } = confirmCancel;
+    setConfirmCancel(null);
     setCancelling(id);
     try {
       const res = await api.put(`/bookings/${id}/cancel`, { reason: "User cancelled" });
@@ -321,6 +324,44 @@ export default function BookingsPage() {
           doctorName={reviewFor.doctorName}
           onClose={() => setReviewFor(null)}
         />
+      )}
+
+      {/* Inline cancel confirmation — replaces browser confirm() */}
+      {confirmCancel && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 pb-4 sm:pb-0">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4">
+              {confirmCancel.within24h ? (
+                <>
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50">
+                    <span className="text-xl">⚠️</span>
+                  </div>
+                  <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 800 }}>No refund applies</p>
+                  <p className="text-xs text-slate-500">This session is within 24 hours. Cancellations within 24 hours are non-refundable per our policy.</p>
+                </>
+              ) : (
+                <>
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-50">
+                    <span className="text-xl">🗓️</span>
+                  </div>
+                  <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 800 }}>Cancel this session?</p>
+                  <p className="text-xs text-slate-500">You'll receive a full refund within 5-7 business days.</p>
+                </>
+              )}
+            </div>
+            <div className="flex gap-3">
+              <Button onClick={doCancel}
+                className={`flex-1 h-9 rounded-xl text-xs border-0 ${confirmCancel.within24h ? "bg-amber-500 hover:bg-amber-600 text-white" : "bg-red-500 hover:bg-red-600 text-white"}`}
+                style={{ fontWeight: 700 }}>
+                Yes, Cancel
+              </Button>
+              <Button variant="outline" onClick={() => setConfirmCancel(null)}
+                className="flex-1 h-9 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                Keep Session
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </AuthGuard>
   );

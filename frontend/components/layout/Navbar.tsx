@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, X, ChevronDown, LogOut, Settings, LayoutDashboard, Bell, Search } from "lucide-react";
+import { Menu, X, ChevronDown, LogOut, Settings, LayoutDashboard, Bell, Search, Sun, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PageContainer from "./PageContainer";
 import { getToken, getStoredUser } from "@/lib/storage";
 import { logoutUser } from "@/lib/auth";
 import { useLanguage } from "@/context/LanguageContext";
+import { useTheme } from "@/context/ThemeContext";
 
 const APP_LINKS = [
   { labelKey: "nav.dashboard", label: "Dashboard", href: "/dashboard" },
@@ -33,6 +34,7 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { language, setLanguage, t } = useLanguage();
+  const { isDark, toggle: toggleDark } = useTheme();
 
   const [mounted, setMounted] = useState(false);
   const [hasToken, setHasToken] = useState(false);
@@ -167,6 +169,16 @@ export default function Navbar() {
             <option value="hi">हि</option>
             <option value="mr">म</option>
           </select>
+
+          {/* Dark mode toggle */}
+          <button
+            onClick={toggleDark}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-white transition-colors"
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            title={isDark ? "Light mode" : "Dark mode"}
+          >
+            {isDark ? <Sun className="h-3.5 w-3.5 text-amber-500" /> : <Moon className="h-3.5 w-3.5" />}
+          </button>
 
           {!mounted ? (
             <div className="h-8 w-20 skeleton" />

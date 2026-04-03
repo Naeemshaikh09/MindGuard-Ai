@@ -34,11 +34,11 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
-          NEXT_PUBLIC_SOCKET_URL: ${{ secrets.NEXT_PUBLIC_SOCKET_URL }}
-          NEXT_PUBLIC_RAZORPAY_KEY_ID: ${{ secrets.NEXT_PUBLIC_RAZORPAY_KEY_ID }}
-          NEXT_PUBLIC_DAILY_DOMAIN: ${{ secrets.NEXT_PUBLIC_DAILY_DOMAIN }}
-          NEXT_PUBLIC_ADMIN_USERNAME: ${{ secrets.NEXT_PUBLIC_ADMIN_USERNAME }}
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api' }}
+          NEXT_PUBLIC_SOCKET_URL: ${{ secrets.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000' }}
+          NEXT_PUBLIC_RAZORPAY_KEY_ID: ${{ secrets.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_placeholder' }}
+          NEXT_PUBLIC_DAILY_DOMAIN: ${{ secrets.NEXT_PUBLIC_DAILY_DOMAIN || 'mindguard' }}
+          NEXT_PUBLIC_ADMIN_USERNAME: ${{ secrets.NEXT_PUBLIC_ADMIN_USERNAME || 'admin' }}
 
   # ─── Backend: Syntax check ─────────────────────────────────────────────────
   backend:
@@ -61,5 +61,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Syntax check
-        run: node --check server.js || true
+      - name: Check all files load
+        run: |
+          node -e "
+          const dirs=['controllers','routes','middleware','utils','models'];
+          let ok=0,err=0;
+          dirs.forEach(d=>{
+            try{require('fs').readdirSync('./'+d).forEach(f=>{
+              if(!f.endsWith('.js'))return;
+              try{require('./'+d+'/'+f);ok++;}
+              catch(e){err++;console.error('ERR '+d+'/'+f+': '+e.message);}
+            });}catch{}
+          });
+          console.log('Backend: '+ok+' OK, '+err+' errors');
+          if(err>0)process.exit(1);
+          "
+        env:
+          NODE_ENV: test
+          JWT_SECRET: test_secret_for_ci_only
+          MONGODB_URI: ''

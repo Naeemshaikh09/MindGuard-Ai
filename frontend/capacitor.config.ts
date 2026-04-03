@@ -1,12 +1,12 @@
-// Capacitor config — install @capacitor/cli to use this
-// npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios
-// See README.md for full mobile app setup instructions
+import type { CapacitorConfig } from '@capacitor/cli';
 
-const config = {
+const config: CapacitorConfig = {
   appId: 'com.mindguard.ai',
   appName: 'MindGuard AI',
   webDir: 'out',
   server: {
+    // For development: point to your local Next.js server
+    // Remove this for production builds
     url: 'http://192.168.1.46:3000',
     cleartext: true,
   },
@@ -19,6 +19,19 @@ const config = {
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],
     },
+    StatusBar: {
+      style: 'light',
+      backgroundColor: '#6c63ff',
+    },
+  },
+  android: {
+    buildOptions: {
+      keystorePath: 'mindguard.keystore',
+      keystoreAlias: 'mindguard',
+    },
+  },
+  ios: {
+    contentInset: 'automatic',
   },
 };
 
