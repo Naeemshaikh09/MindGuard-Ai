@@ -258,8 +258,9 @@ test.describe('Logout', () => {
       }
     }
 
-    // router.push('/') is client-side — wait for it
-    await page.waitForTimeout(2000);
+    // router.push('/') is client-side — wait for it to complete
+    await page.waitForURL(/^http:\/\/127\.0\.0\.1:3000\/?$|^http:\/\/127\.0\.0\.1:3000\/#/, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(1000);
     // clearStorage() removes mindguard_token — verify it's gone
     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
     expect(storedToken).toBeFalsy();
