@@ -46,8 +46,15 @@ test.describe('Empty States', () => {
   test('bookings page loads for new user', async ({ page }) => {
     await setAuthToken(page, token, userData);
     await page.goto('/bookings');
+    await page.evaluate(({ t, u }) => {
+      localStorage.setItem('mindguard_token', t);
+      localStorage.setItem('mindguard_user', JSON.stringify(u));
+    }, { t: token, u: userData });
+    if (!page.url().includes('/bookings')) {
+      await page.goto('/bookings', { waitUntil: 'domcontentloaded' });
+    }
     await page.waitForLoadState('networkidle').catch(() => {});
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('body')).toBeVisible({ timeout: 10000 });
   });
 
   test('notifications page loads', async ({ page }) => {

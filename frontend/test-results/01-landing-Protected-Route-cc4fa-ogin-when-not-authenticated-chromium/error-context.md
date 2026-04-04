@@ -6,7 +6,7 @@
 
 # Test info
 
-- Name: 01-landing.spec.ts >> Protected Routes Redirect >> /chat redirects to login when not authenticated
+- Name: 01-landing.spec.ts >> Protected Routes Redirect >> /bookings redirects to login when not authenticated
 - Location: tests\e2e\01-landing.spec.ts:119:9
 
 # Error details
@@ -31,6 +31,7 @@ Received: false
 # Test source
 
 ```ts
+  32  |     const hasStats = await page.getByText(/10,000|10000|users|languages|anonymous|24\/7/i).count() > 0;
   33  |     expect(hasStats).toBe(true);
   34  |   });
   35  | 
@@ -118,23 +119,22 @@ Received: false
   117 | 
   118 |   for (const route of PROTECTED_ROUTES) {
   119 |     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
-  120 |       // Use addInitScript to clear storage BEFORE page loads (avoids SecurityError on about:blank)
-  121 |       await page.addInitScript(() => {
-  122 |         try { localStorage.clear(); } catch(e) {}
-  123 |         try { sessionStorage.clear(); } catch(e) {}
-  124 |       });
-  125 |       // Navigate to login first to warm up the Next.js router, then go to protected route
-  126 |       await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  127 |       await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
-  128 |       // AuthGuard has 50ms delay before redirect — wait longer
-  129 |       await page.waitForTimeout(3000);
-  130 |       await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
-  131 |       const url = page.url();
-  132 |       const isRedirected = url.includes('/login') || url.includes('/onboarding');
-> 133 |       expect(isRedirected).toBe(true);
+  120 |       await page.addInitScript(() => {
+  121 |         try { localStorage.clear(); } catch(e) {}
+  122 |         try { sessionStorage.clear(); } catch(e) {}
+  123 |       });
+  124 |       await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
+  125 |       await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
+  126 |       for (let i = 0; i < 10; i++) {
+  127 |         if (page.url().match(/login|onboarding/)) break;
+  128 |         await page.waitForTimeout(500);
+  129 |       }
+  130 |       const url = page.url();
+  131 |       const isRedirected = url.includes('/login') || url.includes('/onboarding');
+> 132 |       expect(isRedirected).toBe(true);
       |                            ^ Error: expect(received).toBe(expected) // Object.is equality
-  134 |     });
-  135 |   }
-  136 | });
-  137 | 
+  133 |     });
+  134 |   }
+  135 | });
+  136 | 
 ```

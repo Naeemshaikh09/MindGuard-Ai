@@ -1,6 +1,5 @@
 /**
  * E2E — Landing Page & Public Routes
- * Phase 3 UI/UX: page readability, calm interface, CTAs visible, mobile responsiveness
  */
 
 import { test, expect } from '@playwright/test';
@@ -13,29 +12,24 @@ test.describe('Landing Page', () => {
 
   test('loads without errors', async ({ page }) => {
     await expect(page).toHaveTitle(/MindGuard/i);
-    await expect(page.locator('main, body').first()).toBeVisible();
+    await expect(page.locator('body')).toBeVisible();
   });
 
   test('hero section visible with CTA buttons', async ({ page }) => {
     await page.waitForLoadState('networkidle').catch(() => {});
-    // Headline visible
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 8000 });
-    // Any primary CTA link
     const ctaLinks = page.getByRole('link').filter({ hasText: /start|get started|free|begin|screening/i });
-    const count = await ctaLinks.count();
-    expect(count).toBeGreaterThan(0);
+    expect(await ctaLinks.count()).toBeGreaterThan(0);
   });
 
   test('stats row visible', async ({ page }) => {
     await page.waitForLoadState('networkidle').catch(() => {});
-    // Stats section — look for numbers
     const hasStats = await page.getByText(/10,000|10000|users|languages|anonymous|24\/7/i).count() > 0;
     expect(hasStats).toBe(true);
   });
 
   test('pricing section visible', async ({ page }) => {
     await page.waitForLoadState('networkidle').catch(() => {});
-    // Scroll to pricing
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight / 2));
     await page.waitForTimeout(500);
     const hasPricing = await page.getByText(/₹149|₹499|free|plus|care/i).count() > 0;
@@ -45,8 +39,7 @@ test.describe('Landing Page', () => {
   test('footer has important links', async ({ page }) => {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(300);
-    const footer = page.locator('footer').first();
-    await expect(footer).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('footer').first()).toBeVisible({ timeout: 5000 });
   });
 
   test('no horizontal scroll on mobile', async ({ page }) => {
@@ -57,11 +50,7 @@ test.describe('Landing Page', () => {
 
   test('important CTAs visible above the fold', async ({ page }) => {
     await page.waitForLoadState('networkidle').catch(() => {});
-    const viewportHeight = page.viewportSize()?.height || 800;
-    // At least one link should be in the viewport
-    const links = page.getByRole('link');
-    const count = await links.count();
-    expect(count).toBeGreaterThan(0);
+    expect(await page.getByRole('link').count()).toBeGreaterThan(0);
   });
 
   test('navbar is visible and sticky', async ({ page }) => {
@@ -72,42 +61,28 @@ test.describe('Landing Page', () => {
   });
 
   test('dark mode toggle works', async ({ page }) => {
-    // Dismiss any overlay first (LanguageSelector modal may be blocking)
     await page.waitForLoadState('networkidle').catch(() => {});
-    await page.waitForTimeout(500);
-    // Close any modal by pressing Escape
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
-
     const toggle = page.locator('button[aria-label*="mode" i], button[title*="mode" i]').first();
     if (await toggle.isVisible({ timeout: 3000 }).catch(() => false)) {
-      // Force click to bypass overlay
       await toggle.click({ force: true });
       await page.waitForTimeout(300);
-      await expect(page.locator('body')).toBeVisible();
     }
+    await expect(page.locator('body')).toBeVisible();
   });
 });
 
 test.describe('Public Routes Accessible', () => {
-  const PUBLIC_ROUTES = [
-    '/login',
-    '/onboarding',
-    '/doctors',
-    '/pricing',
-    '/for-doctors',
-    '/for-institutions',
-  ];
+  const PUBLIC_ROUTES = ['/login', '/onboarding', '/doctors', '/pricing', '/for-doctors', '/for-institutions'];
 
   for (const route of PUBLIC_ROUTES) {
     test(`${route} loads correctly`, async ({ page }) => {
       await page.goto(route);
       await page.waitForLoadState('domcontentloaded');
       await page.waitForTimeout(300);
-      // Should not redirect away
       expect(page.url()).toContain(route.split('?')[0]);
-      // Use html instead of body — body can be hidden during page transitions
-      await expect(page.locator('html')).toBeVisible();
+      await expect(page.locator('body')).toBeVisible();
     });
   }
 });
@@ -117,19 +92,21 @@ test.describe('Protected Routes Redirect', () => {
 
   for (const route of PROTECTED_ROUTES) {
     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
+      // Clear storage before page loads
       await page.addInitScript(() => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
       });
-      await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
-      await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
-      for (let i = 0; i < 10; i++) {
+      await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
+      // AuthGuard uses window.location.href — wait for navigation
+      await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
+      // Extra polling in case waitForURL missed it
+      for (let i = 0; i < 20; i++) {
         if (page.url().match(/login|onboarding/)) break;
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(300);
       }
       const url = page.url();
-      const isRedirected = url.includes('/login') || url.includes('/onboarding');
-      expect(isRedirected).toBe(true);
+      expect(url.includes('/login') || url.includes('/onboarding')).toBe(true);
     });
   }
 });

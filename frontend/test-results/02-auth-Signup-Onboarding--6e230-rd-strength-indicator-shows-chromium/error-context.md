@@ -12,13 +12,27 @@
 # Error details
 
 ```
-Error: locator.click: Error: strict mode violation: getByRole('button', { name: /begin|start|next/i }) resolved to 3 elements:
-    1) <button data-size="sm" data-slot="button" data-variant="default" class="group/button inline-flex shrink-0 items-center justify-center border-transparent bg-clip-padding font-medium whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destruc…>Get Started</button> aka getByRole('button', { name: 'Get Started' })
-    2) <button data-slot="button" data-size="default" data-variant="default" class="group/button inline-flex shrink-0 items-center justify-center border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-in…>…</button> aka getByRole('button', { name: 'Begin Your Journey' })
-    3) <button id="next-logo" aria-haspopup="menu" data-next-mark="true" aria-expanded="false" aria-label="Open Next.js Dev Tools" data-nextjs-dev-tools-button="true" aria-controls="nextjs-dev-tools-menu">…</button> aka getByRole('button', { name: 'Open Next.js Dev Tools' })
+Test timeout of 30000ms exceeded.
+```
 
+```
+Error: locator.click: Test timeout of 30000ms exceeded.
 Call log:
-  - waiting for getByRole('button', { name: /begin|start|next/i })
+  - waiting for getByRole('button', { name: /next|continue|agree/i }).first()
+    - locator resolved to <button disabled data-slot="button" data-size="default" data-variant="default" class="group/button inline-flex items-center justify-center border-transparent bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-in…>…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+      - waiting 100ms
+    54 × waiting for element to be visible, enabled and stable
+       - element is not enabled
+     - retrying click action
+       - waiting 500ms
 
 ```
 
@@ -62,41 +76,44 @@ Call log:
             - button "Get Started" [ref=e29]
     - generic [ref=e31]:
       - generic [ref=e39]:
-        - paragraph [ref=e40]: Step 1 of 5 — Welcome
-        - paragraph [ref=e41]: 20% complete
+        - paragraph [ref=e40]: Step 2 of 5 — Privacy
+        - paragraph [ref=e41]: 40% complete
       - generic [ref=e43]:
-        - generic [ref=e44]:
-          - img [ref=e45]
-          - text: India's Mental Wellness Platform
-        - heading "Welcome to MindGuard AI" [level=1] [ref=e48]
-        - paragraph [ref=e49]: A safe, private space to reflect on your emotions, get AI-guided support, and connect with verified therapists — all in your language.
-        - generic [ref=e50]:
-          - generic [ref=e51]:
-            - img [ref=e53]
-            - generic [ref=e56]:
-              - paragraph [ref=e57]: 100% Anonymous
-              - paragraph [ref=e58]: No real name needed. Your identity stays private.
-          - generic [ref=e59]:
-            - img [ref=e61]
-            - generic [ref=e63]:
-              - paragraph [ref=e64]: AI + Human Care
-              - paragraph [ref=e65]: AI for 24/7 support. Verified therapists when you need more.
-          - generic [ref=e66]:
-            - img [ref=e68]
-            - generic [ref=e71]:
-              - paragraph [ref=e72]: 8 Indian Languages
-              - paragraph [ref=e73]: Hindi, Marathi, Tamil, Telugu, Bengali & more.
-        - button "Begin Your Journey" [ref=e74]:
-          - text: Begin Your Journey
-          - img
-        - paragraph [ref=e75]:
-          - text: Already have an account?
-          - link "Sign in" [ref=e76] [cursor=pointer]:
-            - /url: /login
+        - heading "Before we begin" [level=2] [ref=e44]
+        - paragraph [ref=e45]: Please read and agree to continue.
+        - generic [ref=e46]:
+          - generic [ref=e47]:
+            - img [ref=e49]
+            - generic [ref=e52]:
+              - paragraph [ref=e53]: Your data stays private
+              - paragraph [ref=e54]: Anonymous by default. You control what you share.
+          - generic [ref=e55]:
+            - img [ref=e57]
+            - generic [ref=e60]:
+              - paragraph [ref=e61]: AI transparency
+              - paragraph [ref=e62]: AI provides supportive guidance — not clinical diagnosis.
+          - generic [ref=e63]:
+            - img [ref=e65]
+            - generic [ref=e67]:
+              - paragraph [ref=e68]: Not a replacement
+              - paragraph [ref=e69]: "For emergencies, please contact iCall: 9152987821 or 112."
+          - generic [ref=e70]:
+            - img [ref=e72]
+            - generic [ref=e74]:
+              - paragraph [ref=e75]: You stay in control
+              - paragraph [ref=e76]: Delete your data anytime from Settings.
+        - generic [ref=e77]:
+          - checkbox "I understand MindGuard AI is an emotional wellness support platform, not a replacement for licensed care. I consent to continue with a privacy-aware, AI-assisted experience." [ref=e78]
+          - generic [ref=e79] [cursor=pointer]: I understand MindGuard AI is an emotional wellness support platform, not a replacement for licensed care. I consent to continue with a privacy-aware, AI-assisted experience.
+        - generic [ref=e80]:
+          - button "Back" [ref=e81]
+          - button "Continue" [disabled]:
+            - text: Continue
+            - img
   - region "Notifications alt+T"
-  - button "Open Next.js Dev Tools" [ref=e82] [cursor=pointer]:
-    - img [ref=e83]
-  - alert [ref=e86]
+  - button "Open Next.js Dev Tools" [ref=e87] [cursor=pointer]:
+    - img [ref=e88]
+  - alert [ref=e91]
 ```
 
 # Test source
@@ -155,108 +172,112 @@ Call log:
   51  | 
   52  |   test('profile setup — password strength indicator shows', async ({ page }) => {
   53  |     await page.goto('/onboarding');
-  54  |     await page.waitForLoadState('domcontentloaded');
-  55  |     // Navigate to step 3 (profile)
-> 56  |     await page.getByRole('button', { name: /begin|start|next/i }).click();
-      |                                                                   ^ Error: locator.click: Error: strict mode violation: getByRole('button', { name: /begin|start|next/i }) resolved to 3 elements:
-  57  |     await page.waitForTimeout(300);
-  58  |     const nextBtn = page.getByRole('button', { name: /next|continue|agree/i }).first();
-  59  |     if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click();
-  60  |     await page.waitForTimeout(300);
-  61  | 
-  62  |     const pwField = page.locator('input[type="password"]').first();
-  63  |     if (await pwField.isVisible({ timeout: 3000 }).catch(() => false)) {
-  64  |       await pwField.fill('abc');
-  65  |       await expect(page.getByText(/weak/i)).toBeVisible({ timeout: 3000 });
-  66  |       await pwField.fill('StrongPass123!');
-  67  |       await expect(page.getByText(/strong|good/i)).toBeVisible({ timeout: 3000 });
-  68  |     }
-  69  |   });
-  70  | 
-  71  |   test('profile setup — short password rejected', async ({ page }) => {
-  72  |     await page.goto('/onboarding');
-  73  |     await page.waitForLoadState('domcontentloaded');
-  74  |     await page.getByRole('button', { name: /begin|start|next/i }).click();
-  75  |     await page.waitForTimeout(300);
-  76  |     const nextBtn = page.getByRole('button', { name: /next|continue|agree/i }).first();
-  77  |     if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click();
-  78  |     await page.waitForTimeout(300);
-  79  | 
-  80  |     const pwField = page.locator('input[type="password"]').first();
-  81  |     if (await pwField.isVisible({ timeout: 3000 }).catch(() => false)) {
-  82  |       await pwField.fill('123');
-  83  |       await page.getByRole('button', { name: /continue|next/i }).last().click();
-  84  |       await expect(page.getByText(/at least 6|minimum/i)).toBeVisible({ timeout: 3000 });
-  85  |     }
-  86  |   });
-  87  | 
-  88  |   test('onboarding progress saved to localStorage', async ({ page }) => {
-  89  |     await page.goto('/onboarding');
-  90  |     await page.waitForLoadState('networkidle').catch(() => {});
-  91  |     await page.waitForTimeout(500);
-  92  |     // Find the WelcomeCard "Begin Your Journey" button specifically
-  93  |     // It's inside the card, not the navbar "Get Started"
-  94  |     const welcomeCard = page.locator('[class*="card"]').filter({ hasText: /welcome to mindguard/i });
-  95  |     const beginBtn = welcomeCard.getByRole('button').first();
-  96  |     if (await beginBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-  97  |       await beginBtn.click();
-  98  |     } else {
-  99  |       // Fallback: click any button that contains "Begin" text
-  100 |       await page.locator('button').filter({ hasText: /begin/i }).first().click();
-  101 |     }
-  102 |     await page.waitForTimeout(2000);
-  103 |     const step = await page.evaluate(() => localStorage.getItem('onboarding_step'));
-  104 |     expect(step).toBeTruthy();
-  105 |   });
-  106 | });
-  107 | 
-  108 | test.describe('Login Flow', () => {
-  109 |   let user = testUser();
-  110 |   let token = '';
-  111 | 
-  112 |   test.beforeAll(async () => {
-  113 |     const result = await registerViaAPI(user.displayName, user.password);
-  114 |     token = result.token;
-  115 |   });
-  116 | 
-  117 |   test.afterAll(async () => {
-  118 |     await deleteViaAPI(token);
-  119 |   });
-  120 | 
-  121 |   test('login page loads correctly', async ({ page }) => {
-  122 |     await page.goto('/login');
-  123 |     await expect(page.getByText(/welcome back/i)).toBeVisible({ timeout: 5000 });
-  124 |     await expect(page.locator('input').first()).toBeVisible();
-  125 |   });
-  126 | 
-  127 |   test('valid login redirects to dashboard', async ({ page }) => {
-  128 |     // Use addInitScript to inject token directly — avoids rate limiting from UI login
-  129 |     await page.addInitScript(({ t, u }) => {
-  130 |       localStorage.setItem('mindguard_token', t);
-  131 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
-  132 |     }, { t: token, u: { displayName: user.displayName } });
-  133 |     await page.goto('/dashboard');
-  134 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
-  135 |   });
-  136 | 
-  137 |   test('wrong password shows error', async ({ page }) => {
-  138 |     await page.goto('/login');
-  139 |     await page.locator('input').first().fill(user.displayName);
-  140 |     await page.locator('input[type="password"]').fill('wrongpassword');
-  141 |     await page.getByRole('button', { name: /sign in/i }).click();
-  142 |     await page.waitForTimeout(3000);
-  143 |     // Error div has text-red-600 class and shows "Invalid credentials"
-  144 |     const hasError = await page.locator('[class*="red-"]').count() > 0
-  145 |       || await page.getByText(/invalid|incorrect|wrong|failed|credentials/i).count() > 0;
-  146 |     expect(hasError).toBe(true);
-  147 |   });
-  148 | 
-  149 |   test('empty fields show validation', async ({ page }) => {
-  150 |     await page.goto('/login');
-  151 |     await page.getByRole('button', { name: /sign in/i }).click();
-  152 |     await page.waitForTimeout(500);
-  153 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
-  154 |     expect(hasError).toBe(true);
-  155 |   });
-  156 | 
+  54  |     await page.waitForSelector('button', { timeout: 8000 }).catch(() => {});
+  55  |     await page.waitForTimeout(300);
+  56  |     // Navigate to step 3 (profile) — use .first() to avoid strict mode violation
+  57  |     await page.getByRole('button', { name: /begin your journey/i }).first().click();
+  58  |     await page.waitForTimeout(300);
+  59  |     const nextBtn = page.getByRole('button', { name: /next|continue|agree/i }).first();
+> 60  |     if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click();
+      |                                                                                      ^ Error: locator.click: Test timeout of 30000ms exceeded.
+  61  |     await page.waitForTimeout(300);
+  62  | 
+  63  |     const pwField = page.locator('input[type="password"]').first();
+  64  |     if (await pwField.isVisible({ timeout: 3000 }).catch(() => false)) {
+  65  |       await pwField.fill('abc');
+  66  |       await expect(page.getByText(/weak/i)).toBeVisible({ timeout: 3000 });
+  67  |       await pwField.fill('StrongPass123!');
+  68  |       await expect(page.getByText(/strong|good/i)).toBeVisible({ timeout: 3000 });
+  69  |     }
+  70  |   });
+  71  | 
+  72  |   test('profile setup — short password rejected', async ({ page }) => {
+  73  |     await page.goto('/onboarding');
+  74  |     await page.waitForLoadState('domcontentloaded');
+  75  |     await page.getByRole('button', { name: /begin|start|next/i }).click();
+  76  |     await page.waitForTimeout(300);
+  77  |     const nextBtn = page.getByRole('button', { name: /next|continue|agree/i }).first();
+  78  |     if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click();
+  79  |     await page.waitForTimeout(300);
+  80  | 
+  81  |     const pwField = page.locator('input[type="password"]').first();
+  82  |     if (await pwField.isVisible({ timeout: 3000 }).catch(() => false)) {
+  83  |       await pwField.fill('123');
+  84  |       await page.getByRole('button', { name: /continue|next/i }).last().click();
+  85  |       await expect(page.getByText(/at least 6|minimum/i)).toBeVisible({ timeout: 3000 });
+  86  |     }
+  87  |   });
+  88  | 
+  89  |   test('onboarding progress saved to localStorage', async ({ page }) => {
+  90  |     await page.goto('/onboarding');
+  91  |     await page.waitForLoadState('networkidle').catch(() => {});
+  92  |     await page.waitForTimeout(500);
+  93  |     // Find the WelcomeCard "Begin Your Journey" button specifically
+  94  |     // It's inside the card, not the navbar "Get Started"
+  95  |     const welcomeCard = page.locator('[class*="card"]').filter({ hasText: /welcome to mindguard/i });
+  96  |     const beginBtn = welcomeCard.getByRole('button').first();
+  97  |     if (await beginBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+  98  |       await beginBtn.click();
+  99  |     } else {
+  100 |       // Fallback: click any button that contains "Begin" text
+  101 |       await page.locator('button').filter({ hasText: /begin/i }).first().click();
+  102 |     }
+  103 |     await page.waitForTimeout(2000);
+  104 |     const step = await page.evaluate(() => localStorage.getItem('onboarding_step'));
+  105 |     expect(step).toBeTruthy();
+  106 |   });
+  107 | });
+  108 | 
+  109 | test.describe('Login Flow', () => {
+  110 |   let user = testUser();
+  111 |   let token = '';
+  112 | 
+  113 |   test.beforeAll(async () => {
+  114 |     const result = await registerViaAPI(user.displayName, user.password);
+  115 |     token = result.token;
+  116 |   });
+  117 | 
+  118 |   test.afterAll(async () => {
+  119 |     await deleteViaAPI(token);
+  120 |   });
+  121 | 
+  122 |   test('login page loads correctly', async ({ page }) => {
+  123 |     await page.goto('/login');
+  124 |     await expect(page.getByText(/welcome back/i)).toBeVisible({ timeout: 5000 });
+  125 |     await expect(page.locator('input').first()).toBeVisible();
+  126 |   });
+  127 | 
+  128 |   test('valid login redirects to dashboard', async ({ page }) => {
+  129 |     // Use addInitScript to inject token directly — avoids rate limiting from UI login
+  130 |     await page.addInitScript(({ t, u }) => {
+  131 |       localStorage.setItem('mindguard_token', t);
+  132 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
+  133 |     }, { t: token, u: { displayName: user.displayName } });
+  134 |     await page.goto('/dashboard');
+  135 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  136 |   });
+  137 | 
+  138 |   test('wrong password shows error', async ({ page }) => {
+  139 |     await page.goto('/login');
+  140 |     await page.locator('input').first().fill(user.displayName);
+  141 |     await page.locator('input[type="password"]').fill('wrongpassword');
+  142 |     await page.getByRole('button', { name: /sign in/i }).click();
+  143 |     // Wait for the error to appear (API call takes time)
+  144 |     await page.waitForSelector('[class*="red"], [class*="border-red"], [class*="bg-red"]', { timeout: 8000 }).catch(() => {});
+  145 |     const hasError = await page.locator('[class*="red"], [class*="border-red"], [class*="bg-red"]').count() > 0
+  146 |       || await page.getByText(/invalid|incorrect|wrong|failed|credentials|please try/i).count() > 0;
+  147 |     expect(hasError).toBe(true);
+  148 |   });
+  149 | 
+  150 |   test('empty fields show validation', async ({ page }) => {
+  151 |     await page.goto('/login');
+  152 |     await page.getByRole('button', { name: /sign in/i }).click();
+  153 |     await page.waitForTimeout(500);
+  154 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
+  155 |     expect(hasError).toBe(true);
+  156 |   });
+  157 | 
+  158 |   test('password show/hide toggle works', async ({ page }) => {
+  159 |     await page.goto('/login');
+  160 |     const pwField = page.locator('input[type="password"]');
 ```
