@@ -31,17 +31,21 @@ test.describe('Route Protection', () => {
 
   for (const route of AUTH_ROUTES) {
     test(`${route} — unauthenticated user redirected`, async ({ page }) => {
-      // Go to blank page first, then clear storage via evaluate (works even if token was set by previous test)
+      // Navigate to blank, clear ALL storage
       await page.goto('about:blank');
       await page.evaluate(() => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
       });
-      // Now navigate to the protected route
+      // Double-check and remove token specifically
+      await page.evaluate(() => {
+        localStorage.removeItem('mindguard_token');
+        localStorage.removeItem('mindguard_user');
+        localStorage.removeItem('mindguard_refresh_token');
+      });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-      // AuthGuard has 50ms delay before redirect — wait for it
-      await page.waitForTimeout(1000);
-      await page.waitForURL(/login|onboarding/, { timeout: 12000 }).catch(() => {});
+      await page.waitForTimeout(2000);
+      await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
       const url = page.url();
       expect(url).toMatch(/login|onboarding/);
     });
