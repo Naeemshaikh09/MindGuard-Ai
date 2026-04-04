@@ -118,9 +118,9 @@ Received: false
   140 |     await page.locator('input[type="password"]').fill('wrongpassword');
   141 |     await page.getByRole('button', { name: /sign in/i }).click();
   142 |     await page.waitForTimeout(3000);
-  143 |     // Error could be "Invalid credentials", "Invalid display name or password", etc.
-  144 |     const hasError = await page.locator('[class*="red"], [class*="error"], [class*="border-red"]').count() > 0
-  145 |       || await page.getByText(/invalid|incorrect|wrong|failed|error/i).count() > 0;
+  143 |     // Error div has text-red-600 class and shows "Invalid credentials"
+  144 |     const hasError = await page.locator('[class*="red-"]').count() > 0
+  145 |       || await page.getByText(/invalid|incorrect|wrong|failed|credentials/i).count() > 0;
 > 146 |     expect(hasError).toBe(true);
       |                      ^ Error: expect(received).toBe(expected) // Object.is equality
   147 |   });

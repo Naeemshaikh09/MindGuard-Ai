@@ -51,9 +51,10 @@ test.describe('Signup / Onboarding Flow', () => {
 
   test('profile setup — password strength indicator shows', async ({ page }) => {
     await page.goto('/onboarding');
-    await page.waitForLoadState('domcontentloaded');
-    // Navigate to step 3 (profile)
-    await page.getByRole('button', { name: /begin|start|next/i }).click();
+    await page.waitForSelector('button', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    // Navigate to step 3 (profile) — use .first() to avoid strict mode violation
+    await page.getByRole('button', { name: /begin your journey/i }).first().click();
     await page.waitForTimeout(300);
     const nextBtn = page.getByRole('button', { name: /next|continue|agree/i }).first();
     if (await nextBtn.isVisible({ timeout: 2000 }).catch(() => false)) await nextBtn.click();
@@ -139,10 +140,10 @@ test.describe('Login Flow', () => {
     await page.locator('input').first().fill(user.displayName);
     await page.locator('input[type="password"]').fill('wrongpassword');
     await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForTimeout(3000);
-    // Error div has text-red-600 class and shows "Invalid credentials"
-    const hasError = await page.locator('[class*="red-"]').count() > 0
-      || await page.getByText(/invalid|incorrect|wrong|failed|credentials/i).count() > 0;
+    // Wait for the error to appear (API call takes time)
+    await page.waitForSelector('[class*="red"], [class*="border-red"], [class*="bg-red"]', { timeout: 8000 }).catch(() => {});
+    const hasError = await page.locator('[class*="red"], [class*="border-red"], [class*="bg-red"]').count() > 0
+      || await page.getByText(/invalid|incorrect|wrong|failed|credentials|please try/i).count() > 0;
     expect(hasError).toBe(true);
   });
 
