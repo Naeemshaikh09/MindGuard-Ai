@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { getToken } from "@/lib/storage";
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const redirected = useRef(false);
@@ -13,12 +14,11 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     const token = getToken();
     if (!token && !redirected.current) {
       redirected.current = true;
-      // Use window.location.href — guaranteed to work in all environments
-      window.location.href = `/login?redirect=${encodeURIComponent(pathname)}`;
+      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
     } else if (token) {
       setReady(true);
     }
-  }, [pathname]);
+  }, [pathname, router]);
 
   if (!ready) {
     return (
