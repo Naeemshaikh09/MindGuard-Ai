@@ -25,16 +25,16 @@ async function clickBeginJourney(page: any) {
 
 test.describe('Signup / Onboarding Flow', () => {
   test('onboarding page loads with welcome card', async ({ page }) => {
-    await page.goto('/onboarding', { waitUntil: 'networkidle' });
+    // Use domcontentloaded — networkidle hangs waiting for Navbar API calls
+    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
     // Wait for React to mount (onboarding returns null until mounted=true via useEffect)
-    await page.waitForFunction(() => document.querySelector('main') !== null, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelector('main') !== null, { timeout: 8000 }).catch(() => {});
     // WelcomeCard renders "Welcome to MindGuard AI" h1
     const heading = page.locator('h1').filter({ hasText: /welcome to mindguard/i }).first();
     const isVisible = await heading.isVisible({ timeout: 5000 }).catch(() => false);
     if (isVisible) {
       await expect(heading).toBeVisible();
     } else {
-      // Fallback: just verify we're on the onboarding page
       expect(page.url()).toContain('/onboarding');
     }
   });
@@ -116,9 +116,9 @@ test.describe('Signup / Onboarding Flow', () => {
   });
 
   test('onboarding progress saved to localStorage', async ({ page }) => {
-    await page.goto('/onboarding', { waitUntil: 'networkidle' });
+    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
     // Wait for React to mount
-    await page.waitForFunction(() => document.querySelector('main') !== null, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelector('main') !== null, { timeout: 8000 }).catch(() => {});
     // Click "Begin Your Journey" which calls goTo(2) → saves onboarding_step='2'
     const beginBtn = page.getByRole('button', { name: /begin your journey/i }).first();
     const isBeginVisible = await beginBtn.isVisible({ timeout: 5000 }).catch(() => false);
