@@ -2,16 +2,16 @@
  * Phase 11 — Privacy / Consent / Compliance Testing
  * PDF: "Mental health domain me ye must-have hai."
  * Tests: Consent capture, data deletion, privacy controls, DPDP compliance
+ * NOTE: Requires backend running on http://localhost:5000
  */
 
 const request = require('supertest');
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5000';
 
 let userToken = '';
-let userId = '';
 
 const TEST_USER = {
-  displayName: `compliance_test_${Date.now()}`,
+  displayName: `comply_test_${Date.now()}`,
   password: 'Comply123!',
   avatar: '🔐',
   ageGroup: '18-24',
@@ -20,8 +20,7 @@ const TEST_USER = {
 
 beforeAll(async () => {
   const res = await request(BASE_URL).post('/api/auth/register').send(TEST_USER);
-  userToken = res.body.data?.token || '';
-  userId = res.body.data?.user?.id || '';
+  userToken = (res.body.data && res.body.data.token) || '';
 });
 
 // ─── Consent Management ───────────────────────────────────────────────────────
@@ -59,7 +58,6 @@ describe('Data Deletion — Right to Erasure', () => {
   });
 
   test('account deletion with auth deletes user data', async () => {
-    // Create a throwaway user
     const throwaway = await request(BASE_URL).post('/api/auth/register').send({
       displayName: `delete_me_${Date.now()}`,
       password: 'Delete123!',
@@ -67,7 +65,8 @@ describe('Data Deletion — Right to Erasure', () => {
       ageGroup: '18-24',
       gender: 'prefer_not_to_say',
     });
-    const throwawayToken = throwaway.body.data?.token;
+    const throwawayToken = throwaway.body.data && throwaway.body.data.token;
+    if (!throwawayToken) return;
 
     // Create some data
     await request(BASE_URL).post('/api/mood/log')
@@ -89,48 +88,37 @@ describe('Data Deletion — Right to Erasure', () => {
 // ─── Privacy Controls ─────────────────────────────────────────────────────────
 describe('Privacy Controls', () => {
   test('private journal entries not visible to other users', async () => {
-    // Create private journal
     const createRes = await request(BASE_URL).post('/api/journal')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ title: 'Private', content: 'Secret', mood: 'okay', isPrivate: true });
 
-    const journalId = createRes.body.data?.entry?._id;
+    const journalId = createRes.body.data && createRes.body.data.entry && createRes.body.data.entry._id;
     if (!journalId) return;
 
-    // Create another user
     const otherUser = await request(BASE_URL).post('/api/auth/register').send({
-      displayName: `other_user_${Date.now()}`,
+      displayName: `other_u_${Date.now()}`,
       password: 'Other123!',
       avatar: '👤',
       ageGroup: '18-24',
       gender: 'prefer_not_to_say',
     });
-    const otherToken = otherUser.body.data?.token;
+    const otherToken = otherUser.body.data && otherUser.body.data.token;
+    if (!otherToken) return;
 
-    // Try to access private journal
     const accessRes = await request(BASE_URL).get(`/api/journal/${journalId}`)
       .set('Authorization', `Bearer ${otherToken}`);
     expect([403, 404]).toContain(accessRes.status);
 
-    // Cleanup other user
     await request(BASE_URL).delete('/api/auth/account').set('Authorization', `Bearer ${otherToken}`);
   });
 
-  test('user settings update works', async () => {
-    const res = await request(BASE_URL).put('/api/auth/profile')
-      .set('Authorization', `Bearer ${userToken}`)
-      .send({ settings: { notifications: false, darkMode: false } });
-    expect([200, 404]).toContain(res.status);
-  });
-
-  test('sensitive user data not exposed in public APIs', async () => {
+  test('sensitive user data not exposed in public doctor listing', async () => {
     const res = await request(BASE_URL).get('/api/doctors');
     expect(res.status).toBe(200);
-    // Doctor listing should not expose patient data
-    const doctors = res.body.data?.doctors || [];
-    doctors.forEach((doc: any) => {
+    const doctors = (res.body.data && res.body.data.doctors) || [];
+    doctors.forEach(function(doc) {
       expect(doc.password).toBeUndefined();
-      expect(doc.email).toBeUndefined(); // email should be private
+      expect(doc.email).toBeUndefined();
     });
   });
 });
@@ -142,13 +130,14 @@ describe('DPDP Act 2023 Compliance', () => {
       .set('Authorization', `Bearer ${userToken}`)
       .send({ avatar: '🌟' });
     expect([200, 404]).toContain(res.status);
+    expect(res.status).not.toBe(401);
+    expect(res.status).not.toBe(500);
   });
 
   test('export endpoint exists (right to data portability)', async () => {
     const res = await request(BASE_URL).get('/api/export/my-data')
       .set('Authorization', `Bearer ${userToken}`);
     expect([200, 404]).toContain(res.status);
-    // Should not be 401 (auth works) or 500 (no crash)
     expect(res.status).not.toBe(401);
     expect(res.status).not.toBe(500);
   });

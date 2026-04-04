@@ -1,7 +1,8 @@
 /**
  * Phase 12 — Production Readiness & Monitoring Validation
  * PDF: "Launch ke pehle ye sab verify hona chahiye."
- * Tests: Env vars, HTTPS, CORS, error handling, fallbacks, monitoring endpoints
+ * Tests: Env vars, security headers, CORS, error handling, 5 production gates
+ * NOTE: Requires backend running on http://localhost:5000
  */
 
 const request = require('supertest');
@@ -19,13 +20,7 @@ describe('Infrastructure — Environment Variables', () => {
 
   test('JWT_SECRET is set and strong enough', () => {
     expect(process.env.JWT_SECRET).toBeTruthy();
-    expect(process.env.JWT_SECRET!.length).toBeGreaterThanOrEqual(16);
-  });
-
-  test('JWT_REFRESH_SECRET is set', () => {
-    // Can be derived from JWT_SECRET if not set separately
-    const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh';
-    expect(secret).toBeTruthy();
+    expect(process.env.JWT_SECRET.length).toBeGreaterThanOrEqual(16);
   });
 
   test('PORT is set or defaults to 5000', () => {
@@ -46,17 +41,15 @@ describe('Infrastructure — Environment Variables', () => {
     expect(process.env.ADMIN_PASSWORD).toBeTruthy();
   });
 
-  test('ENCRYPTION_KEY is set for bank details encryption', () => {
-    // Warn if not set — bank details won't be encrypted
+  test('GEMINI_API_KEY is set for AI chat', () => {
+    expect(process.env.GEMINI_API_KEY).toBeTruthy();
+  });
+
+  test('ENCRYPTION_KEY warning if not set', () => {
     if (!process.env.ENCRYPTION_KEY) {
       console.warn('⚠️  ENCRYPTION_KEY not set — bank details encryption disabled');
     }
-    // Not a hard fail for dev, but log it
     expect(true).toBe(true);
-  });
-
-  test('GEMINI_API_KEY is set for AI chat', () => {
-    expect(process.env.GEMINI_API_KEY).toBeTruthy();
   });
 });
 
@@ -68,10 +61,9 @@ describe('Server Health & Monitoring', () => {
     expect(res.body.status).toBe('ok');
   });
 
-  test('health endpoint returns DB state', async () => {
+  test('health endpoint returns DB state = 1 (connected)', async () => {
     const res = await request(BASE_URL).get('/api/health');
-    expect(res.body.dbState).toBeDefined();
-    expect(res.body.dbState).toBe(1); // 1 = connected
+    expect(res.body.dbState).toBe(1);
   });
 
   test('health endpoint returns timestamp', async () => {
@@ -116,25 +108,10 @@ describe('Security Headers', () => {
   test('CORS blocks unknown origins', async () => {
     const res = await request(BASE_URL).get('/api/health')
       .set('Origin', 'https://malicious-site.com');
-    // Should not allow unknown origins
     const allowedOrigin = res.headers['access-control-allow-origin'];
     if (allowedOrigin) {
       expect(allowedOrigin).not.toBe('https://malicious-site.com');
     }
-  });
-});
-
-// ─── Rate Limiting ────────────────────────────────────────────────────────────
-describe('Rate Limiting', () => {
-  test('rate limit headers present on API routes', async () => {
-    const res = await request(BASE_URL).get('/api/health');
-    // express-rate-limit adds these headers
-    const hasRateLimitHeaders =
-      res.headers['x-ratelimit-limit'] !== undefined ||
-      res.headers['ratelimit-limit'] !== undefined ||
-      res.headers['x-ratelimit-remaining'] !== undefined;
-    // Rate limit may not apply to health endpoint — just check server responds
-    expect(res.status).toBe(200);
   });
 });
 
@@ -150,7 +127,7 @@ describe('AI Fallback Behavior', () => {
       ageGroup: '18-24',
       gender: 'prefer_not_to_say',
     });
-    userToken = res.body.data?.token || '';
+    userToken = (res.body.data && res.body.data.token) || '';
   });
 
   afterAll(async () => {
@@ -159,22 +136,21 @@ describe('AI Fallback Behavior', () => {
     }
   });
 
-  test('AI chat returns response even under load', async () => {
+  test('AI chat returns response — never 500', async () => {
     const res = await request(BASE_URL).post('/api/chat/message')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ message: 'Hello, how are you?' });
-    // Should return 200 (AI response) or 429 (rate limited) — never 500
     expect([200, 429]).toContain(res.status);
     expect(res.status).not.toBe(500);
   });
 });
 
-// ─── 5 Gates Summary ─────────────────────────────────────────────────────────
+// ─── 5 Production Gates ───────────────────────────────────────────────────────
 describe('5 Production Gates Summary', () => {
   test('Gate 1 — Feature Gate: Core APIs accessible', async () => {
     const routes = ['/api/health', '/api/doctors', '/api/assessment/questions?type=PHQ9'];
-    for (const route of routes) {
-      const res = await request(BASE_URL).get(route);
+    for (var i = 0; i < routes.length; i++) {
+      const res = await request(BASE_URL).get(routes[i]);
       expect([200, 401]).toContain(res.status);
       expect(res.status).not.toBe(500);
     }
@@ -182,8 +158,8 @@ describe('5 Production Gates Summary', () => {
 
   test('Gate 2 — Security Gate: Auth required on protected routes', async () => {
     const protectedRoutes = ['/api/auth/me', '/api/analytics/dashboard', '/api/bookings/my'];
-    for (const route of protectedRoutes) {
-      const res = await request(BASE_URL).get(route);
+    for (var i = 0; i < protectedRoutes.length; i++) {
+      const res = await request(BASE_URL).get(protectedRoutes[i]);
       expect(res.status).toBe(401);
     }
   });
@@ -194,24 +170,24 @@ describe('5 Production Gates Summary', () => {
       request(BASE_URL).get('/api/health'),
       request(BASE_URL).get('/api/health'),
     ]);
-    responses.forEach(res => {
+    responses.forEach(function(res) {
       expect(res.status).toBe(200);
       expect(res.body.status).toBe('ok');
     });
   });
 
-  test('Gate 4 — Clinical Safety Gate: Crisis endpoint exists', async () => {
-    // Admin crisis alerts endpoint should exist (even if auth required)
+  test('Gate 4 — Clinical Safety Gate: Crisis endpoint exists (auth required)', async () => {
     const res = await request(BASE_URL).get('/api/admin/crisis-alerts');
-    expect([401, 403]).toContain(res.status); // auth required — not 404
+    expect([401, 403]).toContain(res.status);
   });
 
-  test('Gate 5 — Scale Gate: Server handles concurrent requests', async () => {
-    const concurrentRequests = Array(10).fill(null).map(() =>
-      request(BASE_URL).get('/api/health')
-    );
-    const responses = await Promise.all(concurrentRequests);
-    const successCount = responses.filter(r => r.status === 200).length;
-    expect(successCount).toBe(10); // all 10 should succeed
+  test('Gate 5 — Scale Gate: Server handles 10 concurrent requests', async () => {
+    const reqs = [];
+    for (var i = 0; i < 10; i++) {
+      reqs.push(request(BASE_URL).get('/api/health'));
+    }
+    const responses = await Promise.all(reqs);
+    const successCount = responses.filter(function(r) { return r.status === 200; }).length;
+    expect(successCount).toBe(10);
   });
 });

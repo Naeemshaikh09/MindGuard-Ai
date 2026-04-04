@@ -7,8 +7,7 @@
 const mongoose = require('mongoose');
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 
-// Models
-let User, Assessment, MoodLog, JournalEntry, Booking, Notification;
+let User, Assessment, MoodLog, JournalEntry, Booking, Doctor;
 
 beforeAll(async () => {
   if (mongoose.connection.readyState === 0) {
@@ -21,7 +20,7 @@ beforeAll(async () => {
   MoodLog = require('../models/MoodLog');
   JournalEntry = require('../models/JournalEntry');
   Booking = require('../models/Booking');
-  Notification = require('../models/Notification');
+  Doctor = require('../models/Doctor');
 });
 
 afterAll(async () => {
@@ -30,7 +29,7 @@ afterAll(async () => {
 
 // ─── Data Integrity ───────────────────────────────────────────────────────────
 describe('Data Integrity', () => {
-  let testUserId: mongoose.Types.ObjectId;
+  let testUserId;
 
   beforeAll(async () => {
     const user = await User.create({
@@ -44,7 +43,6 @@ describe('Data Integrity', () => {
   });
 
   afterAll(async () => {
-    // Cleanup test data
     await User.findByIdAndDelete(testUserId);
     await Assessment.deleteMany({ userId: testUserId });
     await MoodLog.deleteMany({ userId: testUserId });
@@ -89,16 +87,16 @@ describe('Data Integrity', () => {
   test('user has required fields', async () => {
     const user = await User.findById(testUserId);
     expect(user).toBeTruthy();
-    expect(user!.displayName).toBeTruthy();
-    expect(user!.password).toBeTruthy(); // hashed
-    expect(user!.password).not.toMatch(/^TestPass/); // should be hashed, not plain
-    expect(user!.wellnessScore).toBeDefined();
-    expect(user!.currentRiskLevel).toBeDefined();
+    expect(user.displayName).toBeTruthy();
+    expect(user.password).toBeTruthy();
+    expect(user.wellnessScore).toBeDefined();
+    expect(user.currentRiskLevel).toBeDefined();
   });
 
   test('password is hashed (bcrypt)', async () => {
     const user = await User.findById(testUserId);
-    expect(user!.password).toMatch(/^\$2[aby]\$/); // bcrypt hash pattern
+    expect(user.password).toMatch(/^\$2[aby]\$/);
+    expect(user.password).not.toMatch(/^TestPass/);
   });
 });
 
@@ -106,34 +104,26 @@ describe('Data Integrity', () => {
 describe('Index Performance', () => {
   test('User model has displayName index', async () => {
     const indexes = await User.collection.indexes();
-    const hasDisplayNameIndex = indexes.some((idx: any) =>
-      idx.key && idx.key.displayName !== undefined
-    );
-    expect(hasDisplayNameIndex).toBe(true);
+    const hasIndex = indexes.some(idx => idx.key && idx.key.displayName !== undefined);
+    expect(hasIndex).toBe(true);
   });
 
   test('Assessment model has userId index', async () => {
     const indexes = await Assessment.collection.indexes();
-    const hasUserIdIndex = indexes.some((idx: any) =>
-      idx.key && idx.key.userId !== undefined
-    );
-    expect(hasUserIdIndex).toBe(true);
+    const hasIndex = indexes.some(idx => idx.key && idx.key.userId !== undefined);
+    expect(hasIndex).toBe(true);
   });
 
   test('MoodLog model has userId index', async () => {
     const indexes = await MoodLog.collection.indexes();
-    const hasUserIdIndex = indexes.some((idx: any) =>
-      idx.key && idx.key.userId !== undefined
-    );
-    expect(hasUserIdIndex).toBe(true);
+    const hasIndex = indexes.some(idx => idx.key && idx.key.userId !== undefined);
+    expect(hasIndex).toBe(true);
   });
 
   test('Booking model has status+date compound index', async () => {
     const indexes = await Booking.collection.indexes();
-    const hasCompoundIndex = indexes.some((idx: any) =>
-      idx.key && idx.key.status !== undefined && idx.key.date !== undefined
-    );
-    expect(hasCompoundIndex).toBe(true);
+    const hasIndex = indexes.some(idx => idx.key && idx.key.status !== undefined && idx.key.date !== undefined);
+    expect(hasIndex).toBe(true);
   });
 });
 
@@ -143,7 +133,7 @@ describe('Orphan Record Prevention', () => {
     const fakeId = new mongoose.Types.ObjectId();
     const assessments = await Assessment.find({ userId: fakeId });
     expect(Array.isArray(assessments)).toBe(true);
-    expect(assessments.length).toBe(0); // no orphans for fake ID
+    expect(assessments.length).toBe(0);
   });
 
   test('mood logs can be queried by userId', async () => {
@@ -156,31 +146,34 @@ describe('Orphan Record Prevention', () => {
 // ─── Doctor Verification State ────────────────────────────────────────────────
 describe('Doctor Verification State', () => {
   test('only verified doctors returned in public listing', async () => {
-    const Doctor = require('../models/Doctor');
     const doctors = await Doctor.find({ isVerified: true }).limit(10);
-    doctors.forEach((doc: any) => {
+    doctors.forEach(doc => {
       expect(doc.isVerified).toBe(true);
     });
   });
 });
 
-// ─── Data Validation ──────────────────────────────────────────────────────────
+// ─── Model Validation ─────────────────────────────────────────────────────────
 describe('Model Validation', () => {
   test('User requires displayName', async () => {
+    let threw = false;
     try {
       await User.create({ password: 'test123' });
-      fail('Should have thrown validation error');
-    } catch (err: any) {
+    } catch (err) {
+      threw = true;
       expect(err.name).toBe('ValidationError');
     }
+    expect(threw).toBe(true);
   });
 
   test('Assessment requires userId and type', async () => {
+    let threw = false;
     try {
       await Assessment.create({ answers: [1, 2, 3], score: 6 });
-      fail('Should have thrown validation error');
-    } catch (err: any) {
+    } catch (err) {
+      threw = true;
       expect(err.name).toBe('ValidationError');
     }
+    expect(threw).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 /**
  * Phase 10 — Payment, Billing & Notification Testing
  * PDF: "Payments: successful payment, failed payment, duplicate callback, amount mismatch..."
+ * NOTE: Requires backend running on http://localhost:5000
  */
 
 const request = require('supertest');
@@ -9,7 +10,7 @@ const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5000';
 let userToken = '';
 
 const TEST_USER = {
-  displayName: `payment_test_${Date.now()}`,
+  displayName: `pay_test_${Date.now()}`,
   password: 'PayTest123!',
   avatar: '💳',
   ageGroup: '25-34',
@@ -18,7 +19,7 @@ const TEST_USER = {
 
 beforeAll(async () => {
   const res = await request(BASE_URL).post('/api/auth/register').send(TEST_USER);
-  userToken = res.body.data?.token || '';
+  userToken = (res.body.data && res.body.data.token) || '';
 });
 
 // ─── Payment API ──────────────────────────────────────────────────────────────
@@ -82,7 +83,6 @@ describe('Subscription API', () => {
   test('webhook endpoint exists (POST)', async () => {
     const res = await request(BASE_URL).post('/api/subscription/webhook')
       .send({ event: 'subscription.activated', payload: {} });
-    // Should not 404 — may return 400 for invalid signature
     expect(res.status).not.toBe(404);
   });
 });
@@ -133,7 +133,6 @@ describe('Booking API', () => {
     const res = await request(BASE_URL).post('/api/bookings/create')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ doctorId: 'fake_id', date: '2026-05-01', time: '10:00' });
-    // Should fail — no valid doctor or payment
     expect([400, 404, 422]).toContain(res.status);
   });
 });
