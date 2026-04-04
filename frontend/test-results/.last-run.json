@@ -1,6 +1,9 @@
 {
-  "status": "interrupted",
+  "status": "failed",
   "failedTests": [
-    "42ee48a5561f1ffbe298-7946660f9389829be111"
+    "42ee48a5561f1ffbe298-43be541a4d11b74d5449",
+    "42ee48a5561f1ffbe298-b3db8de23d66b4fbee70",
+    "ef208a0d7fcbc8a3dd5f-471c32666fa54d1aca0f",
+    "ef208a0d7fcbc8a3dd5f-974ff14dfe1585dac465"
   ]
 }

@@ -45,7 +45,7 @@ export default function WelcomeCard({ onNext }: WelcomeCardProps) {
           })}
         </div>
 
-        <Button onClick={onNext} className="w-full h-11 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+        <Button onClick={onNext} data-testid="begin-journey-btn" className="w-full h-11 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
           Begin Your Journey <ArrowRight className="h-4 w-4" />
         </Button>
 

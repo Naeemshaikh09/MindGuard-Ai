@@ -31,6 +31,7 @@ export default function ChatInput({ onSend, disabled = false }: ChatInputProps) 
   return (
     <div className="flex items-end gap-3">
       <Textarea
+        data-testid="chat-input"
         placeholder={disabled ? t("common.loading") : t("chat.placeholder")}
         value={message}
         onChange={e => setMessage(e.target.value)}
@@ -40,6 +41,7 @@ export default function ChatInput({ onSend, disabled = false }: ChatInputProps) 
         className="flex-1 resize-none rounded-2xl border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed transition-all focus:bg-white focus-visible:ring-primary disabled:opacity-50"
       />
       <Button
+        data-testid="chat-send-button"
         onClick={handleSend}
         disabled={disabled || !message.trim()}
         size="icon"

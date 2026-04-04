@@ -46,16 +46,14 @@ test.describe('Chat Page UI', () => {
   test('chat page loads with input field', async ({ page }) => {
     // Should stay on /chat (not redirect to login)
     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
-    // ChatInput uses a Textarea component
-    const textarea = page.locator('textarea').first();
-    await expect(textarea).toBeVisible({ timeout: 15000 });
+    // ChatInput renders a Textarea with data-testid="chat-input"
+    await expect(page.getByTestId('chat-input')).toBeVisible({ timeout: 15000 });
   });
 
   test('send button visible', async ({ page }) => {
     await page.waitForTimeout(1000);
-    // ChatInput has an icon-only button with SendHorizonal SVG
-    const sendBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
-    await expect(sendBtn).toBeVisible({ timeout: 5000 });
+    // ChatInput send button has data-testid="chat-send-button"
+    await expect(page.getByTestId('chat-send-button')).toBeVisible({ timeout: 5000 });
   });
 
   test('chat description visible', async ({ page }) => {
