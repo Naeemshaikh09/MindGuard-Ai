@@ -32,8 +32,9 @@ test.describe('Chat Page UI', () => {
   test('chat page loads with input field', async ({ page }) => {
     // Should stay on /chat (not redirect to login)
     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
-    const input = page.locator('textarea, input[placeholder*="message" i], input[placeholder*="type" i], input[placeholder*="hindi" i]').first();
-    await expect(input).toBeVisible({ timeout: 10000 });
+    // ChatInput uses a Textarea component — look for any textarea
+    const textarea = page.locator('textarea').first();
+    await expect(textarea).toBeVisible({ timeout: 15000 });
   });
 
   test('send button visible', async ({ page }) => {

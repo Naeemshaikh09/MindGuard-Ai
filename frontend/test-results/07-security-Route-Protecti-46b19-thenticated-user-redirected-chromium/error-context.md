@@ -6,54 +6,92 @@
 
 # Test info
 
-- Name: 07-security.spec.ts >> Consent & Privacy UI >> consent checkboxes present in onboarding
-- Location: tests\e2e\07-security.spec.ts:152:7
+- Name: 07-security.spec.ts >> Route Protection >> /dashboard — unauthenticated user redirected
+- Location: tests\e2e\07-security.spec.ts:33:9
 
 # Error details
 
 ```
-Error: expect(locator).toBeVisible() failed
+Error: expect(received).toMatch(expected)
 
-Locator:  locator('body')
-Expected: visible
-Received: hidden
-Timeout:  5000ms
-
-Call log:
-  - Expect "toBeVisible" with timeout 5000ms
-  - waiting for locator('body')
-    9 × locator resolved to <body>…</body>
-      - unexpected value "hidden"
-
+Expected pattern: /login|onboarding/
+Received string:  "http://localhost:3000/dashboard"
 ```
 
 # Page snapshot
 
 ```yaml
-- generic:
+- generic [active] [ref=e1]:
+  - paragraph [ref=e5]: Loading...
   - region "Notifications alt+T"
-  - generic [active]:
-    - menu "Next.js Dev Tools Items" [ref=e1]:
-      - generic [ref=e2]:
-        - generic "Loading..." [ref=e3]:
-          - generic [ref=e4]: Route
-          - img [ref=e6]
-        - generic "Turbopack is enabled." [ref=e8]:
-          - generic [ref=e9]: Bundler
-          - generic [ref=e10]: Turbopack
-        - menuitem "Route Info" [ref=e11] [cursor=pointer]:
-          - generic [ref=e12]: Route Info
-          - img [ref=e14]
-      - menuitem "Preferences" [ref=e17]:
-        - generic [ref=e18]: Preferences
-        - img [ref=e20]
-    - button "Close Next.js Dev Tools" [expanded] [ref=e27] [cursor=pointer]:
-      - img [ref=e28]
+  - button "Open Next.js Dev Tools" [ref=e11] [cursor=pointer]:
+    - img [ref=e12]
 ```
 
 # Test source
 
 ```ts
+  1   | /**
+  2   |  * E2E — Frontend Security Tests
+  3   |  * Phase 6 Security: XSS, CSP, secure headers, token handling, route protection
+  4   |  */
+  5   | 
+  6   | import { test, expect } from '@playwright/test';
+  7   | import { testUser, registerViaAPI, deleteViaAPI, setAuthToken } from './helpers';
+  8   | 
+  9   | test.describe('Security Headers', () => {
+  10  |   test('X-Content-Type-Options: nosniff present on API', async ({ page }) => {
+  11  |     const apiRes = await page.request.get('http://localhost:5000/api/health');
+  12  |     expect(apiRes.headers()['x-content-type-options']).toBe('nosniff');
+  13  |   });
+  14  | 
+  15  |   test('X-Frame-Options present on API', async ({ page }) => {
+  16  |     const apiRes = await page.request.get('http://localhost:5000/api/health');
+  17  |     expect(apiRes.headers()['x-frame-options']).toBeTruthy();
+  18  |   });
+  19  | 
+  20  |   test('no sensitive data in page source', async ({ page }) => {
+  21  |     await page.goto('/');
+  22  |     await page.waitForLoadState('domcontentloaded');
+  23  |     const content = await page.content();
+  24  |     expect(content).not.toMatch(/JWT_SECRET|MONGODB_URI/);
+  25  |     expect(content).not.toMatch(/AIzaSy[A-Za-z0-9_-]{33}/);
+  26  |   });
+  27  | });
+  28  | 
+  29  | test.describe('Route Protection', () => {
+  30  |   const AUTH_ROUTES = ['/dashboard', '/chat', '/assessment', '/bookings', '/progress', '/settings', '/journal', '/notifications'];
+  31  | 
+  32  |   for (const route of AUTH_ROUTES) {
+  33  |     test(`${route} — unauthenticated user redirected`, async ({ page }) => {
+  34  |       await page.addInitScript(() => {
+  35  |         localStorage.clear();
+  36  |         sessionStorage.clear();
+  37  |       });
+  38  |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
+  39  |       // AuthGuard has 50ms delay before redirect — wait for it
+  40  |       await page.waitForTimeout(500);
+  41  |       await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
+  42  |       const url = page.url();
+> 43  |       expect(url).toMatch(/login|onboarding/);
+      |                   ^ Error: expect(received).toMatch(expected)
+  44  |     });
+  45  |   }
+  46  | 
+  47  |   test('/admin — non-admin user cannot access', async ({ page }) => {
+  48  |     const user = testUser();
+  49  |     const result = await registerViaAPI(user.displayName, user.password);
+  50  |     const token = result.token;
+  51  |     await setAuthToken(page, token, result.user);
+  52  |     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+  53  |     await page.waitForLoadState('domcontentloaded');
+  54  |     await expect(page.locator('body')).toBeVisible();
+  55  |     await deleteViaAPI(token);
+  56  |   });
+  57  | });
+  58  | 
+  59  | test.describe('XSS Prevention', () => {
+  60  |   let user = testUser();
   61  |   let token = '';
   62  | 
   63  |   test.beforeAll(async () => {
@@ -137,27 +175,4 @@ Call log:
   141 |         items[key] = localStorage.getItem(key)!;
   142 |       }
   143 |       return items;
-  144 |     });
-  145 |     const values = Object.values(storage).join(' ');
-  146 |     expect(values).not.toMatch(/password/i);
-  147 |     expect(values).not.toMatch(/GEMINI|JWT_SECRET/);
-  148 |   });
-  149 | });
-  150 | 
-  151 | test.describe('Consent & Privacy UI', () => {
-  152 |   test('consent checkboxes present in onboarding', async ({ page }) => {
-  153 |     await page.goto('/onboarding');
-  154 |     await page.waitForLoadState('domcontentloaded');
-  155 |     // Step 1 — click next to get to consent step
-  156 |     const nextBtn = page.getByRole('button', { name: /begin|start|next/i }).first();
-  157 |     if (await nextBtn.isVisible()) {
-  158 |       await nextBtn.click();
-  159 |       await page.waitForTimeout(500);
-  160 |       // Just verify page doesn't crash
-> 161 |       await expect(page.locator('body')).toBeVisible();
-      |                                          ^ Error: expect(locator).toBeVisible() failed
-  162 |     }
-  163 |   });
-  164 | });
-  165 | 
 ```

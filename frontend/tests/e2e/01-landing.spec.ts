@@ -115,12 +115,11 @@ test.describe('Protected Routes Redirect', () => {
 
   for (const route of PROTECTED_ROUTES) {
     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
-      // Explicitly clear storage via addInitScript (runs before page load)
-      await page.addInitScript(() => {
-        localStorage.removeItem('mindguard_token');
-        localStorage.removeItem('mindguard_user');
-        localStorage.removeItem('mindguard_refresh_token');
-        sessionStorage.clear();
+      // Go to blank page first, then clear storage via evaluate
+      await page.goto('about:blank');
+      await page.evaluate(() => {
+        try { localStorage.clear(); } catch(e) {}
+        try { sessionStorage.clear(); } catch(e) {}
       });
       await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
       // AuthGuard has 50ms delay before redirect — wait for it
