@@ -31,14 +31,13 @@ test.describe('Route Protection', () => {
 
   for (const route of AUTH_ROUTES) {
     test(`${route} — unauthenticated user redirected`, async ({ page }) => {
-      test.setTimeout(60000);
       await page.addInitScript(() => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
       });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-      // window.location.replace fires after React hydration — can take up to 30s in dev mode
-      await page.waitForURL(/login|onboarding/, { timeout: 50000 });
+      // The layout script redirects synchronously before React hydrates — should be instant
+      await page.waitForURL(/login|onboarding/, { timeout: 10000 });
     });
   }
 

@@ -53,6 +53,20 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="MindGuard AI" />
         <link rel="apple-touch-icon" href="/icon-192.svg" />
+        {/* Early redirect script — runs synchronously before React hydrates */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          (function() {
+            var PROTECTED = ['/dashboard','/chat','/bookings','/progress','/journal','/settings','/notifications','/assessment','/report','/upgrade','/vent','/groups','/meditation','/forum','/search'];
+            var path = window.location.pathname;
+            var isProtected = PROTECTED.some(function(p) { return path === p || path.startsWith(p + '/'); });
+            if (isProtected) {
+              var token = localStorage.getItem('mindguard_token') || localStorage.getItem('token') || localStorage.getItem('accessToken');
+              if (!token) {
+                window.location.replace('/login?redirect=' + encodeURIComponent(path));
+              }
+            }
+          })();
+        ` }} />
       </head>
       <body style={{ fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
         <LanguageProvider>

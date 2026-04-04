@@ -135,13 +135,12 @@ test.describe('Chat Page UI', () => {
 
 test.describe('Chat — Unauthorized Access', () => {
   test('chat page redirects to login when not authenticated', async ({ page }) => {
-    test.setTimeout(60000);
     await page.addInitScript(() => {
       try { localStorage.clear(); } catch(e) {}
       try { sessionStorage.clear(); } catch(e) {}
     });
     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-    // window.location.replace fires after React hydration — can take up to 30s in dev mode
-    await page.waitForURL(/login/, { timeout: 50000 });
+    // The layout script redirects synchronously before React hydrates — should be instant
+    await page.waitForURL(/login/, { timeout: 10000 });
   });
 });

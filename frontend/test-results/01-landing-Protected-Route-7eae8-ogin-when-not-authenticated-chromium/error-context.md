@@ -12,11 +12,11 @@
 # Error details
 
 ```
-Test timeout of 30000ms exceeded.
-```
-
-```
-Error: page.waitForTimeout: Test timeout of 30000ms exceeded.
+TimeoutError: page.waitForURL: Timeout 50000ms exceeded.
+=========================== logs ===========================
+waiting for navigation until "load"
+  navigated to "http://127.0.0.1:3000/settings"
+============================================================
 ```
 
 # Page snapshot
@@ -30,6 +30,8 @@ Error: page.waitForTimeout: Test timeout of 30000ms exceeded.
 # Test source
 
 ```ts
+  3   |  */
+  4   | 
   5   | import { test, expect } from '@playwright/test';
   6   | 
   7   | test.describe('Landing Page', () => {
@@ -121,21 +123,17 @@ Error: page.waitForTimeout: Test timeout of 30000ms exceeded.
   93  | 
   94  |   for (const route of PROTECTED_ROUTES) {
   95  |     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
-  96  |       await page.addInitScript(() => {
-  97  |         try { localStorage.clear(); } catch(e) {}
-  98  |         try { sessionStorage.clear(); } catch(e) {}
-  99  |       });
-  100 |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-  101 |       // window.location.replace fires after React hydration (~100-500ms)
-  102 |       await page.waitForURL(/login|onboarding/, { timeout: 20000 }).catch(() => {});
-  103 |       for (let i = 0; i < 25; i++) {
-  104 |         if (page.url().match(/login|onboarding/)) break;
-> 105 |         await page.waitForTimeout(400);
-      |                    ^ Error: page.waitForTimeout: Test timeout of 30000ms exceeded.
-  106 |       }
-  107 |       await expect(page).toHaveURL(/login|onboarding/, { timeout: 20000 });
-  108 |     });
-  109 |   }
-  110 | });
-  111 | 
+  96  |       test.setTimeout(60000);
+  97  |       await page.addInitScript(() => {
+  98  |         try { localStorage.clear(); } catch(e) {}
+  99  |         try { sessionStorage.clear(); } catch(e) {}
+  100 |       });
+  101 |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
+  102 |       // window.location.replace fires after React hydration — can take up to 30s in dev mode
+> 103 |       await page.waitForURL(/login|onboarding/, { timeout: 50000 });
+      |                  ^ TimeoutError: page.waitForURL: Timeout 50000ms exceeded.
+  104 |     });
+  105 |   }
+  106 | });
+  107 | 
 ```
