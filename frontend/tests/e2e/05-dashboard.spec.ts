@@ -62,10 +62,14 @@ test.describe('Patient Dashboard', () => {
 
   test('quick actions visible', async ({ page }) => {
     await page.waitForTimeout(2000);
-    // QuickActions has links: Chat, Journal, Assessment, Vent, Meditate, Groups, Progress, Therapist
-    const quickActions = page.locator('[class*="card"] a[href="/chat"], [class*="card"] a[href="/journal"], [class*="card"] a[href="/assessment"]');
-    const count = await quickActions.count();
-    expect(count).toBeGreaterThan(0);
+    // QuickActions renders links with specific hrefs: /chat, /journal, /assessment, etc.
+    const chatLink = page.locator('a[href="/chat"]');
+    const journalLink = page.locator('a[href="/journal"]');
+    const assessmentLink = page.locator('a[href="/assessment"]');
+    const chatCount = await chatLink.count();
+    const journalCount = await journalLink.count();
+    const assessmentCount = await assessmentLink.count();
+    expect(chatCount + journalCount + assessmentCount).toBeGreaterThan(0);
   });
 
   test('daily reminder card visible', async ({ page }) => {
@@ -104,7 +108,11 @@ test.describe('Dashboard Navigation', () => {
   });
 
   test('notification bell visible', async ({ page }) => {
-    // Bell link or button
+    // Set desktop viewport — bell is hidden on mobile (lg:hidden equivalent)
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/dashboard');
+    await page.waitForLoadState('networkidle').catch(() => {});
+    // Bell is a link to /notifications in the navbar (desktop only)
     const bell = page.locator('a[href="/notifications"]').first();
     await expect(bell).toBeVisible({ timeout: 8000 });
   });

@@ -15,6 +15,7 @@
 TimeoutError: page.waitForURL: Timeout 15000ms exceeded.
 =========================== logs ===========================
 waiting for navigation until "load"
+  navigated to "http://localhost:3000/login"
 ============================================================
 ```
 
@@ -166,61 +167,61 @@ waiting for navigation until "load"
   161 | test.describe('Logout', () => {
   162 |   let user = testUser();
   163 |   let token = '';
-  164 | 
-  165 |   test.beforeAll(async () => {
-  166 |     const result = await registerViaAPI(user.displayName, user.password);
-  167 |     token = result.token;
-  168 |   });
-  169 | 
-  170 |   test.afterAll(async () => {
-  171 |     await deleteViaAPI(token);
-  172 |   });
-  173 | 
-  174 |   test('logout clears session and redirects to home', async ({ page }) => {
-  175 |     await page.goto('/login');
-  176 |     await page.locator('input').first().fill(user.displayName);
-  177 |     await page.locator('input[type="password"]').fill(user.password);
-  178 |     await page.getByRole('button', { name: /sign in/i }).click();
-  179 |     await page.waitForURL(/dashboard|assessment/, { timeout: 15000 });
-  180 | 
-  181 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
-  182 |     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-  183 |       await logoutBtn.click();
-  184 |     } else {
-  185 |       // Mobile — open menu first
-  186 |       const menuBtn = page.locator('header button').last();
-  187 |       await menuBtn.click();
-  188 |       await page.waitForTimeout(300);
-  189 |       await page.getByRole('button', { name: /logout/i }).click();
-  190 |     }
-  191 | 
-  192 |     await page.waitForURL('/', { timeout: 8000 }).catch(() => {});
-  193 |     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
-  194 |     expect(storedToken).toBeFalsy();
-  195 |   });
-  196 | });
-  197 | 
-  198 | test.describe('Forgot Password Flow', () => {
-  199 |   test('forgot password page loads', async ({ page }) => {
-  200 |     await page.goto('/forgot-password');
-  201 |     await expect(page.locator('input').first()).toBeVisible({ timeout: 5000 });
-  202 |   });
-  203 | 
-  204 |   test('missing fields show error', async ({ page }) => {
-  205 |     await page.goto('/forgot-password');
-  206 |     await page.getByRole('button', { name: /send|reset|submit/i }).click();
-  207 |     await page.waitForTimeout(1000);
-  208 |     const hasError = await page.locator('[class*="error"], [class*="red"], [class*="border-red"]').count() > 0;
-  209 |     expect(hasError).toBe(true);
-  210 |   });
-  211 | });
+  164 |   let userObj = {};
+  165 | 
+  166 |   test.beforeAll(async () => {
+  167 |     const result = await registerViaAPI(user.displayName, user.password);
+  168 |     token = result.token;
+  169 |     userObj = result.user;
+  170 |   });
+  171 | 
+  172 |   test.afterAll(async () => {
+  173 |     await deleteViaAPI(token);
+  174 |   });
+  175 | 
+  176 |   test('logout clears session and redirects to home', async ({ page }) => {
+  177 |     // Set token via addInitScript (faster than UI login, avoids rate limiting)
+  178 |     await page.addInitScript(({ t, u }) => {
+  179 |       localStorage.setItem('mindguard_token', t);
+  180 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
+  181 |     }, { t: token, u: userObj });
+  182 | 
+  183 |     await page.goto('/dashboard');
+  184 |     await page.waitForLoadState('networkidle').catch(() => {});
+  185 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  186 | 
+  187 |     // Find logout button
+  188 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
+  189 |     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+  190 |       await logoutBtn.click();
+  191 |     } else {
+  192 |       const menuBtn = page.locator('header button').last();
+  193 |       if (await menuBtn.isVisible()) {
+  194 |         await menuBtn.click();
+  195 |         await page.waitForTimeout(300);
+  196 |         const mobileLogout = page.getByRole('button', { name: /logout/i });
+  197 |         if (await mobileLogout.isVisible()) await mobileLogout.click();
+  198 |       }
+  199 |     }
+  200 | 
+  201 |     await page.waitForTimeout(2000);
+  202 |     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
+  203 |     expect(storedToken).toBeFalsy();
+  204 |   });
+  205 | });
+  206 | 
+  207 | test.describe('Forgot Password Flow', () => {
+  208 |   test('forgot password page loads', async ({ page }) => {
+  209 |     await page.goto('/forgot-password');
+  210 |     await expect(page.locator('input').first()).toBeVisible({ timeout: 5000 });
+  211 |   });
   212 | 
-  213 | test.describe('Security — Frontend Auth', () => {
-  214 |   test('XSS in login field is not executed', async ({ page }) => {
-  215 |     const alerts: string[] = [];
-  216 |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
-  217 |     await page.goto('/login');
-  218 |     await page.locator('input').first().fill('<script>alert("xss")</script>');
-  219 |     await page.locator('input[type="password"]').fill('test123');
-  220 |     await page.getByRole('button', { name: /sign in/i }).click();
+  213 |   test('missing fields show error', async ({ page }) => {
+  214 |     await page.goto('/forgot-password');
+  215 |     await page.waitForLoadState('domcontentloaded');
+  216 |     await page.getByRole('button', { name: /send|reset|submit/i }).click();
+  217 |     await page.waitForTimeout(1000);
+  218 |     // Check for HTML5 validation, error classes, or required field indicators
+  219 |     const hasError = await page.locator('input:invalid').count() > 0
+  220 |       || await page.locator('[class*="error"], [class*="red"], [class*="border-red"]').count() > 0
 ```

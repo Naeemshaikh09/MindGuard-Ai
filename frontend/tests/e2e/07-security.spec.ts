@@ -35,8 +35,9 @@ test.describe('Route Protection', () => {
         localStorage.clear();
         sessionStorage.clear();
       });
-      // Use shorter timeout and don't wait for full load on slow pages
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
+      // AuthGuard has 50ms delay before redirect — wait for it
+      await page.waitForTimeout(500);
       await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
       const url = page.url();
       expect(url).toMatch(/login|onboarding/);

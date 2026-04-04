@@ -276,33 +276,33 @@ Received: null
   161 | test.describe('Logout', () => {
   162 |   let user = testUser();
   163 |   let token = '';
-  164 | 
-  165 |   test.beforeAll(async () => {
-  166 |     const result = await registerViaAPI(user.displayName, user.password);
-  167 |     token = result.token;
-  168 |   });
-  169 | 
-  170 |   test.afterAll(async () => {
-  171 |     await deleteViaAPI(token);
-  172 |   });
-  173 | 
-  174 |   test('logout clears session and redirects to home', async ({ page }) => {
-  175 |     await page.goto('/login');
-  176 |     await page.locator('input').first().fill(user.displayName);
-  177 |     await page.locator('input[type="password"]').fill(user.password);
-  178 |     await page.getByRole('button', { name: /sign in/i }).click();
-  179 |     await page.waitForURL(/dashboard|assessment/, { timeout: 15000 });
-  180 | 
-  181 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
-  182 |     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-  183 |       await logoutBtn.click();
-  184 |     } else {
-  185 |       // Mobile — open menu first
-  186 |       const menuBtn = page.locator('header button').last();
-  187 |       await menuBtn.click();
-  188 |       await page.waitForTimeout(300);
-  189 |       await page.getByRole('button', { name: /logout/i }).click();
-  190 |     }
-  191 | 
-  192 |     await page.waitForURL('/', { timeout: 8000 }).catch(() => {});
+  164 |   let userObj = {};
+  165 | 
+  166 |   test.beforeAll(async () => {
+  167 |     const result = await registerViaAPI(user.displayName, user.password);
+  168 |     token = result.token;
+  169 |     userObj = result.user;
+  170 |   });
+  171 | 
+  172 |   test.afterAll(async () => {
+  173 |     await deleteViaAPI(token);
+  174 |   });
+  175 | 
+  176 |   test('logout clears session and redirects to home', async ({ page }) => {
+  177 |     // Set token via addInitScript (faster than UI login, avoids rate limiting)
+  178 |     await page.addInitScript(({ t, u }) => {
+  179 |       localStorage.setItem('mindguard_token', t);
+  180 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
+  181 |     }, { t: token, u: userObj });
+  182 | 
+  183 |     await page.goto('/dashboard');
+  184 |     await page.waitForLoadState('networkidle').catch(() => {});
+  185 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  186 | 
+  187 |     // Find logout button
+  188 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
+  189 |     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+  190 |       await logoutBtn.click();
+  191 |     } else {
+  192 |       const menuBtn = page.locator('header button').last();
 ```

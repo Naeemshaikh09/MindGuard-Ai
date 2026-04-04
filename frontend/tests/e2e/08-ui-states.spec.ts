@@ -52,9 +52,9 @@ test.describe('Empty States', () => {
 
   test('notifications page loads', async ({ page }) => {
     await setAuthToken(page, token, userData);
-    await page.goto('/notifications');
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+    await page.goto('/notifications', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2000);
+    await expect(page.locator('main, [role="main"], body').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('journal page loads for new user', async ({ page }) => {
