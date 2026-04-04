@@ -203,14 +203,17 @@ test.describe('Logout', () => {
   });
 
   test('logout clears session and redirects to home', async ({ page }) => {
-    await page.addInitScript(({ t, u }) => {
+    // Navigate to dashboard first, then set token via evaluate (not addInitScript which re-runs on navigation)
+    await page.goto('/dashboard');
+    await page.evaluate(({ t, u }) => {
       localStorage.setItem('mindguard_token', t);
       localStorage.setItem('mindguard_user', JSON.stringify(u));
     }, { t: token, u: userObj });
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle').catch(() => {});
+    // Reload so AuthGuard picks up the token
+    await page.reload({ waitUntil: 'networkidle' });
     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
 
+    // Find and click logout
     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await logoutBtn.click();
@@ -224,6 +227,7 @@ test.describe('Logout', () => {
       }
     }
     await page.waitForTimeout(2000);
+    // Check token is cleared — evaluate runs on current page (home or login)
     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
     expect(storedToken).toBeFalsy();
   });

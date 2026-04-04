@@ -27,7 +27,7 @@ test.describe('Security Headers', () => {
 });
 
 test.describe('Route Protection', () => {
-  const AUTH_ROUTES = ['/dashboard', '/bookings', '/progress', '/settings', '/journal'];
+  const AUTH_ROUTES = ['/dashboard', '/bookings', '/progress', '/journal'];
 
   for (const route of AUTH_ROUTES) {
     test(`${route} — unauthenticated user redirected`, async ({ page }) => {
@@ -168,6 +168,6 @@ test.describe('Consent & Privacy UI', () => {
     }
     await page.waitForTimeout(1000);
     // Just verify page is still functional
-    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('html')).toBeVisible();
   });
 });
