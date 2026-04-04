@@ -10,21 +10,30 @@ export default defineConfig({
   reporter: [['html', { outputFolder: 'playwright-report' }], ['list']],
 
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: 'http://127.0.0.1:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'off',
-    // Block service workers so they don't cache pages between tests
     serviceWorkers: 'block',
   },
 
-  // Automatically start a clean test server — no stale chunks, no turbopack, SW disabled
-  webServer: {
-    command: 'npm run dev:test',
-    url: 'http://localhost:3000',
-    reuseExistingServer: true, // reuse if already running (user starts manually)
-    timeout: 120000,
-  },
+  // Start both backend and frontend automatically
+  webServer: [
+    {
+      command: 'npm run dev:test',
+      cwd: '../backend',
+      url: 'http://127.0.0.1:5000/api/health',
+      reuseExistingServer: true,
+      timeout: 120000,
+    },
+    {
+      command: 'npm run dev:test',
+      cwd: '.',
+      url: 'http://127.0.0.1:3000',
+      reuseExistingServer: true,
+      timeout: 120000,
+    },
+  ],
 
   projects: [
     {

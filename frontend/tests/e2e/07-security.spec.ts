@@ -8,12 +8,12 @@ import { testUser, registerViaAPI, deleteViaAPI, setAuthToken } from './helpers'
 
 test.describe('Security Headers', () => {
   test('X-Content-Type-Options: nosniff present on API', async ({ page }) => {
-    const apiRes = await page.request.get('http://localhost:5000/api/health');
+    const apiRes = await page.request.get('http://127.0.0.1:5000/api/health');
     expect(apiRes.headers()['x-content-type-options']).toBe('nosniff');
   });
 
   test('X-Frame-Options present on API', async ({ page }) => {
-    const apiRes = await page.request.get('http://localhost:5000/api/health');
+    const apiRes = await page.request.get('http://127.0.0.1:5000/api/health');
     expect(apiRes.headers()['x-frame-options']).toBeTruthy();
   });
 

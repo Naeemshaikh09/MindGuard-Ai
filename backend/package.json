@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "dev:test": "node server.js",
     "test:server": "cross-env NODE_ENV=test node server.js",
     "test": "cross-env NODE_ENV=test jest --testPathPattern=tests/ --forceExit --detectOpenHandles",
     "test:phase1": "cross-env NODE_ENV=test jest tests/phase1_requirements.test.js --forceExit",

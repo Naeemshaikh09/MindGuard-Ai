@@ -4,6 +4,9 @@ import { Page } from '@playwright/test';
 const TOKEN_KEY = 'mindguard_token';
 const USER_KEY = 'mindguard_user';
 
+// Use 127.0.0.1 to avoid IPv6 ::1 ECONNREFUSED issues
+const API_BASE = 'http://127.0.0.1:5000';
+
 // Unique test user generator
 export function testUser() {
   const ts = Date.now().toString().slice(-7);
@@ -16,7 +19,7 @@ export function testUser() {
 
 // Register a user via API (faster than UI for setup)
 export async function registerViaAPI(displayName: string, password: string): Promise<{ token: string; user: object }> {
-  const res = await fetch('http://localhost:5000/api/auth/register', {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ displayName, password, avatar: '🦋', ageGroup: '18-24', gender: 'prefer_not_to_say' }),
@@ -31,7 +34,7 @@ export async function registerViaAPI(displayName: string, password: string): Pro
 // Delete user via API (cleanup)
 export async function deleteViaAPI(token: string) {
   if (!token) return;
-  await fetch('http://localhost:5000/api/auth/account', {
+  await fetch(`${API_BASE}/api/auth/account`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   });
