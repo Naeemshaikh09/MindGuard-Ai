@@ -117,15 +117,16 @@ test.describe('Protected Routes Redirect', () => {
 
   for (const route of PROTECTED_ROUTES) {
     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
-      // Go to blank page first, then clear storage via evaluate
-      await page.goto('about:blank');
-      await page.evaluate(() => {
+      // Use addInitScript to clear storage BEFORE page loads (avoids SecurityError on about:blank)
+      await page.addInitScript(() => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
       });
+      // Navigate to login first to warm up the Next.js router, then go to protected route
+      await page.goto('/login', { waitUntil: 'domcontentloaded' });
       await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
       // AuthGuard has 50ms delay before redirect — wait longer
-      await page.waitForTimeout(2000);
+      await page.waitForTimeout(3000);
       await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
       const url = page.url();
       const isRedirected = url.includes('/login') || url.includes('/onboarding');

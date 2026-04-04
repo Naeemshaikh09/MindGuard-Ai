@@ -134,8 +134,10 @@ test.describe('Chat — Unauthorized Access', () => {
       try { localStorage.clear(); } catch(e) {}
       try { sessionStorage.clear(); } catch(e) {}
     });
+    // Navigate to a public page first to warm up Next.js router
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(3000);
     await page.waitForURL(/login/, { timeout: 12000 }).catch(() => {});
     expect(page.url()).toContain('/login');
   });

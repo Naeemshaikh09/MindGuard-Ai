@@ -44,8 +44,11 @@ test.describe('Patient Dashboard', () => {
   });
 
   test('user greeting visible', async ({ page }) => {
+    // Ensure we're on dashboard (not redirected)
+    await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+    await page.waitForTimeout(1000);
     const greeting = page.getByText(/good morning|good afternoon|good evening/i);
-    await expect(greeting).toBeVisible({ timeout: 10000 });
+    await expect(greeting).toBeVisible({ timeout: 15000 });
   });
 
   test('stat cards visible', async ({ page }) => {

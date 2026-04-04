@@ -36,8 +36,10 @@ test.describe('Route Protection', () => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
       });
+      // Navigate to a public page first to warm up Next.js router
+      await page.goto('/login', { waitUntil: 'domcontentloaded' });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-      await page.waitForTimeout(2000);
+      await page.waitForTimeout(3000);
       await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
       const url = page.url();
       expect(url).toMatch(/login|onboarding/);
@@ -152,7 +154,9 @@ test.describe('Consent & Privacy UI', () => {
   test('consent checkboxes present in onboarding', async ({ page }) => {
     await page.goto('/onboarding');
     await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(500); // Wait for animations
+    // Wait for mounted state (onboarding returns null until useEffect sets mounted=true)
+    await page.waitForSelector('button', { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(500);
     // Click next to advance to consent step
     const nextBtn = page.getByRole('button', { name: /begin your journey/i }).first();
     if (await nextBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
@@ -161,9 +165,8 @@ test.describe('Consent & Privacy UI', () => {
       const btn = page.getByRole('button', { name: /begin|start/i }).first();
       if (await btn.isVisible({ timeout: 3000 }).catch(() => false)) await btn.click();
     }
-    await page.waitForTimeout(1000); // Wait for step transition
+    await page.waitForTimeout(1000);
     // Just verify page is still functional
-    const isVisible = await page.locator('html').isVisible().catch(() => false);
-    expect(isVisible).toBe(true);
+    await expect(page.locator('body')).toBeVisible();
   });
 });
