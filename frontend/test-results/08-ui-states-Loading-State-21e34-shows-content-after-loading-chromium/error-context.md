@@ -1,0 +1,160 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: 08-ui-states.spec.ts >> Loading States >> dashboard shows content after loading
+- Location: tests\e2e\08-ui-states.spec.ts:24:7
+
+# Error details
+
+```
+Error: expect(locator).toBeVisible() failed
+
+Locator: locator('main, [role="main"]').first()
+Expected: visible
+Timeout: 10000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" with timeout 10000ms
+  - waiting for locator('main, [role="main"]').first()
+
+```
+
+# Test source
+
+```ts
+  1   | /**
+  2   |  * E2E — UI States: Loading, Empty, Error, Success, Responsive
+  3   |  * Phase 3 UI/UX: loading states, empty states, error states, mobile responsiveness
+  4   |  */
+  5   | 
+  6   | import { test, expect } from '@playwright/test';
+  7   | import { testUser, registerViaAPI, deleteViaAPI, setAuthToken } from './helpers';
+  8   | 
+  9   | let user = testUser();
+  10  | let token = '';
+  11  | let userData = {};
+  12  | 
+  13  | test.beforeAll(async () => {
+  14  |   const result = await registerViaAPI(user.displayName, user.password);
+  15  |   token = result.token;
+  16  |   userData = result.user;
+  17  | });
+  18  | 
+  19  | test.afterAll(async () => {
+  20  |   await deleteViaAPI(token);
+  21  | });
+  22  | 
+  23  | test.describe('Loading States', () => {
+  24  |   test('dashboard shows content after loading', async ({ page }) => {
+  25  |     await setAuthToken(page, token, userData);
+  26  |     await page.goto('/dashboard');
+  27  |     await page.waitForLoadState('networkidle').catch(() => {});
+> 28  |     await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+      |                                                               ^ Error: expect(locator).toBeVisible() failed
+  29  |   });
+  30  | 
+  31  |   test('doctors page shows content while loading', async ({ page }) => {
+  32  |     await page.goto('/doctors');
+  33  |     await page.waitForLoadState('networkidle').catch(() => {});
+  34  |     await expect(page.locator('main')).toBeVisible();
+  35  |   });
+  36  | 
+  37  |   test('chat page shows loading state', async ({ page }) => {
+  38  |     await setAuthToken(page, token, userData);
+  39  |     await page.goto('/chat');
+  40  |     await page.waitForLoadState('networkidle').catch(() => {});
+  41  |     await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+  42  |   });
+  43  | });
+  44  | 
+  45  | test.describe('Empty States', () => {
+  46  |   test('bookings page loads for new user', async ({ page }) => {
+  47  |     await setAuthToken(page, token, userData);
+  48  |     await page.goto('/bookings');
+  49  |     await page.waitForLoadState('networkidle').catch(() => {});
+  50  |     await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+  51  |   });
+  52  | 
+  53  |   test('notifications page loads', async ({ page }) => {
+  54  |     await setAuthToken(page, token, userData);
+  55  |     await page.goto('/notifications');
+  56  |     await page.waitForLoadState('networkidle').catch(() => {});
+  57  |     await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+  58  |   });
+  59  | 
+  60  |   test('journal page loads for new user', async ({ page }) => {
+  61  |     await setAuthToken(page, token, userData);
+  62  |     await page.goto('/journal');
+  63  |     await page.waitForLoadState('networkidle').catch(() => {});
+  64  |     await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+  65  |   });
+  66  | });
+  67  | 
+  68  | test.describe('Error States', () => {
+  69  |   test('404 page shows for unknown routes', async ({ page }) => {
+  70  |     await page.goto('/this-page-does-not-exist-xyz');
+  71  |     await page.waitForLoadState('domcontentloaded');
+  72  |     const has404 = await page.getByText(/404|not found|page.*not.*exist/i).count() > 0;
+  73  |     expect(has404).toBe(true);
+  74  |   });
+  75  | 
+  76  |   test('error boundary catches component errors gracefully', async ({ page }) => {
+  77  |     await setAuthToken(page, token, userData);
+  78  |     await page.goto('/dashboard');
+  79  |     await page.waitForLoadState('networkidle').catch(() => {});
+  80  |     const hasStackTrace = await page.getByText(/at Object\.|at Function\.|webpack/i).count() > 0;
+  81  |     expect(hasStackTrace).toBe(false);
+  82  |   });
+  83  | });
+  84  | 
+  85  | test.describe('Responsive Design', () => {
+  86  |   const VIEWPORTS = [
+  87  |     { name: 'mobile', width: 375, height: 812 },
+  88  |     { name: 'tablet', width: 768, height: 1024 },
+  89  |     { name: 'desktop', width: 1440, height: 900 },
+  90  |   ];
+  91  | 
+  92  |   for (const vp of VIEWPORTS) {
+  93  |     test(`landing page renders correctly on ${vp.name}`, async ({ page }) => {
+  94  |       await page.setViewportSize({ width: vp.width, height: vp.height });
+  95  |       await page.goto('/');
+  96  |       await page.waitForLoadState('domcontentloaded');
+  97  |       const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
+  98  |       expect(bodyWidth).toBeLessThanOrEqual(vp.width + 10);
+  99  |       await expect(page.locator('main, body').first()).toBeVisible();
+  100 |     });
+  101 | 
+  102 |     test(`doctors page renders correctly on ${vp.name}`, async ({ page }) => {
+  103 |       await page.setViewportSize({ width: vp.width, height: vp.height });
+  104 |       await page.goto('/doctors');
+  105 |       await page.waitForLoadState('domcontentloaded');
+  106 |       const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
+  107 |       expect(bodyWidth).toBeLessThanOrEqual(vp.width + 10);
+  108 |     });
+  109 |   }
+  110 | 
+  111 |   test('mobile bottom nav visible on small screens', async ({ page }) => {
+  112 |     await page.setViewportSize({ width: 375, height: 812 });
+  113 |     await setAuthToken(page, token, userData);
+  114 |     await page.goto('/dashboard');
+  115 |     await page.waitForLoadState('networkidle').catch(() => {});
+  116 |     await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+  117 |   });
+  118 | 
+  119 |   test('navbar collapses to hamburger on mobile', async ({ page }) => {
+  120 |     await page.setViewportSize({ width: 375, height: 812 });
+  121 |     await page.goto('/');
+  122 |     await page.waitForLoadState('domcontentloaded');
+  123 |     // Hamburger menu button should be visible (any button with SVG in header)
+  124 |     const hamburger = page.locator('header button').last();
+  125 |     await expect(hamburger).toBeVisible({ timeout: 5000 });
+  126 |   });
+  127 | 
+  128 |   test('buttons large enough on mobile (min 40px touch target)', async ({ page }) => {
+```

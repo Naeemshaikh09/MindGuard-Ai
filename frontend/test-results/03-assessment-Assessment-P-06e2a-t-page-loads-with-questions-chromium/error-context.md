@@ -12,10 +12,17 @@
 # Error details
 
 ```
-Error: expect(received).toContain(expected) // indexOf
+Error: expect(locator).toBeVisible() failed
 
-Expected substring: "/assessment"
-Received string:    "http://localhost:3000/login?redirect=%2Fassessment"
+Locator: locator('main')
+Expected: visible
+Timeout: 5000ms
+Error: element(s) not found
+
+Call log:
+  - Expect "toBeVisible" with timeout 5000ms
+  - waiting for locator('main')
+
 ```
 
 # Test source
@@ -52,10 +59,10 @@ Received string:    "http://localhost:3000/login?redirect=%2Fassessment"
   29  |   test('assessment page loads with questions', async ({ page }) => {
   30  |     await page.waitForLoadState('networkidle').catch(() => {});
   31  |     // Should show assessment content
-  32  |     await expect(page.locator('main')).toBeVisible();
+> 32  |     await expect(page.locator('main')).toBeVisible();
+      |                                        ^ Error: expect(locator).toBeVisible() failed
   33  |     // Should not redirect to login
-> 34  |     expect(page.url()).toContain('/assessment');
-      |                        ^ Error: expect(received).toContain(expected) // indexOf
+  34  |     expect(page.url()).toContain('/assessment');
   35  |   });
   36  | 
   37  |   test('PHQ-9 questions visible', async ({ page }) => {

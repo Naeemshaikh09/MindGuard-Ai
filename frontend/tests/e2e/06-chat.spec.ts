@@ -37,11 +37,10 @@ test.describe('Chat Page UI', () => {
   });
 
   test('send button visible', async ({ page }) => {
-    // Send button — could be icon button or text button
-    const sendBtn = page.locator('button[type="submit"], button[aria-label*="send" i]').first();
-    const altSend = page.getByRole('button', { name: /send/i }).first();
-    const isVisible = await sendBtn.isVisible().catch(() => false) || await altSend.isVisible().catch(() => false);
-    expect(isVisible).toBe(true);
+    // ChatInput has an icon-only button (h-11 w-11 rounded-2xl) with SendHorizonal SVG
+    await page.waitForTimeout(1000);
+    const sendBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
+    await expect(sendBtn).toBeVisible({ timeout: 5000 });
   });
 
   test('chat description visible', async ({ page }) => {

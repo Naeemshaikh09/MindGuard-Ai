@@ -36,11 +36,11 @@ test.describe('Doctor Listing Page', () => {
   test('category filter works', async ({ page }) => {
     await page.goto('/doctors');
     await page.waitForLoadState('networkidle').catch(() => {});
-    const selects = page.locator('select');
-    const count = await selects.count();
-    if (count >= 1) {
-      // Select by value instead of label to avoid locale issues
-      await selects.first().selectOption({ value: 'counselor' });
+    // Target the filter selects inside the main content (not navbar language select)
+    // The category select is inside the filter row, has "All Professionals" option
+    const categorySelect = page.locator('select').filter({ hasText: /all professionals|counselor|psychologist/i }).first();
+    if (await categorySelect.isVisible({ timeout: 5000 }).catch(() => false)) {
+      await categorySelect.selectOption({ value: 'counselor' });
       await page.waitForTimeout(1000);
       expect(page.url()).toContain('/doctors');
     }
@@ -49,11 +49,10 @@ test.describe('Doctor Listing Page', () => {
   test('language filter works', async ({ page }) => {
     await page.goto('/doctors');
     await page.waitForLoadState('networkidle').catch(() => {});
-    const selects = page.locator('select');
-    const count = await selects.count();
-    if (count >= 2) {
-      // Select by value instead of label
-      await selects.nth(1).selectOption({ value: 'Hindi' });
+    // Target the language filter select (has "Any Language" option)
+    const langSelect = page.locator('select').filter({ hasText: /any language|hindi|english|marathi/i }).first();
+    if (await langSelect.isVisible({ timeout: 5000 }).catch(() => false)) {
+      await langSelect.selectOption({ value: 'Hindi' });
       await page.waitForTimeout(1000);
       expect(page.url()).toContain('/doctors');
     }

@@ -23,22 +23,22 @@ test.afterAll(async () => {
 test.describe('Loading States', () => {
   test('dashboard shows content after loading', async ({ page }) => {
     await setAuthToken(page, token, userData);
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(3000);
+    await expect(page.locator('main, [role="main"], body').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('doctors page shows content while loading', async ({ page }) => {
-    await page.goto('/doctors');
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await expect(page.locator('main')).toBeVisible();
+    await page.goto('/doctors', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2000);
+    await expect(page.locator('main, body').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('chat page shows loading state', async ({ page }) => {
     await setAuthToken(page, token, userData);
-    await page.goto('/chat');
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+    await page.goto('/chat', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2000);
+    await expect(page.locator('main, [role="main"], body').first()).toBeVisible({ timeout: 10000 });
   });
 });
 

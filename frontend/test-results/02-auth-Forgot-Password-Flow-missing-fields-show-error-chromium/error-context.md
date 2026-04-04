@@ -7,7 +7,7 @@
 # Test info
 
 - Name: 02-auth.spec.ts >> Forgot Password Flow >> missing fields show error
-- Location: tests\e2e\02-auth.spec.ts:198:7
+- Location: tests\e2e\02-auth.spec.ts:204:7
 
 # Error details
 
@@ -46,171 +46,175 @@ Received: false
           - option "म"
         - button "Switch to dark mode" [ref=e20]:
           - img [ref=e21]
-    - generic [ref=e26]:
-      - link "Back to login" [ref=e27] [cursor=pointer]:
+        - generic [ref=e23]:
+          - link "Doctor Login" [ref=e24] [cursor=pointer]:
+            - /url: /doctor-login
+            - button "Doctor Login" [ref=e25]
+          - link "Sign In" [ref=e26] [cursor=pointer]:
+            - /url: /login
+            - button "Sign In" [ref=e27]
+          - link "Get Started" [ref=e28] [cursor=pointer]:
+            - /url: /onboarding
+            - button "Get Started" [ref=e29]
+    - generic [ref=e32]:
+      - link "Back to login" [ref=e33] [cursor=pointer]:
         - /url: /login
-        - img [ref=e28]
+        - img [ref=e34]
         - text: Back to login
-      - generic [ref=e30]:
-        - heading "Reset password" [level=1] [ref=e31]
-        - paragraph [ref=e32]: Enter your display name and email to receive an OTP.
-        - generic [ref=e33]:
-          - generic [ref=e34]:
-            - generic [ref=e35]: Display name
-            - textbox "your_anonymous_name" [active] [ref=e36]
-          - generic [ref=e37]:
-            - generic [ref=e38]: Email address
-            - textbox "you@example.com" [ref=e39]
-          - button "Send OTP" [ref=e40]:
+      - generic [ref=e36]:
+        - heading "Reset password" [level=1] [ref=e37]
+        - paragraph [ref=e38]: Enter your display name and email to receive an OTP.
+        - generic [ref=e39]:
+          - generic [ref=e40]:
+            - generic [ref=e41]: Display name
+            - textbox "your_anonymous_name" [active] [ref=e42]
+          - generic [ref=e43]:
+            - generic [ref=e44]: Email address
+            - textbox "you@example.com" [ref=e45]
+          - button "Send OTP" [ref=e46]:
             - text: Send OTP
             - img
   - region "Notifications alt+T"
-  - button "Open Next.js Dev Tools" [ref=e46] [cursor=pointer]:
-    - img [ref=e47]
+  - button "Open Next.js Dev Tools" [ref=e52] [cursor=pointer]:
+    - img [ref=e53]
+  - alert [ref=e56]
 ```
 
 # Test source
 
 ```ts
-  104 | 
-  105 |   test('login page loads correctly', async ({ page }) => {
-  106 |     await page.goto('/login');
-  107 |     await expect(page.getByText(/welcome back/i)).toBeVisible();
-  108 |     await expect(page.locator('input').first()).toBeVisible();
-  109 |   });
-  110 | 
-  111 |   test('valid login redirects to dashboard', async ({ page }) => {
-  112 |     await page.goto('/login');
-  113 |     await page.locator('input').first().fill(user.displayName);
-  114 |     await page.locator('input[type="password"]').fill(user.password);
-  115 |     await page.getByRole('button', { name: /sign in/i }).click();
-  116 |     await page.waitForURL(/dashboard|assessment/, { timeout: 10000 });
-  117 |     expect(page.url()).toMatch(/dashboard|assessment/);
-  118 |   });
-  119 | 
-  120 |   test('wrong password shows error', async ({ page }) => {
-  121 |     await page.goto('/login');
-  122 |     await page.locator('input').first().fill(user.displayName);
-  123 |     await page.locator('input[type="password"]').fill('wrongpassword');
-  124 |     await page.getByRole('button', { name: /sign in/i }).click();
-  125 |     await expect(page.getByText(/invalid|incorrect|wrong/i)).toBeVisible({ timeout: 5000 });
-  126 |   });
-  127 | 
-  128 |   test('empty fields show validation', async ({ page }) => {
-  129 |     await page.goto('/login');
-  130 |     await page.getByRole('button', { name: /sign in/i }).click();
-  131 |     // HTML5 validation or custom error
-  132 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
-  133 |     expect(hasError).toBe(true);
-  134 |   });
-  135 | 
-  136 |   test('password show/hide toggle works', async ({ page }) => {
-  137 |     await page.goto('/login');
-  138 |     const pwField = page.locator('input[type="password"]');
-  139 |     await pwField.fill('testpassword');
-  140 |     // Click eye icon
-  141 |     const eyeBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
-  142 |     await eyeBtn.click();
-  143 |     await expect(page.locator('input[type="text"]').last()).toBeVisible({ timeout: 2000 });
-  144 |   });
-  145 | 
-  146 |   test('forgot password link navigates correctly', async ({ page }) => {
-  147 |     await page.goto('/login');
-  148 |     await page.getByRole('link', { name: /forgot/i }).click();
-  149 |     await expect(page).toHaveURL(/forgot-password/);
-  150 |   });
-  151 | });
-  152 | 
-  153 | test.describe('Logout', () => {
-  154 |   let user = testUser();
-  155 |   let token = '';
-  156 | 
-  157 |   test.beforeAll(async () => {
-  158 |     token = await registerViaAPI(user.displayName, user.password);
-  159 |   });
+  109 |   test('login page loads correctly', async ({ page }) => {
+  110 |     await page.goto('/login');
+  111 |     await expect(page.getByText(/welcome back/i)).toBeVisible({ timeout: 5000 });
+  112 |     await expect(page.locator('input').first()).toBeVisible();
+  113 |   });
+  114 | 
+  115 |   test('valid login redirects to dashboard', async ({ page }) => {
+  116 |     await page.goto('/login');
+  117 |     await page.locator('input').first().fill(user.displayName);
+  118 |     await page.locator('input[type="password"]').fill(user.password);
+  119 |     await page.getByRole('button', { name: /sign in/i }).click();
+  120 |     await page.waitForURL(/dashboard|assessment/, { timeout: 15000 });
+  121 |     expect(page.url()).toMatch(/dashboard|assessment/);
+  122 |   });
+  123 | 
+  124 |   test('wrong password shows error', async ({ page }) => {
+  125 |     await page.goto('/login');
+  126 |     await page.locator('input').first().fill(user.displayName);
+  127 |     await page.locator('input[type="password"]').fill('wrongpassword');
+  128 |     await page.getByRole('button', { name: /sign in/i }).click();
+  129 |     await expect(page.getByText(/invalid|incorrect|wrong/i)).toBeVisible({ timeout: 5000 });
+  130 |   });
+  131 | 
+  132 |   test('empty fields show validation', async ({ page }) => {
+  133 |     await page.goto('/login');
+  134 |     await page.getByRole('button', { name: /sign in/i }).click();
+  135 |     await page.waitForTimeout(500);
+  136 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
+  137 |     expect(hasError).toBe(true);
+  138 |   });
+  139 | 
+  140 |   test('password show/hide toggle works', async ({ page }) => {
+  141 |     await page.goto('/login');
+  142 |     const pwField = page.locator('input[type="password"]');
+  143 |     await pwField.fill('testpassword');
+  144 |     // Find eye icon button near password field
+  145 |     const eyeBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
+  146 |     if (await eyeBtn.isVisible()) {
+  147 |       await eyeBtn.click();
+  148 |       // Password field should now be type="text"
+  149 |       const textField = page.locator('input[type="text"]').last();
+  150 |       await expect(textField).toBeVisible({ timeout: 2000 });
+  151 |     }
+  152 |   });
+  153 | 
+  154 |   test('forgot password link navigates correctly', async ({ page }) => {
+  155 |     await page.goto('/login');
+  156 |     await page.getByRole('link', { name: /forgot/i }).click();
+  157 |     await expect(page).toHaveURL(/forgot-password/);
+  158 |   });
+  159 | });
   160 | 
-  161 |   test.afterAll(async () => {
-  162 |     await deleteViaAPI(token);
-  163 |   });
+  161 | test.describe('Logout', () => {
+  162 |   let user = testUser();
+  163 |   let token = '';
   164 | 
-  165 |   test('logout clears session and redirects to home', async ({ page }) => {
-  166 |     // Login first
-  167 |     await page.goto('/login');
-  168 |     await page.locator('input').first().fill(user.displayName);
-  169 |     await page.locator('input[type="password"]').fill(user.password);
-  170 |     await page.getByRole('button', { name: /sign in/i }).click();
-  171 |     await page.waitForURL(/dashboard|assessment/, { timeout: 10000 });
-  172 | 
-  173 |     // Logout
-  174 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
-  175 |     if (await logoutBtn.isVisible()) {
-  176 |       await logoutBtn.click();
-  177 |     } else {
-  178 |       // Mobile — open menu first
-  179 |       await page.locator('button').filter({ has: page.locator('svg') }).last().click();
-  180 |       await page.getByRole('button', { name: /logout/i }).click();
-  181 |     }
-  182 | 
-  183 |     await page.waitForURL('/', { timeout: 8000 });
-  184 |     expect(page.url()).toMatch(/localhost:3000\/?$/);
-  185 | 
-  186 |     // Token should be cleared
-  187 |     const storedToken = await page.evaluate(() => localStorage.getItem('mg_token'));
-  188 |     expect(storedToken).toBeFalsy();
-  189 |   });
-  190 | });
+  165 |   test.beforeAll(async () => {
+  166 |     const result = await registerViaAPI(user.displayName, user.password);
+  167 |     token = result.token;
+  168 |   });
+  169 | 
+  170 |   test.afterAll(async () => {
+  171 |     await deleteViaAPI(token);
+  172 |   });
+  173 | 
+  174 |   test('logout clears session and redirects to home', async ({ page }) => {
+  175 |     await page.goto('/login');
+  176 |     await page.locator('input').first().fill(user.displayName);
+  177 |     await page.locator('input[type="password"]').fill(user.password);
+  178 |     await page.getByRole('button', { name: /sign in/i }).click();
+  179 |     await page.waitForURL(/dashboard|assessment/, { timeout: 15000 });
+  180 | 
+  181 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
+  182 |     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+  183 |       await logoutBtn.click();
+  184 |     } else {
+  185 |       // Mobile — open menu first
+  186 |       const menuBtn = page.locator('header button').last();
+  187 |       await menuBtn.click();
+  188 |       await page.waitForTimeout(300);
+  189 |       await page.getByRole('button', { name: /logout/i }).click();
+  190 |     }
   191 | 
-  192 | test.describe('Forgot Password Flow', () => {
-  193 |   test('forgot password page loads', async ({ page }) => {
-  194 |     await page.goto('/forgot-password');
-  195 |     await expect(page.locator('input').first()).toBeVisible();
-  196 |   });
+  192 |     await page.waitForURL('/', { timeout: 8000 }).catch(() => {});
+  193 |     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
+  194 |     expect(storedToken).toBeFalsy();
+  195 |   });
+  196 | });
   197 | 
-  198 |   test('missing fields show error', async ({ page }) => {
-  199 |     await page.goto('/forgot-password');
-  200 |     await page.getByRole('button', { name: /send|reset|submit/i }).click();
-  201 |     // Should show some validation
-  202 |     await page.waitForTimeout(1000);
-  203 |     const hasError = await page.locator('[class*="error"], [class*="red"], [class*="border-red"]').count() > 0;
-> 204 |     expect(hasError).toBe(true);
+  198 | test.describe('Forgot Password Flow', () => {
+  199 |   test('forgot password page loads', async ({ page }) => {
+  200 |     await page.goto('/forgot-password');
+  201 |     await expect(page.locator('input').first()).toBeVisible({ timeout: 5000 });
+  202 |   });
+  203 | 
+  204 |   test('missing fields show error', async ({ page }) => {
+  205 |     await page.goto('/forgot-password');
+  206 |     await page.getByRole('button', { name: /send|reset|submit/i }).click();
+  207 |     await page.waitForTimeout(1000);
+  208 |     const hasError = await page.locator('[class*="error"], [class*="red"], [class*="border-red"]').count() > 0;
+> 209 |     expect(hasError).toBe(true);
       |                      ^ Error: expect(received).toBe(expected) // Object.is equality
-  205 |   });
-  206 | });
-  207 | 
-  208 | test.describe('Security — Frontend Auth', () => {
-  209 |   test('XSS in login field is not executed', async ({ page }) => {
-  210 |     const alerts: string[] = [];
-  211 |     page.on('dialog', dialog => {
-  212 |       alerts.push(dialog.message());
-  213 |       dialog.dismiss();
-  214 |     });
-  215 | 
-  216 |     await page.goto('/login');
-  217 |     await page.locator('input').first().fill('<script>alert("xss")</script>');
-  218 |     await page.locator('input[type="password"]').fill('test123');
-  219 |     await page.getByRole('button', { name: /sign in/i }).click();
-  220 |     await page.waitForTimeout(1000);
-  221 |     expect(alerts).toHaveLength(0); // No alert dialogs
-  222 |   });
-  223 | 
-  224 |   test('auth token not exposed in URL', async ({ page }) => {
-  225 |     await page.goto('/login');
-  226 |     // URL should never contain token
+  210 |   });
+  211 | });
+  212 | 
+  213 | test.describe('Security — Frontend Auth', () => {
+  214 |   test('XSS in login field is not executed', async ({ page }) => {
+  215 |     const alerts: string[] = [];
+  216 |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
+  217 |     await page.goto('/login');
+  218 |     await page.locator('input').first().fill('<script>alert("xss")</script>');
+  219 |     await page.locator('input[type="password"]').fill('test123');
+  220 |     await page.getByRole('button', { name: /sign in/i }).click();
+  221 |     await page.waitForTimeout(1000);
+  222 |     expect(alerts).toHaveLength(0);
+  223 |   });
+  224 | 
+  225 |   test('auth token not exposed in URL', async ({ page }) => {
+  226 |     await page.goto('/login');
   227 |     expect(page.url()).not.toContain('token=');
   228 |     expect(page.url()).not.toContain('jwt=');
   229 |   });
   230 | 
   231 |   test('session expired screen shown for invalid token', async ({ page }) => {
-  232 |     // Set an invalid token
-  233 |     await page.addInitScript(() => {
-  234 |       localStorage.setItem('mg_token', 'invalid.expired.token');
-  235 |       localStorage.setItem('mg_user', JSON.stringify({ id: 'fake', displayName: 'test' }));
-  236 |     });
-  237 |     await page.goto('/dashboard');
-  238 |     // Should redirect to login
-  239 |     await page.waitForURL(/login/, { timeout: 8000 }).catch(() => {});
-  240 |     expect(page.url()).toContain('/login');
-  241 |   });
-  242 | });
-  243 | 
+  232 |     await page.addInitScript(() => {
+  233 |       localStorage.setItem('mindguard_token', 'invalid.expired.token');
+  234 |       localStorage.setItem('mindguard_user', JSON.stringify({ id: 'fake', displayName: 'test' }));
+  235 |     });
+  236 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  237 |     await page.waitForURL(/login/, { timeout: 10000 }).catch(() => {});
+  238 |     expect(page.url()).toContain('/login');
+  239 |   });
+  240 | });
+  241 | 
 ```
