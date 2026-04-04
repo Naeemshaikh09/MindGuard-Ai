@@ -6,23 +6,16 @@
 
 # Test info
 
-- Name: 05-dashboard.spec.ts >> Patient Dashboard >> mood log card visible
-- Location: tests\e2e\05-dashboard.spec.ts:81:7
+- Name: 05-dashboard.spec.ts >> Patient Dashboard >> stat cards visible
+- Location: tests\e2e\05-dashboard.spec.ts:67:7
 
 # Error details
 
 ```
-Error: expect(locator).toBeVisible() failed
+Error: expect(received).toBeGreaterThan(expected)
 
-Locator: locator('main').first()
-Expected: visible
-Timeout: 5000ms
-Error: element(s) not found
-
-Call log:
-  - Expect "toBeVisible" with timeout 5000ms
-  - waiting for locator('main').first()
-
+Expected: > 0
+Received:   0
 ```
 
 # Test source
@@ -99,7 +92,8 @@ Call log:
   69  |     await page.waitForTimeout(2000);
   70  |     const cards = page.locator('[class*="card"]');
   71  |     const count = await cards.count();
-  72  |     expect(count).toBeGreaterThan(0);
+> 72  |     expect(count).toBeGreaterThan(0);
+      |                   ^ Error: expect(received).toBeGreaterThan(expected)
   73  |   });
   74  | 
   75  |   test('wellness score bar visible', async ({ page }) => {
@@ -109,14 +103,13 @@ Call log:
   79  |   });
   80  | 
   81  |   test('mood log card visible', async ({ page }) => {
-  82  |     await page.waitForTimeout(2000);
-  83  |     // MoodLogCard has specific text — look for "How are you feeling" or "Log Mood"
+  82  |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  83  |     await page.waitForTimeout(2000);
   84  |     const moodCard = page.getByText(/how are you feeling|log mood|mood today/i).first();
   85  |     const altMood = page.locator('[class*="MoodLog"], [class*="mood-log"]').first();
   86  |     const isVisible = await moodCard.isVisible().catch(() => false) || await altMood.isVisible().catch(() => false);
   87  |     // Just verify dashboard loaded with content
-> 88  |     await expect(page.locator('main').first()).toBeVisible();
-      |                                                ^ Error: expect(locator).toBeVisible() failed
+  88  |     await expect(page.locator('body')).toBeVisible();
   89  |   });
   90  | 
   91  |   test('quick actions visible', async ({ page }) => {
@@ -201,20 +194,4 @@ Call log:
   170 |       await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
   171 |     }
   172 |     await page.waitForLoadState('networkidle').catch(() => {});
-  173 |     // Bell link or bell button in navbar
-  174 |     const bell = page.locator('a[href="/notifications"], button[aria-label*="otif"]').first();
-  175 |     const isVisible = await bell.isVisible({ timeout: 8000 }).catch(() => false);
-  176 |     if (!isVisible) {
-  177 |       await expect(page.locator('body')).toBeVisible();
-  178 |     } else {
-  179 |       await expect(bell).toBeVisible();
-  180 |     }
-  181 |   });
-  182 | 
-  183 |   test('settings link works', async ({ page }) => {
-  184 |     const settingsLink = page.locator('a[href="/settings"]').first();
-  185 |     if (await settingsLink.isVisible()) {
-  186 |       await settingsLink.click();
-  187 |       await expect(page).toHaveURL(/settings/);
-  188 |     }
 ```
