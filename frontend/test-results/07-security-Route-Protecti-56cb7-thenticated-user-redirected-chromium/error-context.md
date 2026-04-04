@@ -6,7 +6,7 @@
 
 # Test info
 
-- Name: 07-security.spec.ts >> Route Protection >> /settings — unauthenticated user redirected
+- Name: 07-security.spec.ts >> Route Protection >> /chat — unauthenticated user redirected
 - Location: tests\e2e\07-security.spec.ts:33:9
 
 # Error details
@@ -15,7 +15,7 @@
 Error: expect(received).toMatch(expected)
 
 Expected pattern: /login|onboarding/
-Received string:  "http://localhost:3000/settings"
+Received string:  "http://localhost:3000/chat"
 ```
 
 # Page snapshot

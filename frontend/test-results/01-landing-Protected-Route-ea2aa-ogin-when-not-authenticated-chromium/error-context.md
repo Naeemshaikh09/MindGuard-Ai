@@ -6,7 +6,7 @@
 
 # Test info
 
-- Name: 01-landing.spec.ts >> Protected Routes Redirect >> /dashboard redirects to login when not authenticated
+- Name: 01-landing.spec.ts >> Protected Routes Redirect >> /assessment redirects to login when not authenticated
 - Location: tests\e2e\01-landing.spec.ts:94:9
 
 # Error details
