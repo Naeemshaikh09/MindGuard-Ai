@@ -31,17 +31,10 @@ test.describe('Route Protection', () => {
 
   for (const route of AUTH_ROUTES) {
     test(`${route} — unauthenticated user redirected`, async ({ page }) => {
-      // Navigate to blank, clear ALL storage
-      await page.goto('about:blank');
-      await page.evaluate(() => {
+      // Use addInitScript to clear storage BEFORE the page loads (avoids SecurityError on about:blank)
+      await page.addInitScript(() => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
-      });
-      // Double-check and remove token specifically
-      await page.evaluate(() => {
-        localStorage.removeItem('mindguard_token');
-        localStorage.removeItem('mindguard_user');
-        localStorage.removeItem('mindguard_refresh_token');
       });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(2000);

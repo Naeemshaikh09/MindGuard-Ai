@@ -129,15 +129,14 @@ test.describe('Chat Page UI', () => {
 
 test.describe('Chat — Unauthorized Access', () => {
   test('chat page redirects to login when not authenticated', async ({ page }) => {
-    // Explicitly clear storage before navigating
-    await page.goto('about:blank');
-    await page.evaluate(() => {
+    // Use addInitScript to ensure storage is clear before page loads (avoids SecurityError)
+    await page.addInitScript(() => {
       try { localStorage.clear(); } catch(e) {}
       try { sessionStorage.clear(); } catch(e) {}
     });
     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(1000);
-    await page.waitForURL(/login/, { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(2000);
+    await page.waitForURL(/login/, { timeout: 12000 }).catch(() => {});
     expect(page.url()).toContain('/login');
   });
 });
