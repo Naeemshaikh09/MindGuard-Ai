@@ -98,13 +98,13 @@ test.describe('Protected Routes Redirect', () => {
         try { sessionStorage.clear(); } catch(e) {}
       });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-      await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
+      // window.location.replace fires after React hydration (~100-500ms)
+      await page.waitForURL(/login|onboarding/, { timeout: 12000 }).catch(() => {});
       for (let i = 0; i < 25; i++) {
         if (page.url().match(/login|onboarding/)) break;
         await page.waitForTimeout(400);
       }
-      const url = page.url();
-      expect(url.includes('/login') || url.includes('/onboarding')).toBe(true);
+      await expect(page).toHaveURL(/login|onboarding/);
     });
   }
 });

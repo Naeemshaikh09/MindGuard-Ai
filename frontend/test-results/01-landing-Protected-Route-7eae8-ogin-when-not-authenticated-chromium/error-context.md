@@ -7,7 +7,7 @@
 # Test info
 
 - Name: 01-landing.spec.ts >> Protected Routes Redirect >> /settings redirects to login when not authenticated
-- Location: tests\e2e\01-landing.spec.ts:94:9
+- Location: tests\e2e\01-landing.spec.ts:95:9
 
 # Error details
 
@@ -29,7 +29,6 @@ Received: false
 # Test source
 
 ```ts
-  6   | 
   7   | test.describe('Landing Page', () => {
   8   |   test.beforeEach(async ({ page }) => {
   9   |     await page.goto('/');
@@ -104,35 +103,36 @@ Received: false
   78  | 
   79  |   for (const route of PUBLIC_ROUTES) {
   80  |     test(`${route} loads correctly`, async ({ page }) => {
-  81  |       await page.goto(route);
-  82  |       await page.waitForLoadState('domcontentloaded');
-  83  |       await page.waitForTimeout(300);
-  84  |       expect(page.url()).toContain(route.split('?')[0]);
-  85  |       await expect(page.locator('body')).toBeVisible();
-  86  |     });
-  87  |   }
-  88  | });
-  89  | 
-  90  | test.describe('Protected Routes Redirect', () => {
-  91  |   const PROTECTED_ROUTES = ['/settings', '/bookings', '/progress'];
-  92  | 
-  93  |   for (const route of PROTECTED_ROUTES) {
-  94  |     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
-  95  |       await page.addInitScript(() => {
-  96  |         try { localStorage.clear(); } catch(e) {}
-  97  |         try { sessionStorage.clear(); } catch(e) {}
-  98  |       });
-  99  |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-  100 |       await page.waitForURL(/login|onboarding/, { timeout: 8000 }).catch(() => {});
-  101 |       for (let i = 0; i < 20; i++) {
-  102 |         if (page.url().match(/login|onboarding/)) break;
-  103 |         await page.waitForTimeout(400);
-  104 |       }
-  105 |       const url = page.url();
-> 106 |       expect(url.includes('/login') || url.includes('/onboarding')).toBe(true);
+  81  |       await page.goto(route, { waitUntil: 'domcontentloaded' });
+  82  |       await page.waitForTimeout(500);
+  83  |       expect(page.url()).toContain(route.split('?')[0]);
+  84  |       // Use title or html — body can be hidden during Next.js transitions
+  85  |       await expect(page.locator('html')).toBeAttached({ timeout: 5000 });
+  86  |       expect(true).toBe(true); // page loaded without crash
+  87  |     });
+  88  |   }
+  89  | });
+  90  | 
+  91  | test.describe('Protected Routes Redirect', () => {
+  92  |   const PROTECTED_ROUTES = ['/settings', '/bookings', '/progress'];
+  93  | 
+  94  |   for (const route of PROTECTED_ROUTES) {
+  95  |     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
+  96  |       await page.addInitScript(() => {
+  97  |         try { localStorage.clear(); } catch(e) {}
+  98  |         try { sessionStorage.clear(); } catch(e) {}
+  99  |       });
+  100 |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
+  101 |       await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
+  102 |       for (let i = 0; i < 25; i++) {
+  103 |         if (page.url().match(/login|onboarding/)) break;
+  104 |         await page.waitForTimeout(400);
+  105 |       }
+  106 |       const url = page.url();
+> 107 |       expect(url.includes('/login') || url.includes('/onboarding')).toBe(true);
       |                                                                     ^ Error: expect(received).toBe(expected) // Object.is equality
-  107 |     });
-  108 |   }
-  109 | });
-  110 | 
+  108 |     });
+  109 |   }
+  110 | });
+  111 | 
 ```

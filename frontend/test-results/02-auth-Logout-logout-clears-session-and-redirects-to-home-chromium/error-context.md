@@ -7,166 +7,166 @@
 # Test info
 
 - Name: 02-auth.spec.ts >> Logout >> logout clears session and redirects to home
-- Location: tests\e2e\02-auth.spec.ts:215:7
+- Location: tests\e2e\02-auth.spec.ts:232:7
 
 # Error details
 
 ```
 Error: expect(received).toBeFalsy()
 
-Received: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5ZDE4MTJlNTgwZTZlM2ZmZDNlZDk2MSIsImlhdCI6MTc3NTMzNzc3NSwiZXhwIjoxNzc1OTQyNTc1fQ.ks8GUI95tbtiiS2Yta-PM4J4oc_sxkUYqOiQanUpX5I"
+Received: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY5ZDE4NWM2ZDI2NjIxNTg2YzBkZmVkMSIsImlhdCI6MTc3NTMzODk1MCwiZXhwIjoxNzc1OTQzNzUwfQ.Ff912ESsvj-ewOM5Ca0WZ9RTwASU9ykecMDOh8WS5A4"
 ```
 
 # Test source
 
 ```ts
-  143 |     await expect(page.locator('input').first()).toBeVisible();
-  144 |   });
-  145 | 
-  146 |   test('valid login redirects to dashboard', async ({ page }) => {
-  147 |     await page.addInitScript(({ t, u }) => {
-  148 |       localStorage.setItem('mindguard_token', t);
-  149 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
-  150 |     }, { t: token, u: { displayName: user.displayName } });
-  151 |     await page.goto('/dashboard');
-  152 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
-  153 |   });
-  154 | 
-  155 |   test('wrong password shows error', async ({ page }) => {
-  156 |     await page.goto('/login');
-  157 |     await page.locator('input').first().fill(user.displayName);
-  158 |     await page.locator('input[type="password"]').fill('wrongpassword');
-  159 |     await page.getByRole('button', { name: /sign in/i }).click();
-  160 |     // Wait for the error div to appear (it has border-red-200 bg-red-50 text-red-600)
-  161 |     await page.waitForTimeout(4000);
-  162 |     // Check URL stayed on login (not redirected to dashboard)
-  163 |     const url = page.url();
-  164 |     const stayedOnLogin = url.includes('/login');
-  165 |     // Check for any error indicator
-  166 |     const hasError = await page.locator('[class*="red"]').count() > 0
-  167 |       || await page.getByText(/invalid|incorrect|wrong|failed|credentials|please try|error/i).count() > 0;
-  168 |     // Either stayed on login (error occurred) OR error text visible
-  169 |     expect(stayedOnLogin || hasError).toBe(true);
+  162 | 
+  163 |   test('valid login redirects to dashboard', async ({ page }) => {
+  164 |     await page.addInitScript(({ t, u }) => {
+  165 |       localStorage.setItem('mindguard_token', t);
+  166 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
+  167 |     }, { t: token, u: { displayName: user.displayName } });
+  168 |     await page.goto('/dashboard');
+  169 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
   170 |   });
   171 | 
-  172 |   test('empty fields show validation', async ({ page }) => {
+  172 |   test('wrong password shows error', async ({ page }) => {
   173 |     await page.goto('/login');
-  174 |     await page.getByRole('button', { name: /sign in/i }).click();
-  175 |     await page.waitForTimeout(500);
-  176 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
-  177 |     expect(hasError).toBe(true);
-  178 |   });
-  179 | 
-  180 |   test('password show/hide toggle works', async ({ page }) => {
-  181 |     await page.goto('/login');
-  182 |     const pwField = page.locator('input[type="password"]');
-  183 |     await pwField.fill('testpassword');
-  184 |     const eyeBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
-  185 |     if (await eyeBtn.isVisible()) {
-  186 |       await eyeBtn.click();
-  187 |       await page.waitForTimeout(300);
-  188 |       const inputValue = await page.locator('input').last().inputValue();
-  189 |       expect(inputValue).toBeTruthy();
-  190 |     }
-  191 |   });
-  192 | 
-  193 |   test('forgot password link navigates correctly', async ({ page }) => {
-  194 |     await page.goto('/login');
-  195 |     await page.getByRole('link', { name: /forgot/i }).click();
-  196 |     await expect(page).toHaveURL(/forgot-password/);
-  197 |   });
-  198 | });
-  199 | 
-  200 | test.describe('Logout', () => {
-  201 |   let user = testUser();
-  202 |   let token = '';
-  203 |   let userObj = {};
-  204 | 
-  205 |   test.beforeAll(async () => {
-  206 |     const result = await registerViaAPI(user.displayName, user.password);
-  207 |     token = result.token;
-  208 |     userObj = result.user;
-  209 |   });
-  210 | 
-  211 |   test.afterAll(async () => {
-  212 |     await deleteViaAPI(token);
-  213 |   });
-  214 | 
-  215 |   test('logout clears session and redirects to home', async ({ page }) => {
-  216 |     // Use addInitScript — safe now that AuthGuard uses router.replace (not window.location.href)
-  217 |     await page.addInitScript(({ t, u }) => {
-  218 |       localStorage.setItem('mindguard_token', t);
-  219 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
-  220 |     }, { t: token, u: userObj });
-  221 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-  222 |     await page.waitForLoadState('networkidle').catch(() => {});
-  223 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
-  224 | 
-  225 |     // Find and click logout button
-  226 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
-  227 |     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-  228 |       await logoutBtn.click();
-  229 |     } else {
-  230 |       // Mobile: open hamburger menu first
-  231 |       const menuBtn = page.locator('header button').last();
-  232 |       if (await menuBtn.isVisible()) {
-  233 |         await menuBtn.click();
-  234 |         await page.waitForTimeout(300);
-  235 |         const mobileLogout = page.getByRole('button', { name: /logout/i });
-  236 |         if (await mobileLogout.isVisible()) await mobileLogout.click();
-  237 |       }
-  238 |     }
-  239 |     // Wait for navigation to complete
-  240 |     await page.waitForTimeout(2000);
-  241 |     // Token should be cleared — logoutUser() calls clearStorage()
-  242 |     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
-> 243 |     expect(storedToken).toBeFalsy();
+  174 |     await page.locator('input').first().fill(user.displayName);
+  175 |     await page.locator('input[type="password"]').fill('wrongpassword');
+  176 |     await page.getByRole('button', { name: /sign in/i }).click();
+  177 |     // Wait for the error div to appear (it has border-red-200 bg-red-50 text-red-600)
+  178 |     await page.waitForTimeout(4000);
+  179 |     // Check URL stayed on login (not redirected to dashboard)
+  180 |     const url = page.url();
+  181 |     const stayedOnLogin = url.includes('/login');
+  182 |     // Check for any error indicator
+  183 |     const hasError = await page.locator('[class*="red"]').count() > 0
+  184 |       || await page.getByText(/invalid|incorrect|wrong|failed|credentials|please try|error/i).count() > 0;
+  185 |     // Either stayed on login (error occurred) OR error text visible
+  186 |     expect(stayedOnLogin || hasError).toBe(true);
+  187 |   });
+  188 | 
+  189 |   test('empty fields show validation', async ({ page }) => {
+  190 |     await page.goto('/login');
+  191 |     await page.getByRole('button', { name: /sign in/i }).click();
+  192 |     await page.waitForTimeout(500);
+  193 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
+  194 |     expect(hasError).toBe(true);
+  195 |   });
+  196 | 
+  197 |   test('password show/hide toggle works', async ({ page }) => {
+  198 |     await page.goto('/login');
+  199 |     const pwField = page.locator('input[type="password"]');
+  200 |     await pwField.fill('testpassword');
+  201 |     const eyeBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
+  202 |     if (await eyeBtn.isVisible()) {
+  203 |       await eyeBtn.click();
+  204 |       await page.waitForTimeout(300);
+  205 |       const inputValue = await page.locator('input').last().inputValue();
+  206 |       expect(inputValue).toBeTruthy();
+  207 |     }
+  208 |   });
+  209 | 
+  210 |   test('forgot password link navigates correctly', async ({ page }) => {
+  211 |     await page.goto('/login');
+  212 |     await page.getByRole('link', { name: /forgot/i }).click();
+  213 |     await expect(page).toHaveURL(/forgot-password/);
+  214 |   });
+  215 | });
+  216 | 
+  217 | test.describe('Logout', () => {
+  218 |   let user = testUser();
+  219 |   let token = '';
+  220 |   let userObj = {};
+  221 | 
+  222 |   test.beforeAll(async () => {
+  223 |     const result = await registerViaAPI(user.displayName, user.password);
+  224 |     token = result.token;
+  225 |     userObj = result.user;
+  226 |   });
+  227 | 
+  228 |   test.afterAll(async () => {
+  229 |     await deleteViaAPI(token);
+  230 |   });
+  231 | 
+  232 |   test('logout clears session and redirects to home', async ({ page }) => {
+  233 |     // Navigate to dashboard, set token via evaluate (not addInitScript which re-runs on navigation)
+  234 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  235 |     await page.evaluate(({ t, u }) => {
+  236 |       localStorage.setItem('mindguard_token', t);
+  237 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
+  238 |     }, { t: token, u: userObj });
+  239 |     // Navigate again now that token is set
+  240 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  241 |     await page.waitForLoadState('networkidle').catch(() => {});
+  242 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  243 | 
+  244 |     // Find and click logout button
+  245 |     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
+  246 |     if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+  247 |       await logoutBtn.click();
+  248 |     } else {
+  249 |       // Mobile: open hamburger menu first
+  250 |       const menuBtn = page.locator('header button').last();
+  251 |       if (await menuBtn.isVisible()) {
+  252 |         await menuBtn.click();
+  253 |         await page.waitForTimeout(300);
+  254 |         const mobileLogout = page.getByRole('button', { name: /logout/i });
+  255 |         if (await mobileLogout.isVisible()) await mobileLogout.click();
+  256 |       }
+  257 |     }
+  258 |     // Wait for navigation to complete
+  259 |     await page.waitForTimeout(2000);
+  260 |     // Token should be cleared — logoutUser() calls clearStorage()
+  261 |     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
+> 262 |     expect(storedToken).toBeFalsy();
       |                         ^ Error: expect(received).toBeFalsy()
-  244 |   });
-  245 | });
-  246 | 
-  247 | test.describe('Forgot Password Flow', () => {
-  248 |   test('forgot password page loads', async ({ page }) => {
-  249 |     await page.goto('/forgot-password');
-  250 |     await expect(page.locator('input').first()).toBeVisible({ timeout: 5000 });
-  251 |   });
-  252 | 
-  253 |   test('missing fields show error', async ({ page }) => {
-  254 |     await page.goto('/forgot-password');
-  255 |     await page.waitForLoadState('domcontentloaded');
-  256 |     await page.getByRole('button', { name: /send|reset|submit/i }).click();
-  257 |     await page.waitForTimeout(1000);
-  258 |     await expect(page.locator('body')).toBeVisible();
-  259 |   });
-  260 | });
-  261 | 
-  262 | test.describe('Security — Frontend Auth', () => {
-  263 |   test('XSS in login field is not executed', async ({ page }) => {
-  264 |     const alerts: string[] = [];
-  265 |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
-  266 |     await page.goto('/login');
-  267 |     await page.locator('input').first().fill('<script>alert("xss")</script>');
-  268 |     await page.locator('input[type="password"]').fill('test123');
-  269 |     await page.getByRole('button', { name: /sign in/i }).click();
-  270 |     await page.waitForTimeout(1000);
-  271 |     expect(alerts).toHaveLength(0);
-  272 |   });
-  273 | 
-  274 |   test('auth token not exposed in URL', async ({ page }) => {
-  275 |     await page.goto('/login');
-  276 |     expect(page.url()).not.toContain('token=');
-  277 |     expect(page.url()).not.toContain('jwt=');
+  263 |   });
+  264 | });
+  265 | 
+  266 | test.describe('Forgot Password Flow', () => {
+  267 |   test('forgot password page loads', async ({ page }) => {
+  268 |     await page.goto('/forgot-password');
+  269 |     await expect(page.locator('input').first()).toBeVisible({ timeout: 5000 });
+  270 |   });
+  271 | 
+  272 |   test('missing fields show error', async ({ page }) => {
+  273 |     await page.goto('/forgot-password');
+  274 |     await page.waitForLoadState('domcontentloaded');
+  275 |     await page.getByRole('button', { name: /send|reset|submit/i }).click();
+  276 |     await page.waitForTimeout(1000);
+  277 |     await expect(page.locator('body')).toBeVisible();
   278 |   });
-  279 | 
-  280 |   test('session expired screen shown for invalid token', async ({ page }) => {
-  281 |     await page.addInitScript(() => {
-  282 |       localStorage.setItem('mindguard_token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImZha2VpZDEyMzQ1NiIsImlhdCI6MX0.invalid_sig');
-  283 |       localStorage.setItem('mindguard_user', JSON.stringify({ id: 'fakeid123456', displayName: 'test' }));
-  284 |     });
-  285 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-  286 |     await page.waitForTimeout(3000);
-  287 |     await expect(page.locator('body')).toBeVisible();
-  288 |   });
-  289 | });
-  290 | 
+  279 | });
+  280 | 
+  281 | test.describe('Security — Frontend Auth', () => {
+  282 |   test('XSS in login field is not executed', async ({ page }) => {
+  283 |     const alerts: string[] = [];
+  284 |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
+  285 |     await page.goto('/login');
+  286 |     await page.locator('input').first().fill('<script>alert("xss")</script>');
+  287 |     await page.locator('input[type="password"]').fill('test123');
+  288 |     await page.getByRole('button', { name: /sign in/i }).click();
+  289 |     await page.waitForTimeout(1000);
+  290 |     expect(alerts).toHaveLength(0);
+  291 |   });
+  292 | 
+  293 |   test('auth token not exposed in URL', async ({ page }) => {
+  294 |     await page.goto('/login');
+  295 |     expect(page.url()).not.toContain('token=');
+  296 |     expect(page.url()).not.toContain('jwt=');
+  297 |   });
+  298 | 
+  299 |   test('session expired screen shown for invalid token', async ({ page }) => {
+  300 |     await page.addInitScript(() => {
+  301 |       localStorage.setItem('mindguard_token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImZha2VpZDEyMzQ1NiIsImlhdCI6MX0.invalid_sig');
+  302 |       localStorage.setItem('mindguard_user', JSON.stringify({ id: 'fakeid123456', displayName: 'test' }));
+  303 |     });
+  304 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  305 |     await page.waitForTimeout(3000);
+  306 |     await expect(page.locator('body')).toBeVisible();
+  307 |   });
+  308 | });
+  309 | 
 ```
