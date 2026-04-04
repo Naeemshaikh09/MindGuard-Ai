@@ -109,12 +109,18 @@ test.describe('Signup / Onboarding Flow', () => {
   });
 
   test('onboarding progress saved to localStorage', async ({ page }) => {
-    await page.goto('/onboarding');
+    await page.goto('/onboarding', { waitUntil: 'load' });
+    // Wait for mounted state
     await page.waitForSelector('button', { timeout: 8000 }).catch(() => {});
-    await clickBeginJourney(page);
-    await page.waitForTimeout(2000);
-    const step = await page.evaluate(() => localStorage.getItem('onboarding_step'));
-    expect(step).toBeTruthy();
+    await page.waitForTimeout(300);
+    // Click "Begin Your Journey" which calls goTo(2) → saves onboarding_step='2'
+    const btn = page.getByRole('button', { name: 'Begin Your Journey' });
+    await expect(btn).toBeVisible({ timeout: 5000 });
+    await btn.click();
+    // Poll until localStorage is set (goTo is synchronous so should be immediate)
+    await expect.poll(async () => {
+      return await page.evaluate(() => localStorage.getItem('onboarding_step'));
+    }, { timeout: 5000 }).toBeTruthy();
   });
 });
 
