@@ -1,5 +1,9 @@
 import { Page } from '@playwright/test';
 
+// Correct localStorage keys from storage.ts
+const TOKEN_KEY = 'mindguard_token';
+const USER_KEY = 'mindguard_user';
+
 // Unique test user generator
 export function testUser() {
   const ts = Date.now().toString().slice(-7);
@@ -11,14 +15,17 @@ export function testUser() {
 }
 
 // Register a user via API (faster than UI for setup)
-export async function registerViaAPI(displayName: string, password: string): Promise<string> {
+export async function registerViaAPI(displayName: string, password: string): Promise<{ token: string; user: object }> {
   const res = await fetch('http://localhost:5000/api/auth/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ displayName, password, avatar: '🦋', ageGroup: '18-24', gender: 'prefer_not_to_say' }),
   });
   const data = await res.json();
-  return data.data?.token || '';
+  return {
+    token: data.data?.token || '',
+    user: data.data?.user || {},
+  };
 }
 
 // Delete user via API (cleanup)
@@ -30,15 +37,15 @@ export async function deleteViaAPI(token: string) {
   });
 }
 
-// Set auth token in localStorage (simulate logged-in state)
+// Set auth token in localStorage using CORRECT keys from storage.ts
 export async function setAuthToken(page: Page, token: string, user: object) {
-  await page.addInitScript(({ token, user }) => {
-    localStorage.setItem('mg_token', token);
-    localStorage.setItem('mg_user', JSON.stringify(user));
-  }, { token, user });
+  await page.addInitScript(({ token, user, tokenKey, userKey }) => {
+    localStorage.setItem(tokenKey, token);
+    localStorage.setItem(userKey, JSON.stringify(user));
+  }, { token, user, tokenKey: TOKEN_KEY, userKey: USER_KEY });
 }
 
-// Wait for page to be fully loaded (no spinners)
+// Wait for page to be fully loaded
 export async function waitForLoad(page: Page) {
   await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
 }
