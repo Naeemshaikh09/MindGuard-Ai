@@ -104,9 +104,17 @@ describe('Doctor API', () => {
 // ─── Assessment API ───────────────────────────────────────────────────────────
 describe('Assessment API', () => {
   test('POST /api/assessment/submit — correct response shape', async () => {
+    // Answers must be objects: [{questionIndex: 0, answer: 1}, ...]
+    const answers = [
+      { questionIndex: 0, answer: 0 }, { questionIndex: 1, answer: 1 },
+      { questionIndex: 2, answer: 2 }, { questionIndex: 3, answer: 1 },
+      { questionIndex: 4, answer: 0 }, { questionIndex: 5, answer: 1 },
+      { questionIndex: 6, answer: 2 }, { questionIndex: 7, answer: 1 },
+      { questionIndex: 8, answer: 0 },
+    ];
     const res = await request(BASE_URL).post('/api/assessment/submit')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ type: 'PHQ9', answers: [0, 1, 2, 1, 0, 1, 2, 1, 0] });
+      .send({ type: 'PHQ9', answers });
     expect([200, 201, 429]).toContain(res.status);
     if (res.status === 200 || res.status === 201) {
       expect(res.body.data).toHaveProperty('assessment');

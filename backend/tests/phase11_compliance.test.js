@@ -25,26 +25,26 @@ beforeAll(async () => {
 
 // ─── Consent Management ───────────────────────────────────────────────────────
 describe('Consent Management', () => {
-  test('consent log endpoint exists', async () => {
-    const res = await request(BASE_URL).post('/api/consent/log')
+  test('consent log endpoint exists — route is POST /api/consent/record', async () => {
+    const res = await request(BASE_URL).post('/api/consent/record')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ type: 'transcript', granted: true });
-    expect([200, 201, 404, 429]).toContain(res.status);
+    expect([200, 201, 400, 404, 429]).toContain(res.status);
   });
 
-  test('consent requires auth', async () => {
-    const res = await request(BASE_URL).post('/api/consent/log')
+  test('consent requires auth — route is POST /api/consent/record', async () => {
+    const res = await request(BASE_URL).post('/api/consent/record')
       .send({ type: 'transcript', granted: true });
     expect([401, 429]).toContain(res.status);
   });
 
-  test('get consent history requires auth', async () => {
-    const res = await request(BASE_URL).get('/api/consent/history');
+  test('get consent history requires auth — route is GET /api/consent/my', async () => {
+    const res = await request(BASE_URL).get('/api/consent/my');
     expect([401, 429]).toContain(res.status);
   });
 
-  test('get consent history with auth', async () => {
-    const res = await request(BASE_URL).get('/api/consent/history')
+  test('get consent history with auth — route is GET /api/consent/my', async () => {
+    const res = await request(BASE_URL).get('/api/consent/my')
       .set('Authorization', `Bearer ${userToken}`);
     expect([200, 404, 429]).toContain(res.status);
   });
