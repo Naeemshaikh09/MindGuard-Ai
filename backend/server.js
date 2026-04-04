@@ -77,10 +77,11 @@ app.use((req, res, next) => {
 // Security event logging (4xx/5xx monitoring)
 app.use(require('./middleware/securityLogger').responseLogger);
 
-// Rate limiting after body parser
+// Rate limiting after body parser — skip in test environment
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  max: process.env.NODE_ENV === 'test' ? 10000 : 200,
+  skip: () => process.env.NODE_ENV === 'test',
   message: {
     success: false,
     message: 'Too many requests, please try again later.',
