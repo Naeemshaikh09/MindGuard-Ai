@@ -88,15 +88,18 @@ test.describe('Signup / Onboarding Flow', () => {
 
   test('onboarding progress saved to localStorage', async ({ page }) => {
     await page.goto('/onboarding');
-    await page.waitForLoadState('domcontentloaded');
-    // Click "Begin Your Journey" specifically (not "Get Started" in navbar)
-    const beginBtn = page.getByRole('button', { name: /begin your journey/i }).first();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForTimeout(500);
+    // Find the WelcomeCard "Begin Your Journey" button specifically
+    // It's inside the card, not the navbar "Get Started"
+    const welcomeCard = page.locator('[class*="card"]').filter({ hasText: /welcome to mindguard/i });
+    const beginBtn = welcomeCard.getByRole('button').first();
     if (await beginBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
       await beginBtn.click();
     } else {
-      await page.getByRole('button', { name: /begin|start/i }).first().click();
+      // Fallback: click any button that contains "Begin" text
+      await page.locator('button').filter({ hasText: /begin/i }).first().click();
     }
-    // Wait for React state update and localStorage write
     await page.waitForTimeout(2000);
     const step = await page.evaluate(() => localStorage.getItem('onboarding_step'));
     expect(step).toBeTruthy();

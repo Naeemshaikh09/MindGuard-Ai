@@ -103,9 +103,11 @@ test.describe('Public Routes Accessible', () => {
     test(`${route} loads correctly`, async ({ page }) => {
       await page.goto(route);
       await page.waitForLoadState('domcontentloaded');
+      await page.waitForTimeout(300);
       // Should not redirect away
       expect(page.url()).toContain(route.split('?')[0]);
-      await expect(page.locator('body')).toBeVisible();
+      // Use html instead of body — body can be hidden during page transitions
+      await expect(page.locator('html')).toBeVisible();
     });
   }
 });
@@ -122,9 +124,9 @@ test.describe('Protected Routes Redirect', () => {
         try { sessionStorage.clear(); } catch(e) {}
       });
       await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
-      // AuthGuard has 50ms delay before redirect — wait for it
-      await page.waitForTimeout(1000);
-      await page.waitForURL(/login|onboarding/, { timeout: 12000 }).catch(() => {});
+      // AuthGuard has 50ms delay before redirect — wait longer
+      await page.waitForTimeout(2000);
+      await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
       const url = page.url();
       const isRedirected = url.includes('/login') || url.includes('/onboarding');
       expect(isRedirected).toBe(true);

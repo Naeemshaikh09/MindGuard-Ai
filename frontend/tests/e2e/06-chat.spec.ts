@@ -24,28 +24,38 @@ test.afterAll(async () => {
 
 test.describe('Chat Page UI', () => {
   test.beforeEach(async ({ page }) => {
+    // Set token via addInitScript (runs before page load)
     await setAuthToken(page, token, userData);
     await page.goto('/chat');
+    // Also set via evaluate as backup (in case addInitScript didn't run)
+    await page.evaluate(({ t, u }) => {
+      if (!localStorage.getItem('mindguard_token')) {
+        localStorage.setItem('mindguard_token', t);
+        localStorage.setItem('mindguard_user', JSON.stringify(u));
+      }
+    }, { t: token, u: userData });
     await page.waitForLoadState('networkidle').catch(() => {});
   });
 
   test('chat page loads with input field', async ({ page }) => {
     // Should stay on /chat (not redirect to login)
     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
-    // ChatInput uses a Textarea component — look for any textarea
+    // ChatInput uses a Textarea component
     const textarea = page.locator('textarea').first();
     await expect(textarea).toBeVisible({ timeout: 15000 });
   });
 
   test('send button visible', async ({ page }) => {
-    // ChatInput has an icon-only button (h-11 w-11 rounded-2xl) with SendHorizonal SVG
     await page.waitForTimeout(1000);
+    // ChatInput has an icon-only button with SendHorizonal SVG
     const sendBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
     await expect(sendBtn).toBeVisible({ timeout: 5000 });
   });
 
   test('chat description visible', async ({ page }) => {
-    await expect(page.getByText(/hindi|marathi|english|hinglish|language/i).first()).toBeVisible({ timeout: 5000 });
+    // The chat page has a description about languages
+    await expect(page).toHaveURL(/chat/, { timeout: 10000 });
+    await expect(page.getByText(/hindi|marathi|english|hinglish|language/i).first()).toBeVisible({ timeout: 8000 });
   });
 
   test('message input accepts text', async ({ page }) => {
