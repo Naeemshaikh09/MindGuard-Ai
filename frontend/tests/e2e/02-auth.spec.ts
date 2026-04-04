@@ -140,9 +140,9 @@ test.describe('Login Flow', () => {
     await page.locator('input[type="password"]').fill('wrongpassword');
     await page.getByRole('button', { name: /sign in/i }).click();
     await page.waitForTimeout(3000);
-    // Error could be "Invalid credentials", "Invalid display name or password", etc.
-    const hasError = await page.locator('[class*="red"], [class*="error"], [class*="border-red"]').count() > 0
-      || await page.getByText(/invalid|incorrect|wrong|failed|error/i).count() > 0;
+    // Error div has text-red-600 class and shows "Invalid credentials"
+    const hasError = await page.locator('[class*="red-"]').count() > 0
+      || await page.getByText(/invalid|incorrect|wrong|failed|credentials/i).count() > 0;
     expect(hasError).toBe(true);
   });
 
