@@ -31,9 +31,13 @@ test.describe('Chat Page UI', () => {
       localStorage.setItem('mindguard_token', t);
       localStorage.setItem('mindguard_user', JSON.stringify(u));
     }, { t: token, u: userData });
-    // If redirected to login, reload chat now that token is set
+    // If redirected to login, set token and navigate back
     if (!page.url().includes('/chat')) {
-      await page.goto('/chat');
+      await page.goto('/chat', { waitUntil: 'domcontentloaded' });
+      await page.evaluate(({ t, u }) => {
+        localStorage.setItem('mindguard_token', t);
+        localStorage.setItem('mindguard_user', JSON.stringify(u));
+      }, { t: token, u: userData });
     }
     await page.waitForLoadState('networkidle').catch(() => {});
   });

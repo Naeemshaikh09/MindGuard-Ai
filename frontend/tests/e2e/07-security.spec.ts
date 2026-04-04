@@ -167,7 +167,7 @@ test.describe('Consent & Privacy UI', () => {
       if (await btn.isVisible({ timeout: 3000 }).catch(() => false)) await btn.click();
     }
     await page.waitForTimeout(1000);
-    // Just verify page is still functional
-    await expect(page.locator('html')).toBeVisible();
+    // Just verify page is still functional — don't assert html/body during navigation
+    expect(page.url()).toContain('/onboarding');
   });
 });
