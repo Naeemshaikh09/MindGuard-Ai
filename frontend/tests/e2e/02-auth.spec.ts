@@ -9,11 +9,10 @@ import { testUser, registerViaAPI, deleteViaAPI } from './helpers';
 test.describe('Signup / Onboarding Flow', () => {
   test('onboarding page loads with welcome card', async ({ page }) => {
     await page.goto('/onboarding');
-    // Wait for the mounted state (useEffect sets mounted=true)
-    await page.waitForLoadState('networkidle').catch(() => {});
-    await page.waitForTimeout(500);
-    await expect(page.getByText(/welcome to mindguard/i)).toBeVisible({ timeout: 10000 });
-    // Use .first() to avoid strict mode violation (multiple buttons match)
+    // Wait for mounted state — onboarding returns null until useEffect sets mounted=true
+    await page.waitForSelector('button', { timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    await expect(page.getByText(/welcome to mindguard/i)).toBeVisible({ timeout: 8000 });
     await expect(page.getByRole('button', { name: /begin|start|next/i }).first()).toBeVisible();
   });
 

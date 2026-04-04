@@ -99,71 +99,80 @@ Received:   0
   76  |   });
   77  | 
   78  |   test('quick actions visible', async ({ page }) => {
-  79  |     await page.waitForTimeout(2000);
-  80  |     // QuickActions renders links with specific hrefs: /chat, /journal, /assessment, etc.
-  81  |     const chatLink = page.locator('a[href="/chat"]');
-  82  |     const journalLink = page.locator('a[href="/journal"]');
-  83  |     const assessmentLink = page.locator('a[href="/assessment"]');
-  84  |     const chatCount = await chatLink.count();
-  85  |     const journalCount = await journalLink.count();
-  86  |     const assessmentCount = await assessmentLink.count();
-> 87  |     expect(chatCount + journalCount + assessmentCount).toBeGreaterThan(0);
+  79  |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  80  |     await page.waitForTimeout(2000);
+  81  |     // QuickActions renders links with specific hrefs: /chat, /journal, /assessment, etc.
+  82  |     const chatLink = page.locator('a[href="/chat"]');
+  83  |     const journalLink = page.locator('a[href="/journal"]');
+  84  |     const assessmentLink = page.locator('a[href="/assessment"]');
+  85  |     const chatCount = await chatLink.count();
+  86  |     const journalCount = await journalLink.count();
+  87  |     const assessmentCount = await assessmentLink.count();
+> 88  |     expect(chatCount + journalCount + assessmentCount).toBeGreaterThan(0);
       |                                                        ^ Error: expect(received).toBeGreaterThan(expected)
-  88  |   });
-  89  | 
-  90  |   test('daily reminder card visible', async ({ page }) => {
-  91  |     await page.waitForTimeout(2000);
-  92  |     // Daily reminder card has gradient-brand class and "Talk to AI" link
-  93  |     const reminder = page.locator('[class*="gradient-brand"]').filter({ hasText: /daily|reminder|talk|AI/i }).first();
-  94  |     const altReminder = page.getByText(/talk to ai|daily reminder/i).first();
-  95  |     const isVisible = await reminder.isVisible().catch(() => false) || await altReminder.isVisible().catch(() => false);
-  96  |     // Just verify dashboard loaded — reminder may be below fold
-  97  |     await expect(page.locator('main').first()).toBeVisible();
-  98  |   });
-  99  | 
-  100 |   test('no horizontal scroll on mobile dashboard', async ({ page }) => {
-  101 |     const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
-  102 |     const viewportWidth = page.viewportSize()?.width || 375;
-  103 |     expect(bodyWidth).toBeLessThanOrEqual(viewportWidth + 10);
-  104 |   });
-  105 | 
-  106 |   test('loading skeleton shown then replaced with data', async ({ page }) => {
-  107 |     await page.waitForLoadState('networkidle').catch(() => {});
-  108 |     // Just verify page is functional — main may not render if API fails
-  109 |     await expect(page.locator('body')).toBeVisible();
-  110 |   });
-  111 | });
-  112 | 
-  113 | test.describe('Dashboard Navigation', () => {
-  114 |   test.beforeEach(async ({ page }) => {
-  115 |     await setAuthToken(page, token, userData);
-  116 |     await page.goto('/dashboard');
-  117 |     await page.waitForLoadState('networkidle').catch(() => {});
-  118 |   });
-  119 | 
-  120 |   test('navbar is visible', async ({ page }) => {
-  121 |     // Use header specifically (not bottom nav)
-  122 |     const header = page.locator('header').first();
-  123 |     await expect(header).toBeVisible({ timeout: 8000 });
-  124 |   });
-  125 | 
-  126 |   test('notification bell visible', async ({ page }) => {
-  127 |     // Set desktop viewport — bell is hidden on mobile (lg:hidden equivalent)
-  128 |     await page.setViewportSize({ width: 1280, height: 800 });
-  129 |     await page.goto('/dashboard');
-  130 |     await page.waitForLoadState('networkidle').catch(() => {});
-  131 |     // Bell is a link to /notifications in the navbar (desktop only)
-  132 |     const bell = page.locator('a[href="/notifications"]').first();
-  133 |     await expect(bell).toBeVisible({ timeout: 8000 });
-  134 |   });
-  135 | 
-  136 |   test('settings link works', async ({ page }) => {
-  137 |     const settingsLink = page.locator('a[href="/settings"]').first();
-  138 |     if (await settingsLink.isVisible()) {
-  139 |       await settingsLink.click();
-  140 |       await expect(page).toHaveURL(/settings/);
-  141 |     }
-  142 |   });
-  143 | });
+  89  |   });
+  90  | 
+  91  |   test('daily reminder card visible', async ({ page }) => {
+  92  |     await page.waitForTimeout(2000);
+  93  |     // Daily reminder card has gradient-brand class and "Talk to AI" link
+  94  |     const reminder = page.locator('[class*="gradient-brand"]').filter({ hasText: /daily|reminder|talk|AI/i }).first();
+  95  |     const altReminder = page.getByText(/talk to ai|daily reminder/i).first();
+  96  |     const isVisible = await reminder.isVisible().catch(() => false) || await altReminder.isVisible().catch(() => false);
+  97  |     // Just verify dashboard loaded — reminder may be below fold
+  98  |     await expect(page.locator('body')).toBeVisible();
+  99  |   });
+  100 | 
+  101 |   test('no horizontal scroll on mobile dashboard', async ({ page }) => {
+  102 |     const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
+  103 |     const viewportWidth = page.viewportSize()?.width || 375;
+  104 |     expect(bodyWidth).toBeLessThanOrEqual(viewportWidth + 10);
+  105 |   });
+  106 | 
+  107 |   test('loading skeleton shown then replaced with data', async ({ page }) => {
+  108 |     await page.waitForLoadState('networkidle').catch(() => {});
+  109 |     // Just verify page is functional — main may not render if API fails
+  110 |     await expect(page.locator('body')).toBeVisible();
+  111 |   });
+  112 | });
+  113 | 
+  114 | test.describe('Dashboard Navigation', () => {
+  115 |   test.beforeEach(async ({ page }) => {
+  116 |     await setAuthToken(page, token, userData);
+  117 |     await page.goto('/dashboard');
+  118 |     // Backup set in case addInitScript didn't fire
+  119 |     await page.evaluate(({ t, u }) => {
+  120 |       if (!localStorage.getItem('mindguard_token')) {
+  121 |         localStorage.setItem('mindguard_token', t);
+  122 |         localStorage.setItem('mindguard_user', JSON.stringify(u));
+  123 |       }
+  124 |     }, { t: token, u: userData });
+  125 |     await page.waitForLoadState('networkidle').catch(() => {});
+  126 |   });
+  127 | 
+  128 |   test('navbar is visible', async ({ page }) => {
+  129 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  130 |     // header element from Navbar component
+  131 |     const header = page.locator('header').first();
+  132 |     await expect(header).toBeVisible({ timeout: 10000 });
+  133 |   });
+  134 | 
+  135 |   test('notification bell visible', async ({ page }) => {
+  136 |     // Set desktop viewport — bell is hidden on mobile (lg:hidden equivalent)
+  137 |     await page.setViewportSize({ width: 1280, height: 800 });
+  138 |     await page.goto('/dashboard');
+  139 |     await page.waitForLoadState('networkidle').catch(() => {});
+  140 |     // Bell is a link to /notifications in the navbar (desktop only)
+  141 |     const bell = page.locator('a[href="/notifications"]').first();
+  142 |     await expect(bell).toBeVisible({ timeout: 8000 });
+  143 |   });
   144 | 
+  145 |   test('settings link works', async ({ page }) => {
+  146 |     const settingsLink = page.locator('a[href="/settings"]').first();
+  147 |     if (await settingsLink.isVisible()) {
+  148 |       await settingsLink.click();
+  149 |       await expect(page).toHaveURL(/settings/);
+  150 |     }
+  151 |   });
+  152 | });
+  153 | 
 ```

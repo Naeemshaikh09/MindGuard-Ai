@@ -24,13 +24,15 @@ test.describe('Patient Dashboard', () => {
   test.beforeEach(async ({ page }) => {
     await setAuthToken(page, token, userData);
     await page.goto('/dashboard');
-    // Backup: also set via evaluate in case addInitScript didn't run
+    // Backup: set token via evaluate after navigation
     await page.evaluate(({ t, u }) => {
-      if (!localStorage.getItem('mindguard_token')) {
-        localStorage.setItem('mindguard_token', t);
-        localStorage.setItem('mindguard_user', JSON.stringify(u));
-      }
+      localStorage.setItem('mindguard_token', t);
+      localStorage.setItem('mindguard_user', JSON.stringify(u));
     }, { t: token, u: userData });
+    // If redirected to login, reload dashboard now that token is set
+    if (!page.url().includes('/dashboard')) {
+      await page.goto('/dashboard');
+    }
     await page.waitForLoadState('networkidle').catch(() => {});
   });
 
@@ -115,13 +117,15 @@ test.describe('Dashboard Navigation', () => {
   test.beforeEach(async ({ page }) => {
     await setAuthToken(page, token, userData);
     await page.goto('/dashboard');
-    // Backup set in case addInitScript didn't fire
+    // Backup: set token via evaluate after navigation
     await page.evaluate(({ t, u }) => {
-      if (!localStorage.getItem('mindguard_token')) {
-        localStorage.setItem('mindguard_token', t);
-        localStorage.setItem('mindguard_user', JSON.stringify(u));
-      }
+      localStorage.setItem('mindguard_token', t);
+      localStorage.setItem('mindguard_user', JSON.stringify(u));
     }, { t: token, u: userData });
+    // If redirected to login, reload dashboard now that token is set
+    if (!page.url().includes('/dashboard')) {
+      await page.goto('/dashboard');
+    }
     await page.waitForLoadState('networkidle').catch(() => {});
   });
 
