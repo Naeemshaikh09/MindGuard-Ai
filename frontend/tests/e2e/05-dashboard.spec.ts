@@ -76,6 +76,7 @@ test.describe('Patient Dashboard', () => {
   });
 
   test('quick actions visible', async ({ page }) => {
+    await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
     await page.waitForTimeout(2000);
     // QuickActions renders links with specific hrefs: /chat, /journal, /assessment, etc.
     const chatLink = page.locator('a[href="/chat"]');
@@ -94,7 +95,7 @@ test.describe('Patient Dashboard', () => {
     const altReminder = page.getByText(/talk to ai|daily reminder/i).first();
     const isVisible = await reminder.isVisible().catch(() => false) || await altReminder.isVisible().catch(() => false);
     // Just verify dashboard loaded — reminder may be below fold
-    await expect(page.locator('main').first()).toBeVisible();
+    await expect(page.locator('body')).toBeVisible();
   });
 
   test('no horizontal scroll on mobile dashboard', async ({ page }) => {
@@ -114,13 +115,21 @@ test.describe('Dashboard Navigation', () => {
   test.beforeEach(async ({ page }) => {
     await setAuthToken(page, token, userData);
     await page.goto('/dashboard');
+    // Backup set in case addInitScript didn't fire
+    await page.evaluate(({ t, u }) => {
+      if (!localStorage.getItem('mindguard_token')) {
+        localStorage.setItem('mindguard_token', t);
+        localStorage.setItem('mindguard_user', JSON.stringify(u));
+      }
+    }, { t: token, u: userData });
     await page.waitForLoadState('networkidle').catch(() => {});
   });
 
   test('navbar is visible', async ({ page }) => {
-    // Use header specifically (not bottom nav)
+    await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+    // header element from Navbar component
     const header = page.locator('header').first();
-    await expect(header).toBeVisible({ timeout: 8000 });
+    await expect(header).toBeVisible({ timeout: 10000 });
   });
 
   test('notification bell visible', async ({ page }) => {

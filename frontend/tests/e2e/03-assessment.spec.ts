@@ -34,7 +34,14 @@ test.describe('Assessment Page', () => {
   });
 
   test('PHQ-9 questions visible', async ({ page }) => {
+    await expect(page).toHaveURL(/assessment/, { timeout: 10000 });
     await page.waitForTimeout(1000);
+    // Assessment starts at intro stage — click Start to see questions
+    const startBtn = page.getByRole('button', { name: /start|begin/i }).first();
+    if (await startBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await startBtn.click();
+      await page.waitForTimeout(500);
+    }
     const hasAssessment = await page.getByText(/PHQ|interest|pleasure|depressed|hopeless|feeling|bothered/i).count() > 0;
     expect(hasAssessment).toBe(true);
   });

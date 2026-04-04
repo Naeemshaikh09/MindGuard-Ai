@@ -16,7 +16,18 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       const token = getToken();
       if (!token && !redirected.current) {
         redirected.current = true;
-        router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+        // Use window.location as a guaranteed fallback in case router isn't ready
+        try {
+          router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+        } catch {
+          window.location.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+        }
+        // Also force via window.location after a short delay if router didn't navigate
+        setTimeout(() => {
+          if (!window.location.pathname.includes('/login')) {
+            window.location.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+          }
+        }, 500);
       } else if (token) {
         setReady(true);
       }
