@@ -124,9 +124,12 @@ describe('Assessment API', () => {
     expect(Array.isArray(res.body.data.assessments)).toBe(true);
   });
 
-  test('GET /api/assessment/questions — returns questions', async () => {
-    const res = await request(BASE_URL).get('/api/assessment/questions?type=PHQ9');
+  test('GET /api/assessment/questions — returns questions (path param)', async () => {
+    // Route is /api/assessment/questions/:type not ?type=
+    const res = await request(BASE_URL).get('/api/assessment/questions/PHQ9')
+      .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
+    expect(res.body.data.questions.length).toBe(9);
   });
 });
 
@@ -139,10 +142,11 @@ describe('Mood API', () => {
     expect([200, 201]).toContain(res.status);
   });
 
-  test('GET /api/mood/history — returns array', async () => {
-    const res = await request(BASE_URL).get('/api/mood/history')
+  test('GET /api/mood/week — returns weekly trend', async () => {
+    const res = await request(BASE_URL).get('/api/mood/week')
       .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
+    expect(res.body.data).toHaveProperty('weeklyTrend');
   });
 });
 
@@ -181,7 +185,7 @@ describe('Response Format Consistency', () => {
   const AUTH_ROUTES = [
     { method: 'get', path: '/api/auth/me' },
     { method: 'get', path: '/api/analytics/dashboard' },
-    { method: 'get', path: '/api/mood/history' },
+    { method: 'get', path: '/api/mood/week' },
   ];
 
   AUTH_ROUTES.forEach(function(route) {

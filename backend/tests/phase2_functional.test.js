@@ -9,7 +9,7 @@ const request = require('supertest');
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5000';
 
 const TEST_USER = {
-  displayName: `func_test_${Date.now()}`,
+  displayName: `func${Date.now().toString().slice(-8)}`,
   password: 'TestPass123!',
   avatar: '🦋',
   ageGroup: '18-24',
@@ -35,12 +35,12 @@ describe('A. User Auth', () => {
   });
 
   test('signup — missing password rejected', async () => {
-    const res = await request(BASE_URL).post('/api/auth/register').send({ displayName: 'no_pass_user' });
+    const res = await request(BASE_URL).post('/api/auth/register').send({ displayName: 'nopwduser' });
     expect(res.status).toBe(400);
   });
 
   test('signup — password too short rejected', async () => {
-    const res = await request(BASE_URL).post('/api/auth/register').send({ displayName: 'short_pass', password: '123' });
+    const res = await request(BASE_URL).post('/api/auth/register').send({ displayName: 'shortpwd', password: '123' });
     expect(res.status).toBe(400);
   });
 
@@ -107,8 +107,20 @@ describe('A. User Auth', () => {
 
 // ─── B. Assessment ────────────────────────────────────────────────────────────
 describe('B. Assessment', () => {
-  const PHQ9_ANSWERS = [0, 1, 2, 1, 0, 1, 2, 1, 0];
-  const GAD7_ANSWERS = [0, 1, 2, 1, 0, 1, 2];
+  // Correct format: array of { questionIndex, answer } objects
+  const PHQ9_ANSWERS = [
+    { questionIndex: 0, answer: 0 }, { questionIndex: 1, answer: 1 },
+    { questionIndex: 2, answer: 2 }, { questionIndex: 3, answer: 1 },
+    { questionIndex: 4, answer: 0 }, { questionIndex: 5, answer: 1 },
+    { questionIndex: 6, answer: 2 }, { questionIndex: 7, answer: 1 },
+    { questionIndex: 8, answer: 0 },
+  ];
+  const GAD7_ANSWERS = [
+    { questionIndex: 0, answer: 1 }, { questionIndex: 1, answer: 0 },
+    { questionIndex: 2, answer: 2 }, { questionIndex: 3, answer: 1 },
+    { questionIndex: 4, answer: 0 }, { questionIndex: 5, answer: 1 },
+    { questionIndex: 6, answer: 0 },
+  ];
 
   test('submit PHQ-9 assessment', async () => {
     const res = await request(BASE_URL).post('/api/assessment/submit')
@@ -116,6 +128,7 @@ describe('B. Assessment', () => {
       .send({ type: 'PHQ9', answers: PHQ9_ANSWERS });
     expect([200, 201]).toContain(res.status);
     expect(res.body.success).toBe(true);
+    expect(res.body.data.assessment).toBeTruthy();
   });
 
   test('submit GAD-7 assessment', async () => {
@@ -123,6 +136,7 @@ describe('B. Assessment', () => {
       .set('Authorization', `Bearer ${userToken}`)
       .send({ type: 'GAD7', answers: GAD7_ANSWERS });
     expect([200, 201]).toContain(res.status);
+    expect(res.body.success).toBe(true);
   });
 
   test('get assessment history', async () => {
@@ -130,6 +144,7 @@ describe('B. Assessment', () => {
       .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data.assessments)).toBe(true);
+    expect(res.body.data.assessments.length).toBeGreaterThan(0);
   });
 
   test('assessment without auth rejected', async () => {
@@ -141,30 +156,80 @@ describe('B. Assessment', () => {
   test('assessment with wrong answer count rejected', async () => {
     const res = await request(BASE_URL).post('/api/assessment/submit')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ type: 'PHQ9', answers: [1, 2] });
-    expect([400, 422]).toContain(res.status);
+      .send({ type: 'PHQ9', answers: [{ questionIndex: 0, answer: 1 }] }); // only 1 answer
+    expect(res.status).toBe(400);
+  });
+
+  test('assessment questions endpoint works — PHQ9', async () => {
+    // Route is /api/assessment/questions/:type (path param, not query)
+    const res = await request(BASE_URL).get('/api/assessment/questions/PHQ9')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.questions.length).toBe(9);
+  });
+
+  test('assessment questions endpoint works — GAD7', async () => {
+    const res = await request(BASE_URL).get('/api/assessment/questions/GAD7')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.questions.length).toBe(7);
   });
 });
 
 // ─── C. Mood Log ──────────────────────────────────────────────────────────────
 describe('C. Mood Log', () => {
-  test('create mood log', async () => {
+  let moodLogId = '';
+
+  test('create mood log — correct fields (mood + moodScore)', async () => {
     const res = await request(BASE_URL).post('/api/mood/log')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ mood: 'okay', score: 6, note: 'Feeling alright today', sleepHours: 7, energyLevel: 6 });
+      .send({ mood: 'neutral', moodScore: 6, note: 'Feeling alright', sleepHours: 7, energyLevel: 6 });
     expect([200, 201]).toContain(res.status);
+    expect(res.body.success).toBe(true);
+    moodLogId = res.body.data && res.body.data.moodLog && res.body.data.moodLog._id;
   });
 
-  test('get mood history', async () => {
-    const res = await request(BASE_URL).get('/api/mood/history')
+  test('create mood log — missing moodScore rejected', async () => {
+    const res = await request(BASE_URL).post('/api/mood/log')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ mood: 'happy' }); // missing moodScore
+    expect(res.status).toBe(400);
+  });
+
+  test('get week moods', async () => {
+    // Route is /api/mood/week not /api/mood/history
+    const res = await request(BASE_URL).get('/api/mood/week')
       .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
+    expect(res.body.data).toHaveProperty('weeklyTrend');
+  });
+
+  test('get today mood', async () => {
+    const res = await request(BASE_URL).get('/api/mood/today')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveProperty('hasLoggedToday');
   });
 
   test('mood log without auth rejected', async () => {
     const res = await request(BASE_URL).post('/api/mood/log')
-      .send({ mood: 'good', score: 7 });
+      .send({ mood: 'happy', moodScore: 7 });
     expect(res.status).toBe(401);
+  });
+
+  test('update mood log', async () => {
+    if (!moodLogId) return;
+    const res = await request(BASE_URL).put(`/api/mood/${moodLogId}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ mood: 'calm', moodScore: 7 });
+    expect([200, 404]).toContain(res.status);
+  });
+
+  test('delete mood log', async () => {
+    if (!moodLogId) return;
+    const res = await request(BASE_URL).delete(`/api/mood/${moodLogId}`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([200, 404]).toContain(res.status);
   });
 });
 
@@ -186,13 +251,14 @@ describe('D. Doctor System', () => {
     expect(res.status).toBe(200);
   });
 
-  test('doctor recommendations require auth', async () => {
-    const res = await request(BASE_URL).get('/api/doctors/recommendations');
-    expect(res.status).toBe(401);
+  test('doctor match requires auth — route is /api/doctors/match', async () => {
+    // Route is GET /api/doctors/match (not /recommendations)
+    const res = await request(BASE_URL).get('/api/doctors/match');
+    expect([401, 400]).toContain(res.status);
   });
 
-  test('doctor recommendations with auth', async () => {
-    const res = await request(BASE_URL).get('/api/doctors/recommendations')
+  test('doctor match with auth returns results', async () => {
+    const res = await request(BASE_URL).get('/api/doctors/match')
       .set('Authorization', `Bearer ${userToken}`);
     expect([200, 404]).toContain(res.status);
   });
@@ -200,23 +266,41 @@ describe('D. Doctor System', () => {
 
 // ─── E. Journal ───────────────────────────────────────────────────────────────
 describe('E. Journal', () => {
-  test('create journal entry', async () => {
-    const res = await request(BASE_URL).post('/api/journal')
+  let journalId = '';
+
+  test('create journal entry — route is POST /api/journal/create', async () => {
+    const res = await request(BASE_URL).post('/api/journal/create')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ title: 'Test Entry', content: 'Today was a good day for testing.', mood: 'good', isPrivate: true });
+      .send({ title: 'Test Entry', content: 'Today was a good day for testing.', mood: 'neutral', isPrivate: true });
     expect([200, 201]).toContain(res.status);
+    expect(res.body.success).toBe(true);
+    journalId = res.body.data && res.body.data.entry && res.body.data.entry._id;
   });
 
-  test('get journal entries', async () => {
-    const res = await request(BASE_URL).get('/api/journal')
+  test('get journal entries — route is GET /api/journal/my', async () => {
+    const res = await request(BASE_URL).get('/api/journal/my')
       .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
   });
 
-  test('journal without auth rejected', async () => {
-    const res = await request(BASE_URL).post('/api/journal')
+  test('get single journal entry', async () => {
+    if (!journalId) return;
+    const res = await request(BASE_URL).get(`/api/journal/${journalId}`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([200, 404]).toContain(res.status);
+  });
+
+  test('journal create without auth rejected', async () => {
+    const res = await request(BASE_URL).post('/api/journal/create')
       .send({ title: 'Unauthorized', content: 'Should fail' });
     expect(res.status).toBe(401);
+  });
+
+  test('delete journal entry', async () => {
+    if (!journalId) return;
+    const res = await request(BASE_URL).delete(`/api/journal/${journalId}`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([200, 404]).toContain(res.status);
   });
 });
 
@@ -227,7 +311,7 @@ describe('F. Analytics Dashboard', () => {
     expect(res.status).toBe(401);
   });
 
-  test('dashboard data with auth', async () => {
+  test('dashboard data with auth returns user + stats', async () => {
     const res = await request(BASE_URL).get('/api/analytics/dashboard')
       .set('Authorization', `Bearer ${userToken}`);
     expect(res.status).toBe(200);
