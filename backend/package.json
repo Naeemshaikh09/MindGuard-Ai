@@ -21,7 +21,10 @@
   "jest": {
     "testEnvironment": "node",
     "testTimeout": 30000,
-    "verbose": true
+    "verbose": true,
+    "testPathIgnorePatterns": [],
+    "globalSetup": null,
+    "setupFiles": []
   },
   "keywords": [],
   "author": "",

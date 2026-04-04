@@ -2,18 +2,28 @@
  * Phase 5 — Database Testing
  * PDF: "Production me data consistency bahut important hoti hai."
  * Tests: Data integrity, relationships, orphan records, index performance
+ * Run: npm run test:phase5 (from backend/ directory, no server needed)
  */
 
+// Load env from backend root — Jest runs from backend/ so .env is in parent of tests/
+require('dotenv').config();
+
 const mongoose = require('mongoose');
-require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+
+// Support both MONGODB_URI and MONGO_URI
+const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
 
 let User, Assessment, MoodLog, JournalEntry, Booking, Doctor;
 
 beforeAll(async () => {
+  if (!MONGO_URI) {
+    throw new Error(
+      'MongoDB URI not found. Make sure MONGODB_URI is set in backend/.env\n' +
+      'Current env keys: ' + Object.keys(process.env).filter(k => k.includes('MONGO')).join(', ')
+    );
+  }
   if (mongoose.connection.readyState === 0) {
-    await mongoose.connect(process.env.MONGO_URI, {
-      serverSelectionTimeoutMS: 10000,
-    });
+    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 15000 });
   }
   User = require('../models/User');
   Assessment = require('../models/Assessment');
@@ -21,10 +31,12 @@ beforeAll(async () => {
   JournalEntry = require('../models/JournalEntry');
   Booking = require('../models/Booking');
   Doctor = require('../models/Doctor');
-});
+}, 20000);
 
 afterAll(async () => {
-  await mongoose.disconnect();
+  if (mongoose.connection.readyState !== 0) {
+    await mongoose.disconnect();
+  }
 });
 
 // ─── Data Integrity ───────────────────────────────────────────────────────────
@@ -32,41 +44,50 @@ describe('Data Integrity', () => {
   let testUserId;
 
   beforeAll(async () => {
+    const ts = Date.now().toString().slice(-6); // last 6 digits only
     const user = await User.create({
-      displayName: `db_test_${Date.now()}`,
+      displayName: `dbt${ts}`,
       password: 'TestPass123!',
-      avatar: '🧪',
+      avatar: '🦋',
       ageGroup: '18-24',
       gender: 'prefer_not_to_say',
     });
     testUserId = user._id;
-  });
+  }, 15000);
 
   afterAll(async () => {
+    if (!testUserId) return;
     await User.findByIdAndDelete(testUserId);
     await Assessment.deleteMany({ userId: testUserId });
     await MoodLog.deleteMany({ userId: testUserId });
     await JournalEntry.deleteMany({ userId: testUserId });
-  });
+  }, 15000);
 
   test('assessment saved with correct userId reference', async () => {
     const assessment = await Assessment.create({
       userId: testUserId,
       type: 'PHQ9',
-      answers: [0, 1, 2, 1, 0, 1, 2, 1, 0],
-      score: 9,
+      answers: [
+        { questionIndex: 0, answer: 0 }, { questionIndex: 1, answer: 1 },
+        { questionIndex: 2, answer: 2 }, { questionIndex: 3, answer: 1 },
+        { questionIndex: 4, answer: 0 }, { questionIndex: 5, answer: 1 },
+        { questionIndex: 6, answer: 2 }, { questionIndex: 7, answer: 1 },
+        { questionIndex: 8, answer: 0 },
+      ],
+      totalScore: 8,
       severity: 'mild',
+      riskLevel: 'low',
     });
     expect(assessment.userId.toString()).toBe(testUserId.toString());
     expect(assessment.type).toBe('PHQ9');
-    expect(assessment.score).toBe(9);
+    expect(assessment.totalScore).toBe(8);
   });
 
   test('mood log linked to correct user', async () => {
     const log = await MoodLog.create({
       userId: testUserId,
-      mood: 'okay',
-      score: 6,
+      mood: 'neutral',
+      moodScore: 6,
       sleepHours: 7,
       energyLevel: 6,
     });
@@ -78,7 +99,7 @@ describe('Data Integrity', () => {
       userId: testUserId,
       title: 'Test Entry',
       content: 'Test content for database testing',
-      mood: 'good',
+      mood: 'neutral',
       isPrivate: true,
     });
     expect(entry.userId.toString()).toBe(testUserId.toString());
@@ -104,42 +125,51 @@ describe('Data Integrity', () => {
 describe('Index Performance', () => {
   test('User model has displayName index', async () => {
     const indexes = await User.collection.indexes();
-    const hasIndex = indexes.some(idx => idx.key && idx.key.displayName !== undefined);
+    const hasIndex = indexes.some(function(idx) {
+      return idx.key && idx.key.displayName !== undefined;
+    });
     expect(hasIndex).toBe(true);
   });
 
   test('Assessment model has userId index', async () => {
     const indexes = await Assessment.collection.indexes();
-    const hasIndex = indexes.some(idx => idx.key && idx.key.userId !== undefined);
+    const hasIndex = indexes.some(function(idx) {
+      return idx.key && idx.key.userId !== undefined;
+    });
     expect(hasIndex).toBe(true);
   });
 
   test('MoodLog model has userId index', async () => {
     const indexes = await MoodLog.collection.indexes();
-    const hasIndex = indexes.some(idx => idx.key && idx.key.userId !== undefined);
+    const hasIndex = indexes.some(function(idx) {
+      return idx.key && idx.key.userId !== undefined;
+    });
     expect(hasIndex).toBe(true);
   });
 
   test('Booking model has status+date compound index', async () => {
     const indexes = await Booking.collection.indexes();
-    const hasIndex = indexes.some(idx => idx.key && idx.key.status !== undefined && idx.key.date !== undefined);
+    const hasIndex = indexes.some(function(idx) {
+      return idx.key && idx.key.status !== undefined && idx.key.date !== undefined;
+    });
     expect(hasIndex).toBe(true);
   });
 });
 
 // ─── Orphan Record Prevention ─────────────────────────────────────────────────
 describe('Orphan Record Prevention', () => {
-  test('assessments can be queried by userId', async () => {
+  test('assessments query by fake userId returns empty array', async () => {
     const fakeId = new mongoose.Types.ObjectId();
     const assessments = await Assessment.find({ userId: fakeId });
     expect(Array.isArray(assessments)).toBe(true);
     expect(assessments.length).toBe(0);
   });
 
-  test('mood logs can be queried by userId', async () => {
+  test('mood logs query by fake userId returns empty array', async () => {
     const fakeId = new mongoose.Types.ObjectId();
     const logs = await MoodLog.find({ userId: fakeId });
     expect(Array.isArray(logs)).toBe(true);
+    expect(logs.length).toBe(0);
   });
 });
 
@@ -147,7 +177,7 @@ describe('Orphan Record Prevention', () => {
 describe('Doctor Verification State', () => {
   test('only verified doctors returned in public listing', async () => {
     const doctors = await Doctor.find({ isVerified: true }).limit(10);
-    doctors.forEach(doc => {
+    doctors.forEach(function(doc) {
       expect(doc.isVerified).toBe(true);
     });
   });
@@ -156,7 +186,7 @@ describe('Doctor Verification State', () => {
 // ─── Model Validation ─────────────────────────────────────────────────────────
 describe('Model Validation', () => {
   test('User requires displayName', async () => {
-    let threw = false;
+    var threw = false;
     try {
       await User.create({ password: 'test123' });
     } catch (err) {
@@ -167,9 +197,15 @@ describe('Model Validation', () => {
   });
 
   test('Assessment requires userId and type', async () => {
-    let threw = false;
+    var threw = false;
     try {
-      await Assessment.create({ answers: [1, 2, 3], score: 6 });
+      // Missing userId — should fail validation
+      await Assessment.create({
+        type: 'PHQ9',
+        totalScore: 6,
+        severity: 'mild',
+        riskLevel: 'low',
+      });
     } catch (err) {
       threw = true;
       expect(err.name).toBe('ValidationError');
