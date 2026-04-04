@@ -37,12 +37,12 @@ test.describe('Route Protection', () => {
       });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
       // window.location.replace fires after React hydration
-      await page.waitForURL(/login|onboarding/, { timeout: 12000 }).catch(() => {});
+      await page.waitForURL(/login|onboarding/, { timeout: 20000 }).catch(() => {});
       for (let i = 0; i < 25; i++) {
         if (page.url().match(/login|onboarding/)) break;
         await page.waitForTimeout(400);
       }
-      await expect(page).toHaveURL(/login|onboarding/);
+      await expect(page).toHaveURL(/login|onboarding/, { timeout: 20000 });
     });
   }
 

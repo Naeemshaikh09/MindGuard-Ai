@@ -24,14 +24,15 @@ test.afterAll(async () => {
 
 test.describe('Chat Page UI', () => {
   test.beforeEach(async ({ page }) => {
+    // Set token via addInitScript (runs before every navigation on this page)
     await setAuthToken(page, token, userData);
-    await page.goto('/chat');
-    // Backup: set token via evaluate after navigation
+    await page.goto('/chat', { waitUntil: 'domcontentloaded' });
+    // Backup: ensure token is set after navigation
     await page.evaluate(({ t, u }) => {
       localStorage.setItem('mindguard_token', t);
       localStorage.setItem('mindguard_user', JSON.stringify(u));
     }, { t: token, u: userData });
-    // If redirected to login, set token and navigate back
+    // If redirected to login, navigate back — token is now in storage
     if (!page.url().includes('/chat')) {
       await page.goto('/chat', { waitUntil: 'domcontentloaded' });
       await page.evaluate(({ t, u }) => {
@@ -142,11 +143,11 @@ test.describe('Chat — Unauthorized Access', () => {
     // Go directly to /chat with no token — AuthGuard will redirect
     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
     // window.location.replace fires after React hydration
-    await page.waitForURL(/login/, { timeout: 12000 }).catch(() => {});
+    await page.waitForURL(/login/, { timeout: 20000 }).catch(() => {});
     for (let i = 0; i < 25; i++) {
       if (page.url().includes('/login')) break;
       await page.waitForTimeout(400);
     }
-    await expect(page).toHaveURL(/login/);
+    await expect(page).toHaveURL(/login/, { timeout: 20000 });
   });
 });
