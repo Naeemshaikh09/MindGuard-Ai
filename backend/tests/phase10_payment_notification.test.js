@@ -10,9 +10,9 @@ const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5000';
 let userToken = '';
 
 const TEST_USER = {
-  displayName: `pay_test_${Date.now()}`,
+  displayName: `pay${Date.now().toString().slice(-8)}`,
   password: 'PayTest123!',
-  avatar: '💳',
+  avatar: '🌟',
   ageGroup: '25-34',
   gender: 'prefer_not_to_say',
 };

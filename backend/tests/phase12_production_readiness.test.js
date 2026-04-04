@@ -121,9 +121,9 @@ describe('AI Fallback Behavior', () => {
 
   beforeAll(async () => {
     const res = await request(BASE_URL).post('/api/auth/register').send({
-      displayName: `prod_test_${Date.now()}`,
+      displayName: `prod${Date.now().toString().slice(-7)}`,
       password: 'ProdTest123!',
-      avatar: '🚀',
+      avatar: '🌻',
       ageGroup: '18-24',
       gender: 'prefer_not_to_say',
     });

@@ -11,9 +11,9 @@ const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5000';
 let userToken = '';
 
 const TEST_USER = {
-  displayName: `comply_test_${Date.now()}`,
+  displayName: `comply${Date.now().toString().slice(-7)}`,
   password: 'Comply123!',
-  avatar: '🔐',
+  avatar: '🌙',
   ageGroup: '18-24',
   gender: 'prefer_not_to_say',
 };
@@ -59,9 +59,9 @@ describe('Data Deletion — Right to Erasure', () => {
 
   test('account deletion with auth deletes user data', async () => {
     const throwaway = await request(BASE_URL).post('/api/auth/register').send({
-      displayName: `delete_me_${Date.now()}`,
+      displayName: `del${Date.now().toString().slice(-7)}`,
       password: 'Delete123!',
-      avatar: '🗑️',
+      avatar: '🌈',
       ageGroup: '18-24',
       gender: 'prefer_not_to_say',
     });
@@ -96,9 +96,9 @@ describe('Privacy Controls', () => {
     if (!journalId) return;
 
     const otherUser = await request(BASE_URL).post('/api/auth/register').send({
-      displayName: `other_u_${Date.now()}`,
+      displayName: `oth${Date.now().toString().slice(-7)}`,
       password: 'Other123!',
-      avatar: '👤',
+      avatar: '🎭',
       ageGroup: '18-24',
       gender: 'prefer_not_to_say',
     });
