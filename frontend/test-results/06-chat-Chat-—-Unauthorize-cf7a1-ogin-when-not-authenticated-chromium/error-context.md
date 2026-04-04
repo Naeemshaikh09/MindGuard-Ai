@@ -12,10 +12,16 @@
 # Error details
 
 ```
-Error: expect(received).toContain(expected) // indexOf
+Error: expect(page).toHaveURL(expected) failed
 
-Expected substring: "/login"
-Received string:    "http://127.0.0.1:3000/chat"
+Expected pattern: /login/
+Received string:  "http://127.0.0.1:3000/chat"
+Timeout: 5000ms
+
+Call log:
+  - Expect "toHaveURL" with timeout 5000ms
+    9 × unexpected value "http://127.0.0.1:3000/chat"
+
 ```
 
 # Test source
@@ -115,14 +121,14 @@ Received string:    "http://127.0.0.1:3000/chat"
   141 |     });
   142 |     // Go directly to /chat with no token — AuthGuard will redirect
   143 |     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-  144 |     // Wait for React hydration + useEffect (up to 8s)
-  145 |     await page.waitForURL(/login/, { timeout: 8000 }).catch(() => {});
-  146 |     for (let i = 0; i < 20; i++) {
+  144 |     // window.location.replace fires after React hydration
+  145 |     await page.waitForURL(/login/, { timeout: 12000 }).catch(() => {});
+  146 |     for (let i = 0; i < 25; i++) {
   147 |       if (page.url().includes('/login')) break;
   148 |       await page.waitForTimeout(400);
   149 |     }
-> 150 |     expect(page.url()).toContain('/login');
-      |                        ^ Error: expect(received).toContain(expected) // indexOf
+> 150 |     await expect(page).toHaveURL(/login/);
+      |                        ^ Error: expect(page).toHaveURL(expected) failed
   151 |   });
   152 | });
   153 | 

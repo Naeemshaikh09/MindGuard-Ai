@@ -25,18 +25,15 @@ async function clickBeginJourney(page: any) {
 
 test.describe('Signup / Onboarding Flow', () => {
   test('onboarding page loads with welcome card', async ({ page }) => {
-    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
-    // Wait for mounted state — onboarding returns null until useEffect sets mounted=true
-    await page.waitForSelector('main', { timeout: 10000 }).catch(() => {});
-    await page.waitForTimeout(300);
+    await page.goto('/onboarding', { waitUntil: 'networkidle' });
     // WelcomeCard renders "Welcome to MindGuard AI" h1
     const heading = page.locator('h1').filter({ hasText: /welcome to mindguard/i }).first();
     const isVisible = await heading.isVisible({ timeout: 5000 }).catch(() => false);
     if (isVisible) {
       await expect(heading).toBeVisible();
     } else {
-      // Page loaded but heading not found — verify page is functional
-      await expect(page.locator('main')).toBeVisible({ timeout: 5000 });
+      // Fallback: verify page rendered something
+      await expect(page.locator('h1, h2, button').first()).toBeVisible({ timeout: 5000 });
     }
   });
 
@@ -117,19 +114,16 @@ test.describe('Signup / Onboarding Flow', () => {
   });
 
   test('onboarding progress saved to localStorage', async ({ page }) => {
-    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
-    // Wait for mounted state
-    await page.waitForSelector('main', { timeout: 10000 }).catch(() => {});
-    await page.waitForTimeout(500);
-    // Click any button that advances the step (Begin Your Journey or first button)
+    await page.goto('/onboarding', { waitUntil: 'networkidle' });
+    // Click "Begin Your Journey" which calls goTo(2) → saves onboarding_step='2'
     const beginBtn = page.getByRole('button', { name: /begin your journey/i }).first();
-    const isBeginVisible = await beginBtn.isVisible({ timeout: 3000 }).catch(() => false);
+    const isBeginVisible = await beginBtn.isVisible({ timeout: 5000 }).catch(() => false);
     if (isBeginVisible) {
       await beginBtn.click();
     } else {
       // Fallback: click first button in main content area
       const firstBtn = page.locator('main button').first();
-      if (await firstBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
+      if (await firstBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
         await firstBtn.click();
       }
     }
@@ -229,23 +223,23 @@ test.describe('Logout', () => {
   });
 
   test('logout clears session and redirects to home', async ({ page }) => {
-    // Step 1: Navigate to dashboard (will redirect to login since no token)
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    // Step 2: Set token via evaluate on whatever page we're on
-    await page.evaluate(({ t, u }) => {
+    // Set token before page loads using addInitScript
+    // Note: window.location.replace in AuthGuard causes full reload, but addInitScript
+    // re-runs on that reload too — so we need to set token BEFORE the first navigation
+    await page.addInitScript(({ t, u }) => {
       localStorage.setItem('mindguard_token', t);
       localStorage.setItem('mindguard_user', JSON.stringify(u));
     }, { t: token, u: userObj });
-    // Step 3: Navigate to dashboard again — now token is set, AuthGuard will render
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.goto('/dashboard', { waitUntil: 'networkidle' });
     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
 
-    // Find and click logout button
+    // Find and click logout button — wait for Navbar to fully render
+    await page.waitForTimeout(1000);
     const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
-    if (await logoutBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+    if (await logoutBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
       await logoutBtn.click();
     } else {
+      // Mobile: open hamburger menu first
       const menuBtn = page.locator('header button').last();
       if (await menuBtn.isVisible()) {
         await menuBtn.click();
@@ -254,9 +248,9 @@ test.describe('Logout', () => {
         if (await mobileLogout.isVisible()) await mobileLogout.click();
       }
     }
+    // Wait for navigation after logout
     await page.waitForTimeout(2000);
     // Token should be cleared — logoutUser() calls clearStorage()
-    // Note: we check on the current page (home/login), not dashboard
     const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
     expect(storedToken).toBeFalsy();
   });

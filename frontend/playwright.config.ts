@@ -17,23 +17,14 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
 
-  // Start both backend and frontend automatically
-  webServer: [
-    {
-      command: 'npm run dev:test',
-      cwd: '../backend',
-      url: 'http://127.0.0.1:5000/api/health',
-      reuseExistingServer: true,
-      timeout: 120000,
-    },
-    {
-      command: 'npm run dev:test',
-      cwd: '.',
-      url: 'http://127.0.0.1:3000',
-      reuseExistingServer: true,
-      timeout: 120000,
-    },
-  ],
+  // Frontend server — reuse if already running (user starts manually)
+  // Backend must be started manually: cd backend && npm run dev
+  webServer: {
+    command: 'npm run dev:test',
+    url: 'http://127.0.0.1:3000',
+    reuseExistingServer: true,
+    timeout: 120000,
+  },
 
   projects: [
     {

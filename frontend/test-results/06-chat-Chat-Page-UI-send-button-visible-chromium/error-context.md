@@ -172,13 +172,13 @@ Call log:
   141 |     });
   142 |     // Go directly to /chat with no token — AuthGuard will redirect
   143 |     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-  144 |     // Wait for React hydration + useEffect (up to 8s)
-  145 |     await page.waitForURL(/login/, { timeout: 8000 }).catch(() => {});
-  146 |     for (let i = 0; i < 20; i++) {
+  144 |     // window.location.replace fires after React hydration
+  145 |     await page.waitForURL(/login/, { timeout: 12000 }).catch(() => {});
+  146 |     for (let i = 0; i < 25; i++) {
   147 |       if (page.url().includes('/login')) break;
   148 |       await page.waitForTimeout(400);
   149 |     }
-  150 |     expect(page.url()).toContain('/login');
+  150 |     await expect(page).toHaveURL(/login/);
   151 |   });
   152 | });
   153 | 

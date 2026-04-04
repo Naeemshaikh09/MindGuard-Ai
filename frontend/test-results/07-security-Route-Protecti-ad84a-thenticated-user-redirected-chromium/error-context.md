@@ -12,10 +12,16 @@
 # Error details
 
 ```
-Error: expect(received).toMatch(expected)
+Error: expect(page).toHaveURL(expected) failed
 
 Expected pattern: /login|onboarding/
 Received string:  "http://127.0.0.1:3000/journal"
+Timeout: 5000ms
+
+Call log:
+  - Expect "toHaveURL" with timeout 5000ms
+    9 × unexpected value "http://127.0.0.1:3000/journal"
+
 ```
 
 # Page snapshot
@@ -67,113 +73,112 @@ Received string:  "http://127.0.0.1:3000/journal"
   36  |         try { sessionStorage.clear(); } catch(e) {}
   37  |       });
   38  |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-  39  |       // Wait for React hydration + useEffect to fire (up to 8s total)
-  40  |       await page.waitForURL(/login|onboarding/, { timeout: 8000 }).catch(() => {});
-  41  |       // Extra polling for window.location.href navigation
-  42  |       for (let i = 0; i < 20; i++) {
-  43  |         if (page.url().match(/login|onboarding/)) break;
-  44  |         await page.waitForTimeout(400);
-  45  |       }
-> 46  |       expect(page.url()).toMatch(/login|onboarding/);
-      |                          ^ Error: expect(received).toMatch(expected)
-  47  |     });
-  48  |   }
-  49  | 
-  50  |   test('/admin — non-admin user cannot access', async ({ page }) => {
-  51  |     const user = testUser();
-  52  |     const result = await registerViaAPI(user.displayName, user.password);
-  53  |     const token = result.token;
-  54  |     await setAuthToken(page, token, result.user);
-  55  |     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
-  56  |     await page.waitForLoadState('domcontentloaded');
-  57  |     await expect(page.locator('body')).toBeVisible();
-  58  |     await deleteViaAPI(token);
-  59  |   });
-  60  | });
-  61  | 
-  62  | test.describe('XSS Prevention', () => {
-  63  |   let user = testUser();
-  64  |   let token = '';
-  65  | 
-  66  |   test.beforeAll(async () => {
-  67  |     const result = await registerViaAPI(user.displayName, user.password);
-  68  |     token = result.token;
-  69  |   });
-  70  | 
-  71  |   test.afterAll(async () => {
-  72  |     await deleteViaAPI(token);
-  73  |   });
-  74  | 
-  75  |   test('script injection in search field not executed', async ({ page }) => {
-  76  |     const alerts: string[] = [];
-  77  |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
-  78  |     await page.goto('/doctors');
-  79  |     const searchInput = page.locator('input[placeholder*="search" i]').first();
-  80  |     if (await searchInput.isVisible()) {
-  81  |       await searchInput.fill('<img src=x onerror=alert(1)>');
-  82  |       await page.waitForTimeout(1000);
-  83  |       expect(alerts).toHaveLength(0);
-  84  |     }
-  85  |   });
-  86  | 
-  87  |   test('script injection in journal title not executed', async ({ page }) => {
-  88  |     const alerts: string[] = [];
-  89  |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
-  90  |     await setAuthToken(page, token, {});
-  91  |     await page.goto('/journal');
-  92  |     await page.waitForLoadState('networkidle').catch(() => {});
-  93  |     const titleInput = page.locator('input[placeholder*="title" i]').first();
-  94  |     if (await titleInput.isVisible()) {
-  95  |       await titleInput.fill('<script>alert("xss")</script>');
-  96  |       await page.waitForTimeout(1000);
-  97  |       expect(alerts).toHaveLength(0);
-  98  |     }
-  99  |   });
-  100 | 
-  101 |   test('HTML injection in vent/forum not rendered as HTML', async ({ page }) => {
-  102 |     const alerts: string[] = [];
-  103 |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
-  104 |     await setAuthToken(page, token, {});
-  105 |     await page.goto('/vent');
-  106 |     await page.waitForLoadState('networkidle').catch(() => {});
-  107 |     const textarea = page.locator('textarea').first();
-  108 |     if (await textarea.isVisible()) {
-  109 |       await textarea.fill('<b>bold</b><script>alert(1)</script>');
-  110 |       await page.waitForTimeout(1000);
-  111 |       expect(alerts).toHaveLength(0);
-  112 |     }
-  113 |   });
-  114 | });
-  115 | 
-  116 | test.describe('Token Security', () => {
-  117 |   test('token not in URL params', async ({ page }) => {
-  118 |     await page.goto('/login');
-  119 |     expect(page.url()).not.toContain('token=');
-  120 |     expect(page.url()).not.toContain('jwt=');
-  121 |   });
-  122 | 
-  123 |   test('expired token clears and redirects', async ({ page }) => {
-  124 |     await page.addInitScript(() => {
-  125 |       // Set a properly formatted but invalid JWT (will fail backend verification)
-  126 |       localStorage.setItem('mindguard_token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImZha2VpZDEyMzQ1NiIsImlhdCI6MX0.invalid_sig');
-  127 |       localStorage.setItem('mindguard_user', JSON.stringify({ id: 'fakeid123456', displayName: 'test' }));
-  128 |     });
-  129 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-  130 |     // AuthGuard checks token exists (it does), then dashboard tries to fetch data
-  131 |     // The API call fails with 401, which triggers router.push('/login')
-  132 |     await page.waitForURL(/login/, { timeout: 15000 }).catch(() => {});
-  133 |     // Accept either redirect to login OR staying on dashboard (if AuthGuard doesn't validate token)
-  134 |     // The important thing is no crash
-  135 |     await expect(page.locator('body')).toBeVisible();
-  136 |   });
-  137 | 
-  138 |   test('sensitive data not in localStorage unnecessarily', async ({ page }) => {
-  139 |     await page.goto('/');
-  140 |     const storage = await page.evaluate(() => {
-  141 |       const items: Record<string, string> = {};
-  142 |       for (let i = 0; i < localStorage.length; i++) {
-  143 |         const key = localStorage.key(i)!;
-  144 |         items[key] = localStorage.getItem(key)!;
-  145 |       }
-  146 |       return items;
+  39  |       // window.location.replace fires after React hydration
+  40  |       await page.waitForURL(/login|onboarding/, { timeout: 12000 }).catch(() => {});
+  41  |       for (let i = 0; i < 25; i++) {
+  42  |         if (page.url().match(/login|onboarding/)) break;
+  43  |         await page.waitForTimeout(400);
+  44  |       }
+> 45  |       await expect(page).toHaveURL(/login|onboarding/);
+      |                          ^ Error: expect(page).toHaveURL(expected) failed
+  46  |     });
+  47  |   }
+  48  | 
+  49  |   test('/admin — non-admin user cannot access', async ({ page }) => {
+  50  |     const user = testUser();
+  51  |     const result = await registerViaAPI(user.displayName, user.password);
+  52  |     const token = result.token;
+  53  |     await setAuthToken(page, token, result.user);
+  54  |     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+  55  |     await page.waitForLoadState('domcontentloaded');
+  56  |     await expect(page.locator('body')).toBeVisible();
+  57  |     await deleteViaAPI(token);
+  58  |   });
+  59  | });
+  60  | 
+  61  | test.describe('XSS Prevention', () => {
+  62  |   let user = testUser();
+  63  |   let token = '';
+  64  | 
+  65  |   test.beforeAll(async () => {
+  66  |     const result = await registerViaAPI(user.displayName, user.password);
+  67  |     token = result.token;
+  68  |   });
+  69  | 
+  70  |   test.afterAll(async () => {
+  71  |     await deleteViaAPI(token);
+  72  |   });
+  73  | 
+  74  |   test('script injection in search field not executed', async ({ page }) => {
+  75  |     const alerts: string[] = [];
+  76  |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
+  77  |     await page.goto('/doctors');
+  78  |     const searchInput = page.locator('input[placeholder*="search" i]').first();
+  79  |     if (await searchInput.isVisible()) {
+  80  |       await searchInput.fill('<img src=x onerror=alert(1)>');
+  81  |       await page.waitForTimeout(1000);
+  82  |       expect(alerts).toHaveLength(0);
+  83  |     }
+  84  |   });
+  85  | 
+  86  |   test('script injection in journal title not executed', async ({ page }) => {
+  87  |     const alerts: string[] = [];
+  88  |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
+  89  |     await setAuthToken(page, token, {});
+  90  |     await page.goto('/journal');
+  91  |     await page.waitForLoadState('networkidle').catch(() => {});
+  92  |     const titleInput = page.locator('input[placeholder*="title" i]').first();
+  93  |     if (await titleInput.isVisible()) {
+  94  |       await titleInput.fill('<script>alert("xss")</script>');
+  95  |       await page.waitForTimeout(1000);
+  96  |       expect(alerts).toHaveLength(0);
+  97  |     }
+  98  |   });
+  99  | 
+  100 |   test('HTML injection in vent/forum not rendered as HTML', async ({ page }) => {
+  101 |     const alerts: string[] = [];
+  102 |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
+  103 |     await setAuthToken(page, token, {});
+  104 |     await page.goto('/vent');
+  105 |     await page.waitForLoadState('networkidle').catch(() => {});
+  106 |     const textarea = page.locator('textarea').first();
+  107 |     if (await textarea.isVisible()) {
+  108 |       await textarea.fill('<b>bold</b><script>alert(1)</script>');
+  109 |       await page.waitForTimeout(1000);
+  110 |       expect(alerts).toHaveLength(0);
+  111 |     }
+  112 |   });
+  113 | });
+  114 | 
+  115 | test.describe('Token Security', () => {
+  116 |   test('token not in URL params', async ({ page }) => {
+  117 |     await page.goto('/login');
+  118 |     expect(page.url()).not.toContain('token=');
+  119 |     expect(page.url()).not.toContain('jwt=');
+  120 |   });
+  121 | 
+  122 |   test('expired token clears and redirects', async ({ page }) => {
+  123 |     await page.addInitScript(() => {
+  124 |       // Set a properly formatted but invalid JWT (will fail backend verification)
+  125 |       localStorage.setItem('mindguard_token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImZha2VpZDEyMzQ1NiIsImlhdCI6MX0.invalid_sig');
+  126 |       localStorage.setItem('mindguard_user', JSON.stringify({ id: 'fakeid123456', displayName: 'test' }));
+  127 |     });
+  128 |     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  129 |     // AuthGuard checks token exists (it does), then dashboard tries to fetch data
+  130 |     // The API call fails with 401, which triggers router.push('/login')
+  131 |     await page.waitForURL(/login/, { timeout: 15000 }).catch(() => {});
+  132 |     // Accept either redirect to login OR staying on dashboard (if AuthGuard doesn't validate token)
+  133 |     // The important thing is no crash
+  134 |     await expect(page.locator('body')).toBeVisible();
+  135 |   });
+  136 | 
+  137 |   test('sensitive data not in localStorage unnecessarily', async ({ page }) => {
+  138 |     await page.goto('/');
+  139 |     const storage = await page.evaluate(() => {
+  140 |       const items: Record<string, string> = {};
+  141 |       for (let i = 0; i < localStorage.length; i++) {
+  142 |         const key = localStorage.key(i)!;
+  143 |         items[key] = localStorage.getItem(key)!;
+  144 |       }
+  145 |       return items;
 ```

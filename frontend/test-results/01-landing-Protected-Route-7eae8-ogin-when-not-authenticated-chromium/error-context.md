@@ -12,10 +12,16 @@
 # Error details
 
 ```
-Error: expect(received).toBe(expected) // Object.is equality
+Error: expect(page).toHaveURL(expected) failed
 
-Expected: true
-Received: false
+Expected pattern: /login|onboarding/
+Received string:  "http://127.0.0.1:3000/settings"
+Timeout: 5000ms
+
+Call log:
+  - Expect "toHaveURL" with timeout 5000ms
+    9 × unexpected value "http://127.0.0.1:3000/settings"
+
 ```
 
 # Page snapshot
@@ -123,14 +129,14 @@ Received: false
   98  |         try { sessionStorage.clear(); } catch(e) {}
   99  |       });
   100 |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-  101 |       await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
-  102 |       for (let i = 0; i < 25; i++) {
-  103 |         if (page.url().match(/login|onboarding/)) break;
-  104 |         await page.waitForTimeout(400);
-  105 |       }
-  106 |       const url = page.url();
-> 107 |       expect(url.includes('/login') || url.includes('/onboarding')).toBe(true);
-      |                                                                     ^ Error: expect(received).toBe(expected) // Object.is equality
+  101 |       // window.location.replace fires after React hydration (~100-500ms)
+  102 |       await page.waitForURL(/login|onboarding/, { timeout: 12000 }).catch(() => {});
+  103 |       for (let i = 0; i < 25; i++) {
+  104 |         if (page.url().match(/login|onboarding/)) break;
+  105 |         await page.waitForTimeout(400);
+  106 |       }
+> 107 |       await expect(page).toHaveURL(/login|onboarding/);
+      |                          ^ Error: expect(page).toHaveURL(expected) failed
   108 |     });
   109 |   }
   110 | });
