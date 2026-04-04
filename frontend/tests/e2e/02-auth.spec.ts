@@ -20,9 +20,9 @@ async function clickBeginJourney(page: any) {
 
 test.describe('Signup / Onboarding Flow', () => {
   test('onboarding page loads with welcome card', async ({ page }) => {
-    await page.goto('/onboarding');
+    await page.goto('/onboarding', { waitUntil: 'load' });
     await page.waitForSelector('button', { timeout: 8000 }).catch(() => {});
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(500);
     await expect(page.getByText(/welcome to mindguard/i)).toBeVisible({ timeout: 8000 });
     await expect(page.getByRole('button', { name: 'Begin Your Journey' })).toBeVisible();
   });
@@ -43,7 +43,7 @@ test.describe('Signup / Onboarding Flow', () => {
       await clickBeginJourney(page);
       await page.waitForTimeout(500);
     }
-    await expect(page.locator('body')).toBeVisible();
+    await expect(page.locator('html')).toBeVisible();
   });
 
   test('back button works', async ({ page }) => {

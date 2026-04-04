@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  fullyParallel: false, // run sequentially to avoid rate limiting
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: 1,
@@ -14,30 +14,27 @@ export default defineConfig({
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'off',
-    // Simulate Indian mid-range Android
+    // Block service workers so they don't cache pages between tests
+    serviceWorkers: 'block',
     ...devices['Pixel 5'],
   },
 
   projects: [
-    // Desktop Chrome
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
     },
-    // Mobile Android (mid-range)
     {
       name: 'mobile-android',
-      use: { ...devices['Pixel 5'] },
+      use: { ...devices['Pixel 5'], serviceWorkers: 'block' },
     },
-    // Desktop Firefox
     {
       name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
+      use: { ...devices['Desktop Firefox'], serviceWorkers: 'block' },
     },
-    // Desktop Edge
     {
       name: 'edge',
-      use: { ...devices['Desktop Edge'] },
+      use: { ...devices['Desktop Edge'], serviceWorkers: 'block' },
     },
   ],
 });

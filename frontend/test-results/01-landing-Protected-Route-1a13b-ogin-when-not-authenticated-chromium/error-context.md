@@ -6,7 +6,7 @@
 
 # Test info
 
-- Name: 01-landing.spec.ts >> Protected Routes Redirect >> /assessment redirects to login when not authenticated
+- Name: 01-landing.spec.ts >> Protected Routes Redirect >> /dashboard redirects to login when not authenticated
 - Location: tests\e2e\01-landing.spec.ts:94:9
 
 # Error details
@@ -123,12 +123,12 @@ Received: false
   98  |         try { sessionStorage.clear(); } catch(e) {}
   99  |       });
   100 |       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-  101 |       // AuthGuard uses window.location.href — wait for navigation
-  102 |       await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
+  101 |       // AuthGuard uses window.location.href — wait for React hydration + useEffect
+  102 |       await page.waitForURL(/login|onboarding/, { timeout: 8000 }).catch(() => {});
   103 |       // Extra polling in case waitForURL missed it
   104 |       for (let i = 0; i < 20; i++) {
   105 |         if (page.url().match(/login|onboarding/)) break;
-  106 |         await page.waitForTimeout(300);
+  106 |         await page.waitForTimeout(400);
   107 |       }
   108 |       const url = page.url();
 > 109 |       expect(url.includes('/login') || url.includes('/onboarding')).toBe(true);
