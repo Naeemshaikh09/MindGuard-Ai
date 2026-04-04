@@ -1,12 +1,39 @@
 import type { NextConfig } from "next";
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const DAILY_URL = 'https://*.daily.co https://daily.co';
+
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-XSS-Protection", value: "1; mode=block" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=(self)" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(self), microphone=(self), geolocation=(), payment=(self)",
+  },
+  {
+    // CSP: restrict scripts, styles, frames, connections
+    key: "Content-Security-Policy",
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // unsafe-eval needed for Next.js dev
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' https://fonts.gstatic.com",
+      `img-src 'self' data: blob: https://res.cloudinary.com https://*.cloudinary.com`,
+      `connect-src 'self' ${API_URL} wss://localhost:5000 ws://localhost:5000 https://*.daily.co`,
+      `frame-src 'self' ${DAILY_URL}`, // Daily.co video iframe
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join('; '),
+  },
+  // HSTS — only in production
+  ...(process.env.NODE_ENV === 'production' ? [{
+    key: "Strict-Transport-Security",
+    value: "max-age=31536000; includeSubDomains; preload",
+  }] : []),
 ];
 
 const nextConfig: NextConfig = {
@@ -22,7 +49,6 @@ const nextConfig: NextConfig = {
       { source: "/wp-login.php", destination: "/", permanent: false },
     ];
   },
-  // Item 5: Next.js Image optimization — WebP/AVIF conversion, lazy loading
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com" },
