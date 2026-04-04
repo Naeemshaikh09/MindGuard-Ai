@@ -65,7 +65,7 @@ test.describe('Patient Dashboard', () => {
   });
 
   test('stat cards visible', async ({ page }) => {
-    // Wait for data to load
+    await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
     await page.waitForTimeout(2000);
     const cards = page.locator('[class*="card"]');
     const count = await cards.count();

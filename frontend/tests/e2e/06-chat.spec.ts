@@ -137,12 +137,11 @@ test.describe('Chat — Unauthorized Access', () => {
     });
     // Go directly to /chat with no token — AuthGuard will redirect
     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-    // Wait up to 15s for any navigation to login
-    await page.waitForURL(/login/, { timeout: 15000 }).catch(() => {});
-    // Also check via polling in case window.location redirect happened
-    for (let i = 0; i < 10; i++) {
+    // Wait for React hydration + useEffect (up to 8s)
+    await page.waitForURL(/login/, { timeout: 8000 }).catch(() => {});
+    for (let i = 0; i < 20; i++) {
       if (page.url().includes('/login')) break;
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(400);
     }
     expect(page.url()).toContain('/login');
   });

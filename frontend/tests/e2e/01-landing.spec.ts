@@ -98,12 +98,12 @@ test.describe('Protected Routes Redirect', () => {
         try { sessionStorage.clear(); } catch(e) {}
       });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-      // AuthGuard uses window.location.href — wait for navigation
-      await page.waitForURL(/login|onboarding/, { timeout: 15000 }).catch(() => {});
+      // AuthGuard uses window.location.href — wait for React hydration + useEffect
+      await page.waitForURL(/login|onboarding/, { timeout: 8000 }).catch(() => {});
       // Extra polling in case waitForURL missed it
       for (let i = 0; i < 20; i++) {
         if (page.url().match(/login|onboarding/)) break;
-        await page.waitForTimeout(300);
+        await page.waitForTimeout(400);
       }
       const url = page.url();
       expect(url.includes('/login') || url.includes('/onboarding')).toBe(true);

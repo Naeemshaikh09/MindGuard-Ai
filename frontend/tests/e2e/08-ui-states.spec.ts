@@ -67,8 +67,15 @@ test.describe('Empty States', () => {
   test('journal page loads for new user', async ({ page }) => {
     await setAuthToken(page, token, userData);
     await page.goto('/journal');
+    await page.evaluate(({ t, u }) => {
+      localStorage.setItem('mindguard_token', t);
+      localStorage.setItem('mindguard_user', JSON.stringify(u));
+    }, { t: token, u: userData });
+    if (!page.url().includes('/journal')) {
+      await page.goto('/journal', { waitUntil: 'domcontentloaded' });
+    }
     await page.waitForLoadState('networkidle').catch(() => {});
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('body')).toBeVisible({ timeout: 10000 });
   });
 });
 

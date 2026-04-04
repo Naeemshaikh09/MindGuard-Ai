@@ -31,18 +31,17 @@ test.describe('Route Protection', () => {
 
   for (const route of AUTH_ROUTES) {
     test(`${route} — unauthenticated user redirected`, async ({ page }) => {
-      // Use addInitScript to clear storage BEFORE the page loads
       await page.addInitScript(() => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
       });
-      // Go directly to protected route — AuthGuard will redirect via window.location
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-      // Poll for redirect — window.location.replace fires at ~550ms after page load
-      await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
-      for (let i = 0; i < 10; i++) {
+      // Wait for React hydration + useEffect to fire (up to 8s total)
+      await page.waitForURL(/login|onboarding/, { timeout: 8000 }).catch(() => {});
+      // Extra polling for window.location.href navigation
+      for (let i = 0; i < 20; i++) {
         if (page.url().match(/login|onboarding/)) break;
-        await page.waitForTimeout(500);
+        await page.waitForTimeout(400);
       }
       expect(page.url()).toMatch(/login|onboarding/);
     });
