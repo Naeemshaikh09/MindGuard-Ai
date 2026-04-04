@@ -88,9 +88,7 @@ test.describe('Public Routes Accessible', () => {
 });
 
 test.describe('Protected Routes Redirect', () => {
-  // Only test routes with reliable redirect timing
-  // /bookings and /progress have timing variance — tested in 07-security instead
-  const PROTECTED_ROUTES = ['/settings'];
+  const PROTECTED_ROUTES = ['/settings', '/bookings', '/progress'];
 
   for (const route of PROTECTED_ROUTES) {
     test(`${route} redirects to login when not authenticated`, async ({ page }) => {

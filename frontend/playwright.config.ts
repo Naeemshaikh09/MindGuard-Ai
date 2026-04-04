@@ -4,19 +4,26 @@ export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  retries: 0,
   workers: 1,
   timeout: 30000,
   reporter: [['html', { outputFolder: 'playwright-report' }], ['list']],
 
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000',
+    baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'off',
     // Block service workers so they don't cache pages between tests
     serviceWorkers: 'block',
-    ...devices['Pixel 5'],
+  },
+
+  // Automatically start a clean test server — no stale chunks, no turbopack, SW disabled
+  webServer: {
+    command: 'npm run dev:test',
+    url: 'http://localhost:3000',
+    reuseExistingServer: true, // reuse if already running (user starts manually)
+    timeout: 120000,
   },
 
   projects: [

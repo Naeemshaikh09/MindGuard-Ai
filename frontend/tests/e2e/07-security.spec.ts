@@ -27,7 +27,7 @@ test.describe('Security Headers', () => {
 });
 
 test.describe('Route Protection', () => {
-  const AUTH_ROUTES = ['/dashboard', '/bookings', '/progress', '/journal'];
+  const AUTH_ROUTES = ['/dashboard', '/chat', '/bookings', '/progress', '/journal'];
 
   for (const route of AUTH_ROUTES) {
     test(`${route} — unauthenticated user redirected`, async ({ page }) => {
