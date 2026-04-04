@@ -12,8 +12,9 @@ let token = '';
 let userData = {};
 
 test.beforeAll(async () => {
-  token = await registerViaAPI(user.displayName, user.password);
-  userData = { id: 'test', displayName: user.displayName, avatar: '🦋' };
+  const result = await registerViaAPI(user.displayName, user.password);
+  token = result.token;
+  userData = result.user;
 });
 
 test.afterAll(async () => {

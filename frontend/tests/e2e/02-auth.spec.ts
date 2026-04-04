@@ -87,9 +87,15 @@ test.describe('Signup / Onboarding Flow', () => {
   test('onboarding progress saved to localStorage', async ({ page }) => {
     await page.goto('/onboarding');
     await page.waitForLoadState('domcontentloaded');
-    await page.getByRole('button', { name: /begin|start|next/i }).first().click();
-    // Wait for localStorage to be written (goTo saves step)
-    await page.waitForTimeout(1000);
+    // Click "Begin Your Journey" specifically (not "Get Started" in navbar)
+    const beginBtn = page.getByRole('button', { name: /begin your journey/i }).first();
+    if (await beginBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await beginBtn.click();
+    } else {
+      await page.getByRole('button', { name: /begin|start/i }).first().click();
+    }
+    // Wait for React state update and localStorage write
+    await page.waitForTimeout(2000);
     const step = await page.evaluate(() => localStorage.getItem('onboarding_step'));
     expect(step).toBeTruthy();
   });

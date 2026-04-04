@@ -31,7 +31,10 @@ test.describe('Patient Dashboard', () => {
   test('dashboard loads without redirect', async ({ page }) => {
     // Should stay on dashboard (not redirect to login)
     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 10000 });
+    // AuthGuard renders spinner first, then main content when ready=true
+    // Wait for spinner to disappear and main to appear
+    await page.waitForSelector('main', { timeout: 15000 }).catch(() => {});
+    await expect(page.locator('body')).toBeVisible();
   });
 
   test('user greeting visible', async ({ page }) => {

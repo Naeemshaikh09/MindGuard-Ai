@@ -31,7 +31,6 @@ Received: false
 # Test source
 
 ```ts
-  27  |   });
   28  | 
   29  |   test('stats row visible', async ({ page }) => {
   30  |     await page.waitForLoadState('networkidle').catch(() => {});
@@ -79,18 +78,18 @@ Received: false
   72  |   });
   73  | 
   74  |   test('dark mode toggle works', async ({ page }) => {
-  75  |     // Find dark mode toggle button
-  76  |     const toggle = page.locator('button[aria-label*="mode" i], button[title*="mode" i]').first();
-  77  |     if (await toggle.isVisible({ timeout: 3000 }).catch(() => false)) {
-  78  |       await toggle.click();
-  79  |       await page.waitForTimeout(300);
-  80  |       // Check dark class or CSS variable changed
-  81  |       const html = page.locator('html');
-  82  |       const className = await html.getAttribute('class') || '';
-  83  |       const style = await html.getAttribute('style') || '';
-  84  |       // Either dark class or color-scheme changed
-  85  |       const isDark = className.includes('dark') || style.includes('dark');
-  86  |       // Just verify no crash
+  75  |     // Dismiss any overlay first (LanguageSelector modal may be blocking)
+  76  |     await page.waitForLoadState('networkidle').catch(() => {});
+  77  |     await page.waitForTimeout(500);
+  78  |     // Close any modal by pressing Escape
+  79  |     await page.keyboard.press('Escape');
+  80  |     await page.waitForTimeout(200);
+  81  | 
+  82  |     const toggle = page.locator('button[aria-label*="mode" i], button[title*="mode" i]').first();
+  83  |     if (await toggle.isVisible({ timeout: 3000 }).catch(() => false)) {
+  84  |       // Force click to bypass overlay
+  85  |       await toggle.click({ force: true });
+  86  |       await page.waitForTimeout(300);
   87  |       await expect(page.locator('body')).toBeVisible();
   88  |     }
   89  |   });
@@ -122,19 +121,20 @@ Received: false
   115 | 
   116 |   for (const route of PROTECTED_ROUTES) {
   117 |     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
-  118 |       // Clear storage
-  119 |       await page.addInitScript(() => {
-  120 |         localStorage.clear();
-  121 |         sessionStorage.clear();
-  122 |       });
-  123 |       await page.goto(route, { timeout: 15000 });
-  124 |       await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
-  125 |       const url = page.url();
-  126 |       const isRedirected = url.includes('/login') || url.includes('/onboarding');
-> 127 |       expect(isRedirected).toBe(true);
+  118 |       await page.addInitScript(() => {
+  119 |         localStorage.clear();
+  120 |         sessionStorage.clear();
+  121 |       });
+  122 |       await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
+  123 |       // AuthGuard has 50ms delay before redirect — wait for it
+  124 |       await page.waitForTimeout(500);
+  125 |       await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
+  126 |       const url = page.url();
+  127 |       const isRedirected = url.includes('/login') || url.includes('/onboarding');
+> 128 |       expect(isRedirected).toBe(true);
       |                            ^ Error: expect(received).toBe(expected) // Object.is equality
-  128 |     });
-  129 |   }
-  130 | });
-  131 | 
+  129 |     });
+  130 |   }
+  131 | });
+  132 | 
 ```

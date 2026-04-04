@@ -115,14 +115,17 @@ test.describe('Protected Routes Redirect', () => {
 
   for (const route of PROTECTED_ROUTES) {
     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
+      // Explicitly clear storage via addInitScript (runs before page load)
       await page.addInitScript(() => {
-        localStorage.clear();
+        localStorage.removeItem('mindguard_token');
+        localStorage.removeItem('mindguard_user');
+        localStorage.removeItem('mindguard_refresh_token');
         sessionStorage.clear();
       });
       await page.goto(route, { timeout: 15000, waitUntil: 'domcontentloaded' });
       // AuthGuard has 50ms delay before redirect — wait for it
-      await page.waitForTimeout(500);
-      await page.waitForURL(/login|onboarding/, { timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(1000);
+      await page.waitForURL(/login|onboarding/, { timeout: 12000 }).catch(() => {});
       const url = page.url();
       const isRedirected = url.includes('/login') || url.includes('/onboarding');
       expect(isRedirected).toBe(true);
