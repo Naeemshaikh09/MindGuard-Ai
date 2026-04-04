@@ -1,19 +1,8 @@
 {
-  "status": "failed",
+  "status": "interrupted",
   "failedTests": [
     "c6d9a8e5b4c3be54e58a-39ed96bf7f5230be7b9a",
     "c6d9a8e5b4c3be54e58a-254b435008b0f4c0f2f8",
-    "c6d9a8e5b4c3be54e58a-52b689640f7c6b2abedc",
-    "42ee48a5561f1ffbe298-7946660f9389829be111",
-    "42ee48a5561f1ffbe298-43be541a4d11b74d5449",
-    "42ee48a5561f1ffbe298-b3db8de23d66b4fbee70",
-    "ef208a0d7fcbc8a3dd5f-471c32666fa54d1aca0f",
-    "ef208a0d7fcbc8a3dd5f-974ff14dfe1585dac465",
-    "ef208a0d7fcbc8a3dd5f-ac0cb342f93635fa8998",
-    "2758f7831d417d59cdcf-4f22b107a99eb221137c",
-    "2758f7831d417d59cdcf-1af6ba64ed4f37b753db",
-    "2758f7831d417d59cdcf-67100135fd2f8d6f13e0",
-    "2758f7831d417d59cdcf-e35f6e350e1d7a8a1cc3",
-    "2758f7831d417d59cdcf-dd3221a1ce30239f0dce"
+    "c6d9a8e5b4c3be54e58a-52b689640f7c6b2abedc"
   ]
 }

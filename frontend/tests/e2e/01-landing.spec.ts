@@ -93,18 +93,14 @@ test.describe('Protected Routes Redirect', () => {
 
   for (const route of PROTECTED_ROUTES) {
     test(`${route} redirects to login when not authenticated`, async ({ page }) => {
+      test.setTimeout(60000);
       await page.addInitScript(() => {
         try { localStorage.clear(); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
       });
       await page.goto(route, { timeout: 20000, waitUntil: 'domcontentloaded' });
-      // window.location.replace fires after React hydration (~100-500ms)
-      await page.waitForURL(/login|onboarding/, { timeout: 20000 }).catch(() => {});
-      for (let i = 0; i < 25; i++) {
-        if (page.url().match(/login|onboarding/)) break;
-        await page.waitForTimeout(400);
-      }
-      await expect(page).toHaveURL(/login|onboarding/, { timeout: 20000 });
+      // window.location.replace fires after React hydration — can take up to 30s in dev mode
+      await page.waitForURL(/login|onboarding/, { timeout: 50000 });
     });
   }
 });

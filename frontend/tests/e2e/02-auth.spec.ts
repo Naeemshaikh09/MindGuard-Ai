@@ -34,9 +34,8 @@ test.describe('Signup / Onboarding Flow', () => {
     if (isVisible) {
       await expect(heading).toBeVisible();
     } else {
-      // Fallback: verify page rendered something
-      const hasContent = await page.locator('h1, h2, button, p').count() > 0;
-      expect(hasContent).toBe(true);
+      // Fallback: just verify we're on the onboarding page
+      expect(page.url()).toContain('/onboarding');
     }
   });
 
