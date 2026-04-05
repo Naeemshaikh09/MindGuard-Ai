@@ -192,7 +192,7 @@ export default function OnboardingPage() {
                 </select>
               </div>
 
-              <Button onClick={() => goTo(2)} className="w-full h-12 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+              <Button onClick={() => goTo(2)} data-testid="begin-journey-btn" className="w-full h-12 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
                 Continue <ArrowRight className="h-4 w-4" />
               </Button>
 
