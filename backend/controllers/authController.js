@@ -7,9 +7,7 @@ const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const { generateOTP, sendOTPEmail, storeOTP, verifyOTP, isEmailConfigured } = require('../utils/emailService');
 const logger = require('../utils/logger');
-const { logAuthFailure } = require('../middleware/securityLogger');
-
-const generateToken = (id) => {
+const { logAuthFailure } = require('../middleware/securityLogger');const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
     expiresIn: '7d',
   });
@@ -327,9 +325,108 @@ const verifyOTPAndReset = async (req, res) => {
   }
 };
 
+// ─── POST /api/auth/google ────────────────────────────────────────────────────
+// Verifies Google ID token and creates/finds user, returns JWT
+async function googleAuth(req, res) {
+  try {
+    const { credential } = req.body;
+    if (!credential) {
+      return res.status(400).json({ success: false, message: 'Google credential required' });
+    }
+
+    const { OAuth2Client } = require('google-auth-library');
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+
+    if (!clientId) {
+      return res.status(503).json({
+        success: false,
+        message: 'Google OAuth not configured. Add GOOGLE_CLIENT_ID to .env',
+      });
+    }
+
+    const client = new OAuth2Client(clientId);
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: clientId,
+    });
+
+    const payload = ticket.getPayload();
+    const { sub: googleId, email, name, picture } = payload;
+
+    if (!googleId) {
+      return res.status(400).json({ success: false, message: 'Invalid Google token' });
+    }
+
+    // Find existing user by googleId or email
+    let user = await User.findOne({ $or: [{ googleId }, { email: email?.toLowerCase() }] });
+
+    if (!user) {
+      // Create new user from Google profile
+      const baseDisplayName = (name || email?.split('@')[0] || 'user')
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '_')
+        .slice(0, 20);
+
+      // Ensure unique display name
+      let displayName = baseDisplayName;
+      let counter = 1;
+      while (await User.findOne({ displayName })) {
+        displayName = `${baseDisplayName}_${counter++}`;
+      }
+
+      user = await User.create({
+        displayName,
+        avatar: '🌟',
+        ageGroup: '18-24',
+        gender: 'prefer_not_to_say',
+        email: email?.toLowerCase(),
+        googleId,
+        photo: picture,
+        password: require('crypto').randomBytes(32).toString('hex'), // random password, can't login with it
+        badges: ['first_step'],
+        emailVerified: true,
+      });
+    } else if (!user.googleId) {
+      // Link Google to existing email account
+      user.googleId = googleId;
+      if (!user.photo && picture) user.photo = picture;
+      await user.save();
+    }
+
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    return res.json({
+      success: true,
+      message: `Welcome, ${user.displayName}! 🧠💙`,
+      data: {
+        token,
+        refreshToken,
+        user: {
+          id: user._id,
+          displayName: user.displayName,
+          avatar: user.avatar,
+          ageGroup: user.ageGroup,
+          wellnessScore: user.wellnessScore,
+          currentRiskLevel: user.currentRiskLevel,
+          streakDays: user.streakDays,
+          badges: user.badges,
+          settings: user.settings,
+          isFirstLogin: user.isFirstLogin,
+          role: user.role,
+        },
+      },
+    });
+  } catch (err) {
+    logger.error('GOOGLE AUTH ERROR: ' + err.message);
+    return res.status(401).json({ success: false, message: 'Google authentication failed: ' + err.message });
+  }
+}
+
 module.exports = {
   register,
   login,
+  googleAuth,
   refreshToken,
   getMe,
   updateProfile,

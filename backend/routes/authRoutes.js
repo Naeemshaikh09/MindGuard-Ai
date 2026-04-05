@@ -45,6 +45,7 @@ const resetLimiter = rateLimit({
 // ─── Routes ───────────────────────────────────────────────────────────────────
 router.post('/register', registerLimiter, authController.register);
 router.post('/login', loginLimiter, authController.login);
+router.post('/google', authController.googleAuth);
 router.post('/refresh', authController.refreshToken);
 router.get('/me', protect, authController.getMe);
 router.put('/profile', protect, authController.updateProfile);

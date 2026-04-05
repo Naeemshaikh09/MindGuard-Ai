@@ -121,6 +121,10 @@ const userSchema = new mongoose.Schema(
     city: { type: String, trim: true },
     role: { type: String, enum: ['patient', 'doctor', 'admin'], default: 'patient' },
     linkedDoctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
+    // Social login
+    googleId: { type: String, sparse: true },
+    photo: { type: String },
+    authMethod: { type: String, enum: ['email', 'google', 'phone'], default: 'email' },
     // 2FA (TOTP) — for admin accounts
     twoFactorSecret: { type: String, default: '' },
     twoFactorEnabled: { type: Boolean, default: false },
