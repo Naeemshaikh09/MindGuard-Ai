@@ -134,8 +134,13 @@ const registerDoctor = async (req, res) => {
         ifscCode: encrypt(bankDetails.ifscCode || ''),
         accountName: bankDetails.accountName || '',
         panNumber: encrypt(bankDetails.panNumber || ''),
+        upiId: bankDetails.upiId || '',
+        phonePeNumber: bankDetails.phonePeNumber || '',
+        paytmNumber: bankDetails.paytmNumber || '',
       } : {},
       verificationStatus: 'pending',
+      // Pre-set email verified flag if email provided
+      'identityVerification.emailVerified': !!email,
     });
 
     return res.status(201).json({

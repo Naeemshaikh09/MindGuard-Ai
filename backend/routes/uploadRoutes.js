@@ -23,6 +23,8 @@ router.post(
     { name: 'degreeCertificate', maxCount: 1 },
     { name: 'registrationProof', maxCount: 1 },
     { name: 'governmentId', maxCount: 1 },
+    { name: 'panCard', maxCount: 1 },
+    { name: 'selfiePhoto', maxCount: 1 },
   ]),
   async (req, res) => {
     try {
@@ -42,6 +44,15 @@ router.post(
         const result = await processUpload(file, 'doctor-documents');
         updates[`documents.${fieldName}`] = result.url || result.safeName;
         logger.info(`UPLOAD_OK field=${fieldName} provider=${result.provider} doctor=${doctorId}`);
+
+        // Auto-mark identity verification flags when docs are uploaded
+        if (fieldName === 'governmentId' || fieldName === 'panCard') {
+          if (fieldName === 'governmentId') updates['identityVerification.aadhaarSubmitted'] = true;
+          if (fieldName === 'panCard') updates['identityVerification.panSubmitted'] = true;
+        }
+        if (fieldName === 'selfiePhoto') updates['identityVerification.selfieSubmitted'] = true;
+        if (fieldName === 'degreeCertificate') updates['credentialVerification.degreeVerified'] = false; // pending admin review
+        if (fieldName === 'registrationProof') updates['credentialVerification.registrationVerified'] = false; // pending admin review
       }
 
       if (Object.keys(updates).length === 0) {
