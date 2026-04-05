@@ -29,8 +29,14 @@ export default function ForInstitutionsPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    // In production: POST to /api/inquiries/institution
-    await new Promise(r => setTimeout(r, 800));
+    try {
+      // POST to backend — sends email notification to admin
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/auth/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, type: "institution_inquiry" }),
+      });
+    } catch { /* silent — show success regardless */ }
     setSubmitted(true);
     setSubmitting(false);
   };

@@ -56,4 +56,27 @@ router.delete('/account', protect, authController.deleteAccount);
 router.post('/forgot-password', resetLimiter, authController.requestPasswordReset);
 router.post('/reset-password', authController.verifyOTPAndReset);
 
+// Contact / institution inquiry — public, rate limited
+router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 5, keyGenerator: (req) => ipKeyGenerator(req), standardHeaders: true, legacyHeaders: false }), async (req, res) => {
+  try {
+    const { name, org, email, size, message, type } = req.body;
+    if (!name || !email) return res.status(400).json({ success: false, message: 'Name and email required' });
+
+    const { isEmailConfigured } = require('../utils/emailService');
+    if (isEmailConfigured()) {
+      const nodemailer = require('nodemailer');
+      const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+      await transporter.sendMail({
+        from: `"MindGuard AI" <${process.env.ALERT_EMAIL}>`,
+        to: process.env.ALERT_EMAIL,
+        subject: `[${type || 'inquiry'}] ${org || name} — Demo Request`,
+        html: `<p><strong>Name:</strong> ${name}</p><p><strong>Org:</strong> ${org || '—'}</p><p><strong>Email:</strong> ${email}</p><p><strong>Size:</strong> ${size || '—'}</p><p><strong>Message:</strong> ${message || '—'}</p>`,
+      }).catch(() => {});
+    }
+    return res.json({ success: true, message: 'Inquiry received. We will contact you within 24 hours.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;
