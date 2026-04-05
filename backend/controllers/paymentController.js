@@ -86,6 +86,19 @@ const verifyPayment = async (req, res) => {
       paymentId: razorpay_payment_id || `mock_${Date.now()}`,
     });
 
+    // Update doctor payout ledger
+    const Doctor = require('../models/Doctor');
+    const net = Math.round(booking.amount * 0.8);
+    const commission = Math.round(booking.amount * 0.2);
+    await Doctor.findByIdAndUpdate(booking.doctorId, {
+      $inc: {
+        'payoutLedger.totalGross': booking.amount,
+        'payoutLedger.totalNet': net,
+        'payoutLedger.totalCommission': commission,
+        'payoutLedger.pendingPayout': net,
+      },
+    });
+
     return res.json({ success: true, message: 'Payment verified successfully!' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

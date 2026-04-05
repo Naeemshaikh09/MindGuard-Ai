@@ -122,7 +122,31 @@ async function seedDoctors() {
 
     await Doctor.deleteMany({ email: { $in: DEMO_DOCTORS.map(d => d.email) } });
     await Doctor.insertMany(DEMO_DOCTORS);
-    console.log(`✅ Seeded ${DEMO_DOCTORS.length} demo doctors`);
+
+    // Set 3-layer verification for all seeded doctors (they're pre-approved demo doctors)
+    await Doctor.updateMany(
+      { email: { $in: DEMO_DOCTORS.map(d => d.email) } },
+      {
+        $set: {
+          'identityVerification.identityStatus': 'verified',
+          'identityVerification.aadhaarSubmitted': true,
+          'identityVerification.panSubmitted': true,
+          'identityVerification.selfieSubmitted': true,
+          'identityVerification.phoneVerified': true,
+          'identityVerification.emailVerified': true,
+          'credentialVerification.credentialStatus': 'verified',
+          'credentialVerification.degreeVerified': true,
+          'credentialVerification.registrationVerified': true,
+          'credentialVerification.institutionVerified': true,
+          'platformApproval.adminReviewed': true,
+          'platformApproval.approvedBy': 'system',
+          'platformApproval.approvalNotes': 'Demo doctor — pre-approved',
+          verifiedAt: new Date(),
+        },
+      }
+    );
+
+    console.log(`✅ Seeded ${DEMO_DOCTORS.length} demo doctors with full 3-layer verification`);
     process.exit(0);
   } catch (err) {
     console.error('Seed error:', err.message);

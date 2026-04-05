@@ -142,8 +142,10 @@ const getActiveUsersCount = () => activeUsers.size;
 
 // Push a real-time notification to a specific user
 const pushNotificationToUser = (userId, notification) => {
-  if (!io) return;
-  io.to(`user_${userId}`).emit('new_notification', notification);
+  if (!io) return; // Socket not initialized yet — notification will be fetched via polling
+  try {
+    io.to(`user_${userId}`).emit('new_notification', notification);
+  } catch { /* non-blocking */ }
 };
 
 module.exports = { initSocket, getIo, getActiveUsersCount, pushNotificationToUser };

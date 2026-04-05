@@ -72,6 +72,7 @@ const doctorLogin = async (req, res) => {
     if (!isMatch) return res.status(401).json({ success: false, message: 'Invalid email or password' });
 
     const token = generateToken(user._id, 'doctor');
+    const refreshToken = generateRefreshToken(user._id);
 
     // If 2FA is enabled, signal the frontend to show the challenge
     if (user.twoFactorEnabled) {
@@ -97,6 +98,7 @@ const doctorLogin = async (req, res) => {
       message: `Welcome back, Dr. ${doctor.name}!`,
       data: {
         token,
+        refreshToken,
         user: {
           id: user._id,
           displayName: user.displayName,
