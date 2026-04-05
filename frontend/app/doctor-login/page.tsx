@@ -341,6 +341,9 @@ function DoctorLoginContent() {
               Not registered yet? Register as a therapist →
             </Link>
           </div>
+          <p className="mt-4 text-center text-[10px] text-slate-400 leading-relaxed">
+            All doctor accounts undergo mandatory identity and credential verification before activation.
+          </p>
           </>
           )}
         </div>

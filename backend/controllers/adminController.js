@@ -4,6 +4,7 @@ const MoodLog = require('../models/MoodLog');
 const Assessment = require('../models/Assessment');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
+const Doctor = require('../models/Doctor');
 const { logAdminAction } = require('../middleware/securityLogger');
 
 // Admin check — uses role field (preferred) with displayName fallback
@@ -112,4 +113,111 @@ const getCrisisAlerts = async (req, res) => {
   }
 };
 
-module.exports = { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts };
+module.exports = { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, updateDoctorVerificationLayer, getDoctorVerificationDetail };
+
+// ─── GET /api/admin/doctors/:id/verification ─────────────────────────────────
+// Returns full doctor detail for admin review including all 3 layers
+async function getDoctorVerificationDetail(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    const doctor = await Doctor.findById(req.params.id);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+    return res.json({ success: true, data: { doctor } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── PUT /api/admin/doctors/:id/verification-layer ───────────────────────────
+// Update individual verification layer (identity / credential / platform)
+// body: { layer: 'identity'|'credential'|'platform', status: 'verified'|'rejected'|'pending', notes: '' }
+async function updateDoctorVerificationLayer(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    const { layer, status, notes } = req.body;
+    if (!['identity', 'credential', 'platform'].includes(layer)) {
+      return res.status(400).json({ success: false, message: 'Invalid layer. Use: identity, credential, platform' });
+    }
+    if (!['pending', 'verified', 'rejected'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status' });
+    }
+
+    const update = {};
+
+    if (layer === 'identity') {
+      update['identityVerification.identityStatus'] = status;
+      update['identityVerification.identityNotes'] = notes || '';
+    } else if (layer === 'credential') {
+      update['credentialVerification.credentialStatus'] = status;
+      update['credentialVerification.credentialNotes'] = notes || '';
+    } else if (layer === 'platform') {
+      update['platformApproval.adminReviewed'] = true;
+      update['platformApproval.approvedBy'] = req.user.displayName || 'admin';
+      update['platformApproval.approvalNotes'] = notes || '';
+    }
+
+    // Auto-compute overall verificationStatus based on all 3 layers
+    const doctor = await Doctor.findById(req.params.id);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    // Apply the layer update first
+    Object.assign(doctor, {});
+    if (layer === 'identity') {
+      doctor.identityVerification.identityStatus = status;
+      doctor.identityVerification.identityNotes = notes || '';
+    } else if (layer === 'credential') {
+      doctor.credentialVerification.credentialStatus = status;
+      doctor.credentialVerification.credentialNotes = notes || '';
+    } else if (layer === 'platform') {
+      doctor.platformApproval.adminReviewed = true;
+      doctor.platformApproval.approvedBy = req.user.displayName || 'admin';
+      doctor.platformApproval.approvalNotes = notes || '';
+    }
+
+    // Determine overall status
+    const idStatus = doctor.identityVerification?.identityStatus;
+    const credStatus = doctor.credentialVerification?.credentialStatus;
+    const platformReviewed = doctor.platformApproval?.adminReviewed;
+
+    if (idStatus === 'rejected' || credStatus === 'rejected') {
+      doctor.verificationStatus = 'rejected';
+      doctor.isVerified = false;
+    } else if (idStatus === 'verified' && credStatus === 'verified' && platformReviewed) {
+      doctor.verificationStatus = 'approved';
+      doctor.isVerified = true;
+      doctor.verifiedAt = new Date();
+    } else if (idStatus === 'verified' || credStatus === 'verified') {
+      doctor.verificationStatus = 'under_review';
+    }
+
+    await doctor.save();
+
+    logAdminAction(req, `verify_doctor_${layer}`, req.params.id);
+
+    // Send email on full approval
+    if (doctor.verificationStatus === 'approved' && doctor.email) {
+      try {
+        const { isEmailConfigured } = require('../utils/emailService');
+        if (isEmailConfigured()) {
+          const nodemailer = require('nodemailer');
+          const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+          await transporter.sendMail({
+            from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+            to: doctor.email,
+            subject: '🎉 Your MindGuard Care profile is approved!',
+            html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
+              <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${doctor.name}! 🧠</h2>
+              <p style="color:#475569;">Your identity, credentials, and profile have been verified. You are now live on our platform.</p>
+              <a href="${process.env.FRONTEND_URL}/doctor-login" style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">Login to Your Dashboard →</a>
+              <p style="color:#94a3b8;font-size:12px;margin-top:24px;">MindGuard Care · DPDP Act 2023 Compliant</p>
+            </div>`,
+          }).catch(() => {});
+        }
+      } catch { /* non-blocking */ }
+    }
+
+    return res.json({ success: true, message: `Layer "${layer}" updated to "${status}"`, data: { doctor } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

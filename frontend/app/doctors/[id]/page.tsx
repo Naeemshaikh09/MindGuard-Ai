@@ -109,6 +109,30 @@ export default function DoctorProfilePage() {
                     <span key={s} className="rounded-full bg-primary/8 px-2.5 py-1 text-xs text-primary" style={{ fontWeight: 600 }}>{s}</span>
                   ))}
                 </div>
+
+                {/* Trust badges — PDF Section 17/28 */}
+                {doctor.isVerified && (
+                  <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
+                    <div className="flex flex-wrap gap-3">
+                      <div className="flex items-center gap-1.5 text-xs text-emerald-700">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                        <span style={{ fontWeight: 600 }}>Identity Verified</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-emerald-700">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                        <span style={{ fontWeight: 600 }}>Credentials Verified</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-emerald-700">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                        <span style={{ fontWeight: 600 }}>Registration Verified</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-emerald-700">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                        <span style={{ fontWeight: 600 }}>Profile Reviewed by Platform</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* About */}
@@ -237,6 +261,21 @@ export default function DoctorProfilePage() {
                 <p className="mt-3 text-center text-[10px] text-slate-400">
                   Secure payment · Cancel 24hrs before · Confidential
                 </p>
+
+                {/* Trust statement — PDF Section 28 */}
+                <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3 space-y-1.5">
+                  {[
+                    "Only verified professionals are listed",
+                    "Secure payments via platform",
+                    "All consultations are confidential",
+                    "Identity & qualification checks completed",
+                  ].map(t => (
+                    <div key={t} className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                      <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" />
+                      {t}
+                    </div>
+                  ))}
+                </div>
 
                 <Link href={`/report?doctorId=${doctor._id}`} className="mt-2 flex items-center justify-center gap-1 text-[10px] text-slate-400 hover:text-red-500 transition-colors">
                   <Flag className="h-3 w-3" /> Report this therapist

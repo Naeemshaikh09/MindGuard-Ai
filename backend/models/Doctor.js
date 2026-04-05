@@ -43,21 +43,51 @@ const doctorSchema = new mongoose.Schema(
       },
     ],
 
-    // Verification
+    // Verification — 3-layer model (PDF Part 2, Section 11)
     verificationStatus: {
       type: String,
-      enum: ['pending', 'under_review', 'approved', 'rejected'],
+      enum: ['pending', 'under_review', 'approved', 'rejected', 'needs_correction'],
       default: 'pending',
     },
     verificationNotes: { type: String, default: '' },
     verifiedAt: { type: Date },
     isVerified: { type: Boolean, default: false },
 
-    // Documents (file paths or URLs)
+    // Layer 1 — Identity Verification
+    identityVerification: {
+      aadhaarSubmitted: { type: Boolean, default: false },
+      panSubmitted: { type: Boolean, default: false },
+      selfieSubmitted: { type: Boolean, default: false },
+      phoneVerified: { type: Boolean, default: false },
+      emailVerified: { type: Boolean, default: false },
+      identityStatus: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
+      identityNotes: { type: String, default: '' },
+    },
+
+    // Layer 2 — Credential Verification
+    credentialVerification: {
+      degreeVerified: { type: Boolean, default: false },
+      registrationVerified: { type: Boolean, default: false },
+      institutionVerified: { type: Boolean, default: false },
+      credentialStatus: { type: String, enum: ['pending', 'verified', 'rejected'], default: 'pending' },
+      credentialNotes: { type: String, default: '' },
+    },
+
+    // Layer 3 — Platform Approval
+    platformApproval: {
+      profileComplete: { type: Boolean, default: false },
+      adminReviewed: { type: Boolean, default: false },
+      approvedBy: { type: String, default: '' },
+      approvalNotes: { type: String, default: '' },
+    },
+
+    // Documents (file paths or URLs — stored privately via Cloudinary)
     documents: {
       degreeCertificate: { type: String, default: '' },
       registrationProof: { type: String, default: '' },
       governmentId: { type: String, default: '' },
+      panCard: { type: String, default: '' },
+      selfiePhoto: { type: String, default: '' },
     },
 
     // Bank/payout
@@ -75,6 +105,17 @@ const doctorSchema = new mongoose.Schema(
     totalSessions: { type: Number, default: 0 },
     rating: { type: Number, default: 0, min: 0, max: 5 },
     reviewCount: { type: Number, default: 0 },
+
+    // Payout ledger (PDF Part 4, Section 22 + 84)
+    payoutLedger: {
+      totalGross: { type: Number, default: 0 },       // total collected from patients
+      totalNet: { type: Number, default: 0 },          // 80% after platform commission
+      totalCommission: { type: Number, default: 0 },   // 20% platform fee
+      pendingPayout: { type: Number, default: 0 },     // not yet paid out
+      completedPayout: { type: Number, default: 0 },   // already paid out
+      lastPayoutDate: { type: Date },
+      lastPayoutAmount: { type: Number, default: 0 },
+    },
 
     // Status
     isActive: { type: Boolean, default: true },

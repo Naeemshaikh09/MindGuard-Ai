@@ -9,7 +9,8 @@ import api from "@/lib/api";
 import { getStoredUser } from "@/lib/storage";
 import {
   Users, MessageSquare, AlertTriangle, BookOpen, Trash2,
-  ShieldAlert, CheckCircle2, XCircle, Flag, Stethoscope
+  ShieldAlert, CheckCircle2, XCircle, Flag, Stethoscope,
+  ChevronDown, ChevronUp, FileText, Shield, Award
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,15 @@ type Stats = {
   weeklySignups: { _id: string; count: number }[];
   recentPosts: { _id: string; content: string; authorName: string; createdAt: string }[];
 };
-type PendingDoctor = { _id: string; name: string; category: string; degree: string; email: string; yearsOfExperience: number; createdAt: string };
+type PendingDoctor = {
+  _id: string; name: string; category: string; degree: string; email: string;
+  yearsOfExperience: number; createdAt: string; verificationStatus: string;
+  registrationNumber: string; issuingAuthority: string; phone: string;
+  identityVerification?: { identityStatus: string; identityNotes: string; aadhaarSubmitted: boolean; panSubmitted: boolean; selfieSubmitted: boolean };
+  credentialVerification?: { credentialStatus: string; credentialNotes: string; degreeVerified: boolean; registrationVerified: boolean };
+  platformApproval?: { adminReviewed: boolean; approvalNotes: string };
+  documents?: { degreeCertificate: string; registrationProof: string; governmentId: string; panCard: string };
+};
 type Report = { _id: string; reportType: string; description: string; status: string; createdAt: string; reportedBy?: { displayName: string }; reportedUser?: { displayName: string }; reportedDoctor?: { name: string } };
 
 const RISK_COLOR: Record<string, string> = {
@@ -212,50 +221,12 @@ export default function AdminPage() {
               </>
             )}
 
-            {/* DOCTORS APPROVAL */}
+            {/* DOCTORS APPROVAL — 3-Layer Verification */}
             {tab === "doctors" && (
-              <div className="space-y-3">
-                <p className="text-xs text-slate-500">{pendingDoctors.length} pending approvals</p>
-                {pendingDoctors.length === 0 ? (
-                  <div className="card p-10 text-center">
-                    <Stethoscope className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-sm text-slate-400">No pending doctor approvals.</p>
-                  </div>
-                ) : pendingDoctors.map(doc => (
-                  <div key={doc._id} className="card p-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{doc.name}</p>
-                          <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>Pending</span>
-                        </div>
-                        <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                          <span className="capitalize">{doc.category?.replace("_", " ")}</span>
-                          <span>·</span>
-                          <span>{doc.degree}</span>
-                          <span>·</span>
-                          <span>{doc.yearsOfExperience}yr exp</span>
-                          <span>·</span>
-                          <span>{doc.email}</span>
-                        </div>
-                        <p className="text-[10px] text-slate-400 mt-1">
-                          Applied {new Date(doc.createdAt).toLocaleDateString("en-IN")}
-                        </p>
-                      </div>
-                      <div className="flex gap-2 shrink-0">
-                        <Button size="sm" onClick={() => verifyDoctor(doc._id, "approved")}
-                          className="h-8 rounded-xl px-3 text-xs bg-emerald-500 hover:bg-emerald-600 text-white border-0" style={{ fontWeight: 700 }}>
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Approve
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => verifyDoctor(doc._id, "rejected")}
-                          className="h-8 rounded-xl px-3 text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
-                          <XCircle className="h-3.5 w-3.5 mr-1" /> Reject
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <DoctorVerificationPanel
+                pendingDoctors={pendingDoctors}
+                onRefresh={loadPendingDoctors}
+              />
             )}
 
             {/* REPORTS */}
@@ -431,5 +402,293 @@ export default function AdminPage() {
         </PageContainer>
       </main>
     </AuthGuard>
+  );
+}
+
+// ─── 3-Layer Doctor Verification Panel ───────────────────────────────────────
+function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors: PendingDoctor[]; onRefresh: () => void }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [layerNotes, setLayerNotes] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState("pending");
+  const [allDoctors, setAllDoctors] = useState<PendingDoctor[]>([]);
+  const [loadingAll, setLoadingAll] = useState(false);
+
+  useEffect(() => {
+    loadAll(filterStatus);
+  }, [filterStatus]);
+
+  const loadAll = async (status: string) => {
+    setLoadingAll(true);
+    try {
+      const res = await api.get(`/admin/doctors?status=${status}`);
+      setAllDoctors(res.data.data.doctors || []);
+    } catch { /* silent */ }
+    finally { setLoadingAll(false); }
+  };
+
+  const updateLayer = async (doctorId: string, layer: string, status: string) => {
+    const key = `${doctorId}_${layer}`;
+    setSaving(key);
+    try {
+      await api.put(`/admin/doctors/${doctorId}/verification-layer`, {
+        layer,
+        status,
+        notes: layerNotes[key] || "",
+      });
+      toast.success(`Layer "${layer}" marked as ${status}`);
+      loadAll(filterStatus);
+      onRefresh();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Failed to update layer");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const LAYER_STATUS_COLOR: Record<string, string> = {
+    verified: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    rejected: "bg-red-50 border-red-200 text-red-600",
+    pending: "bg-amber-50 border-amber-200 text-amber-700",
+  };
+
+  const OVERALL_STATUS_COLOR: Record<string, string> = {
+    approved: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    rejected: "bg-red-50 border-red-200 text-red-600",
+    pending: "bg-amber-50 border-amber-200 text-amber-700",
+    under_review: "bg-blue-50 border-blue-200 text-blue-700",
+    needs_correction: "bg-orange-50 border-orange-200 text-orange-700",
+  };
+
+  const doctors = allDoctors;
+
+  return (
+    <div className="space-y-4">
+      {/* Filter tabs */}
+      <div className="flex gap-2 flex-wrap">
+        {["pending", "under_review", "approved", "rejected", "all"].map(s => (
+          <button key={s} onClick={() => setFilterStatus(s)}
+            className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${filterStatus === s ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600"}`}
+            style={{ fontWeight: filterStatus === s ? 700 : 500 }}>
+            {s.replace("_", " ")}
+          </button>
+        ))}
+      </div>
+
+      <p className="text-xs text-slate-500">{doctors.length} doctors</p>
+
+      {loadingAll ? (
+        <div className="space-y-3">{[1,2].map(i => <div key={i} className="card h-20 skeleton" />)}</div>
+      ) : doctors.length === 0 ? (
+        <div className="card p-10 text-center">
+          <Stethoscope className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+          <p className="text-sm text-slate-400">No doctors with this status.</p>
+        </div>
+      ) : doctors.map(doc => {
+        const isOpen = expanded === doc._id;
+        const idStatus = doc.identityVerification?.identityStatus || "pending";
+        const credStatus = doc.credentialVerification?.credentialStatus || "pending";
+        const platformReviewed = doc.platformApproval?.adminReviewed;
+
+        return (
+          <div key={doc._id} className="card overflow-hidden">
+            {/* Header row */}
+            <div className="p-5 flex items-start justify-between gap-4 cursor-pointer" onClick={() => setExpanded(isOpen ? null : doc._id)}>
+              <div className="flex-1">
+                <div className="flex items-center gap-2 flex-wrap mb-1">
+                  <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{doc.name}</p>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${OVERALL_STATUS_COLOR[doc.verificationStatus] || OVERALL_STATUS_COLOR.pending}`} style={{ fontWeight: 600 }}>
+                    {doc.verificationStatus?.replace("_", " ")}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs text-slate-500">
+                  <span className="capitalize">{doc.category?.replace("_", " ")}</span>
+                  <span>·</span><span>{doc.degree}</span>
+                  <span>·</span><span>{doc.email}</span>
+                </div>
+                {/* Layer status pills */}
+                <div className="mt-2 flex gap-2 flex-wrap">
+                  <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ${LAYER_STATUS_COLOR[idStatus]}`} style={{ fontWeight: 600 }}>
+                    <Shield className="h-2.5 w-2.5" /> Identity: {idStatus}
+                  </span>
+                  <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ${LAYER_STATUS_COLOR[credStatus]}`} style={{ fontWeight: 600 }}>
+                    <Award className="h-2.5 w-2.5" /> Credentials: {credStatus}
+                  </span>
+                  <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ${platformReviewed ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-slate-50 border-slate-200 text-slate-500"}`} style={{ fontWeight: 600 }}>
+                    <CheckCircle2 className="h-2.5 w-2.5" /> Platform: {platformReviewed ? "reviewed" : "pending"}
+                  </span>
+                </div>
+              </div>
+              <div className="shrink-0 text-slate-400">
+                {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </div>
+            </div>
+
+            {/* Expanded 3-layer review */}
+            {isOpen && (
+              <div className="border-t border-slate-100 p-5 space-y-5 bg-slate-50/50">
+                {/* Doctor details */}
+                <div className="grid gap-3 sm:grid-cols-2 text-xs text-slate-600">
+                  <div><span className="text-slate-400">Registration No:</span> <span style={{ fontWeight: 600 }}>{doc.registrationNumber || "—"}</span></div>
+                  <div><span className="text-slate-400">Issuing Authority:</span> <span style={{ fontWeight: 600 }}>{doc.issuingAuthority || "—"}</span></div>
+                  <div><span className="text-slate-400">Phone:</span> <span style={{ fontWeight: 600 }}>{doc.phone || "—"}</span></div>
+                  <div><span className="text-slate-400">Applied:</span> <span style={{ fontWeight: 600 }}>{new Date(doc.createdAt).toLocaleDateString("en-IN")}</span></div>
+                </div>
+
+                {/* Documents */}
+                {doc.documents && (
+                  <div>
+                    <p className="text-xs text-slate-700 mb-2" style={{ fontWeight: 700 }}>Uploaded Documents</p>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { label: "Degree Certificate", url: doc.documents.degreeCertificate },
+                        { label: "Registration Proof", url: doc.documents.registrationProof },
+                        { label: "Government ID", url: doc.documents.governmentId },
+                        { label: "PAN Card", url: doc.documents.panCard },
+                      ].map(d => (
+                        <a key={d.label} href={d.url || "#"} target="_blank" rel="noopener noreferrer"
+                          className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[10px] transition-colors ${d.url ? "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10" : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"}`}
+                          style={{ fontWeight: 600 }}
+                          onClick={e => { if (!d.url) e.preventDefault(); }}>
+                          <FileText className="h-3 w-3" /> {d.label}
+                          {!d.url && " (not uploaded)"}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Layer 1 — Identity */}
+                <VerificationLayerCard
+                  title="Layer 1 — Identity Verification"
+                  icon={<Shield className="h-4 w-4 text-blue-500" />}
+                  status={idStatus}
+                  checks={[
+                    { label: "Aadhaar / Govt ID submitted", done: doc.identityVerification?.aadhaarSubmitted },
+                    { label: "PAN submitted", done: doc.identityVerification?.panSubmitted },
+                    { label: "Selfie submitted", done: doc.identityVerification?.selfieSubmitted },
+                    { label: "Phone verified", done: doc.identityVerification?.phoneVerified },
+                  ]}
+                  notes={layerNotes[`${doc._id}_identity`] || doc.identityVerification?.identityNotes || ""}
+                  onNotesChange={v => setLayerNotes(n => ({ ...n, [`${doc._id}_identity`]: v }))}
+                  onVerify={() => updateLayer(doc._id, "identity", "verified")}
+                  onReject={() => updateLayer(doc._id, "identity", "rejected")}
+                  saving={saving === `${doc._id}_identity`}
+                />
+
+                {/* Layer 2 — Credentials */}
+                <VerificationLayerCard
+                  title="Layer 2 — Credential Verification"
+                  icon={<Award className="h-4 w-4 text-violet-500" />}
+                  status={credStatus}
+                  checks={[
+                    { label: "Degree certificate verified", done: doc.credentialVerification?.degreeVerified },
+                    { label: "Registration number verified", done: doc.credentialVerification?.registrationVerified },
+                    { label: "Institution verified", done: doc.credentialVerification?.institutionVerified },
+                  ]}
+                  notes={layerNotes[`${doc._id}_credential`] || doc.credentialVerification?.credentialNotes || ""}
+                  onNotesChange={v => setLayerNotes(n => ({ ...n, [`${doc._id}_credential`]: v }))}
+                  onVerify={() => updateLayer(doc._id, "credential", "verified")}
+                  onReject={() => updateLayer(doc._id, "credential", "rejected")}
+                  saving={saving === `${doc._id}_credential`}
+                />
+
+                {/* Layer 3 — Platform Approval */}
+                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                    <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>Layer 3 — Platform Approval</p>
+                    {platformReviewed && (
+                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] text-emerald-700" style={{ fontWeight: 600 }}>Reviewed</span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-400 mb-3">
+                    Both identity and credentials must be verified before platform approval. This issues the verified badge and makes the doctor publicly visible.
+                  </p>
+                  <textarea
+                    rows={2}
+                    placeholder="Platform approval notes (optional)..."
+                    value={layerNotes[`${doc._id}_platform`] || doc.platformApproval?.approvalNotes || ""}
+                    onChange={e => setLayerNotes(n => ({ ...n, [`${doc._id}_platform`]: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none focus:border-primary resize-none mb-3"
+                  />
+                  <div className="flex gap-2">
+                    <Button size="sm"
+                      disabled={idStatus !== "verified" || credStatus !== "verified" || saving === `${doc._id}_platform`}
+                      onClick={() => updateLayer(doc._id, "platform", "verified")}
+                      className="h-8 rounded-xl px-4 text-xs bg-emerald-500 hover:bg-emerald-600 text-white border-0 disabled:opacity-40" style={{ fontWeight: 700 }}>
+                      {saving === `${doc._id}_platform` ? "Approving..." : "✓ Approve & Go Live"}
+                    </Button>
+                    <Button size="sm" variant="outline"
+                      disabled={saving === `${doc._id}_platform`}
+                      onClick={() => updateLayer(doc._id, "platform", "rejected")}
+                      className="h-8 rounded-xl px-4 text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                      Reject
+                    </Button>
+                  </div>
+                  {idStatus !== "verified" || credStatus !== "verified" ? (
+                    <p className="text-[10px] text-amber-600 mt-2">⚠️ Complete identity and credential verification first.</p>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function VerificationLayerCard({
+  title, icon, status, checks, notes, onNotesChange, onVerify, onReject, saving,
+}: {
+  title: string; icon: React.ReactNode; status: string;
+  checks: { label: string; done?: boolean }[];
+  notes: string; onNotesChange: (v: string) => void;
+  onVerify: () => void; onReject: () => void; saving: boolean;
+}) {
+  const STATUS_COLOR: Record<string, string> = {
+    verified: "border-emerald-200 bg-emerald-50/50",
+    rejected: "border-red-200 bg-red-50/50",
+    pending: "border-slate-200 bg-white",
+  };
+
+  return (
+    <div className={`rounded-xl border p-4 ${STATUS_COLOR[status] || STATUS_COLOR.pending}`}>
+      <div className="flex items-center gap-2 mb-3">
+        {icon}
+        <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{title}</p>
+        <span className={`ml-auto rounded-full border px-2 py-0.5 text-[10px] capitalize ${
+          status === "verified" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
+          status === "rejected" ? "bg-red-50 border-red-200 text-red-600" :
+          "bg-amber-50 border-amber-200 text-amber-700"
+        }`} style={{ fontWeight: 600 }}>{status}</span>
+      </div>
+      <div className="mb-3 grid gap-1.5 sm:grid-cols-2">
+        {checks.map(c => (
+          <div key={c.label} className="flex items-center gap-1.5 text-[10px] text-slate-600">
+            {c.done ? <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" /> : <XCircle className="h-3 w-3 text-slate-300 shrink-0" />}
+            {c.label}
+          </div>
+        ))}
+      </div>
+      <textarea
+        rows={2}
+        placeholder="Notes for this layer (optional)..."
+        value={notes}
+        onChange={e => onNotesChange(e.target.value)}
+        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-primary resize-none mb-3"
+      />
+      <div className="flex gap-2">
+        <Button size="sm" disabled={saving} onClick={onVerify}
+          className="h-7 rounded-lg px-3 text-[10px] bg-emerald-500 hover:bg-emerald-600 text-white border-0" style={{ fontWeight: 700 }}>
+          {saving ? "..." : "✓ Verify"}
+        </Button>
+        <Button size="sm" variant="outline" disabled={saving} onClick={onReject}
+          className="h-7 rounded-lg px-3 text-[10px] border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+          ✕ Reject
+        </Button>
+      </div>
+    </div>
   );
 }
