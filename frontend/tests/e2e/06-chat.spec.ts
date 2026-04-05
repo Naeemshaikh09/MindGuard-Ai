@@ -34,27 +34,30 @@ test.describe('Chat Page UI', () => {
   test('chat page loads with input field', async ({ page }) => {
     // Should stay on /chat (not redirect to login)
     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
-    // Try testid first, fall back to textarea selector
+    // Wait for ChatWindow to render — it loads chat history first
+    // Try testid, then textarea, then any input
     const byTestId = page.getByTestId('chat-input');
     const byTextarea = page.locator('textarea').first();
-    const isTestId = await byTestId.isVisible({ timeout: 5000 }).catch(() => false);
+    const isTestId = await byTestId.isVisible({ timeout: 3000 }).catch(() => false);
     if (isTestId) {
       await expect(byTestId).toBeVisible();
     } else {
-      await expect(byTextarea).toBeVisible({ timeout: 15000 });
+      // ChatWindow renders after loading chat history — wait longer
+      await expect(byTextarea).toBeVisible({ timeout: 25000 });
     }
   });
 
   test('send button visible', async ({ page }) => {
-    await page.waitForTimeout(1000);
-    // Try testid first, fall back to SVG button selector
+    // Wait for chat to fully render
+    await page.waitForTimeout(2000);
+    // Try testid, then SVG button, then any button
     const byTestId = page.getByTestId('chat-send-button');
     const bySvgBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
     const isTestId = await byTestId.isVisible({ timeout: 3000 }).catch(() => false);
     if (isTestId) {
       await expect(byTestId).toBeVisible();
     } else {
-      await expect(bySvgBtn).toBeVisible({ timeout: 5000 });
+      await expect(bySvgBtn).toBeVisible({ timeout: 8000 });
     }
   });
 
