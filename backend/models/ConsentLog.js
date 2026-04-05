@@ -5,7 +5,7 @@ const consentLogSchema = new mongoose.Schema({
   consentType: {
     type: String,
     required: true,
-    enum: ['session_recording', 'ai_analysis', 'data_processing', 'onboarding', 'session_start'],
+    enum: ['session_recording', 'ai_analysis', 'data_processing', 'onboarding', 'session_start', 'transcript', 'reportSharing', 'recording', 'dataRetention'],
   },
   granted: { type: Boolean, required: true },
   ipAddress: { type: String },
