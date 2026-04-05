@@ -243,7 +243,7 @@ const matchDoctors = async (req, res) => {
 const verifyDoctor = async (req, res) => {
   try {
     const { status, notes } = req.body;
-    if (!['approved', 'rejected', 'under_review'].includes(status)) {
+    if (!['approved', 'rejected', 'under_review', 'needs_correction'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status' });
     }
 

@@ -5,7 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import PageContainer from "@/components/layout/PageContainer";
 import AuthGuard from "@/components/auth/AuthGuard";
 import { Button } from "@/components/ui/button";
-import { Download, Trash2, Shield, Bell, Zap, TrendingUp, MessageSquare, Mail, Phone, Sun, Moon } from "lucide-react";
+import { Download, Trash2, Shield, Bell, Zap, TrendingUp, Mail, Phone, Sun, Moon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getToken, clearStorage } from "@/lib/storage";
 import { useRouter } from "next/navigation";
@@ -45,6 +45,13 @@ export default function SettingsPage() {
   const [twoFAEnabled, setTwoFAEnabled] = useState(false);
   const [twoFARequired, setTwoFARequired] = useState(false);
   const { permission, reminderTime, setReminderTime, saved, enable, disable, test } = useMoodReminder();
+
+  // Auto-clear feedback message after 4 seconds
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(""), 4000);
+    return () => clearTimeout(t);
+  }, [msg]);
 
   useEffect(() => {
     api.get("/subscription/my").then(r => setSub(r.data.data.subscription)).catch(() => {});

@@ -60,7 +60,7 @@ function SearchContent() {
     return () => clearTimeout(t);
   }, [query, search]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
     router.push(`/search?q=${encodeURIComponent(query)}`);
   };

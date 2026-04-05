@@ -58,6 +58,15 @@ const getDoctorDashboard = async (req, res) => {
           _id: doctor._id, name: doctor.name, category: doctor.category,
           rating: doctor.rating, reviewCount: doctor.reviewCount,
           isVerified: doctor.isVerified, verificationStatus: doctor.verificationStatus,
+          photo: doctor.photo || '',
+          gender: doctor.gender,
+          availability: doctor.availability,
+          bankDetails: {
+            upiId: doctor.bankDetails?.upiId || '',
+            phonePeNumber: doctor.bankDetails?.phonePeNumber || '',
+            paytmNumber: doctor.bankDetails?.paytmNumber || '',
+            accountName: doctor.bankDetails?.accountName || '',
+          },
         },
         stats: {
           totalSessions: totalBookings,

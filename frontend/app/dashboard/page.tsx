@@ -65,6 +65,7 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [greeting, setGreeting] = useState("Good day");
   const [upcomingSession, setUpcomingSession] = useState<any>(null);
   const [lastTherapist, setLastTherapist] = useState<any>(null);
@@ -80,8 +81,10 @@ export default function DashboardPage() {
       setLoading(true);
       const res = await api.get("/analytics/dashboard");
       setData(res.data.data);
+      setError("");
     } catch (e: any) {
       if (e?.response?.status === 401) router.push("/login");
+      else setError("Failed to load dashboard. Please refresh.");
     } finally { setLoading(false); }
   }, [router]);
 
@@ -121,6 +124,13 @@ export default function DashboardPage() {
         <PageContainer>
           <div className="py-6 space-y-4">
 
+            {error && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600 flex items-center justify-between">
+                <span>{error}</span>
+                <button onClick={loadDashboard} className="text-red-500 hover:text-red-700 underline ml-3" style={{ fontWeight: 600 }}>Retry</button>
+              </div>
+            )}
+
             {/* Header */}
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -141,7 +151,9 @@ export default function DashboardPage() {
 
             {/* Stat cards */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
+              {loading ? (
+                [1,2,3,4].map(i => <div key={i} className="card h-24 skeleton" />)
+              ) : [
                 { label: "Wellness", value: `${score}`, sub: "/100", icon: ShieldCheck, color: "text-violet-600 bg-violet-50" },
                 { label: "Chats", value: `${data?.stats?.totalChats ?? 0}`, sub: "msgs", icon: MessageSquare, color: "text-indigo-600 bg-indigo-50" },
                 { label: "Journals", value: `${data?.stats?.totalJournals ?? 0}`, sub: "entries", icon: BookOpen, color: "text-sky-600 bg-sky-50" },
