@@ -35,6 +35,9 @@ Call log:
 # Test source
 
 ```ts
+  25  | 
+  26  | test.describe('Signup / Onboarding Flow', () => {
+  27  |   test('onboarding page loads with welcome card', async ({ page }) => {
   28  |     await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
   29  |     // Verify route loaded correctly
   30  |     await expect(page).toHaveURL(/onboarding/);
@@ -128,113 +131,110 @@ Call log:
   118 |   });
   119 | 
   120 |   test('onboarding progress saved to localStorage', async ({ page }) => {
-  121 |     // Clear any stale onboarding state first
-  122 |     await page.addInitScript(() => {
-  123 |       localStorage.removeItem('onboarding_step');
-  124 |     });
-  125 |     await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
-  126 |     // Wait for the exact CTA button
-  127 |     const beginBtn = page.getByTestId('begin-journey-btn');
-> 128 |     await expect(beginBtn).toBeVisible({ timeout: 10000 });
+  121 |     // Use ?reset=1 to force step 1 regardless of any saved state
+  122 |     await page.goto('/onboarding?reset=1', { waitUntil: 'domcontentloaded' });
+  123 |     // Wait for the exact CTA button
+  124 |     const beginBtn = page.getByTestId('begin-journey-btn');
+> 125 |     await expect(beginBtn).toBeVisible({ timeout: 10000 });
       |                            ^ Error: expect(locator).toBeVisible() failed
-  129 |     await beginBtn.click();
-  130 |     // Assert exact value '2' — goTo(2) saves onboarding_step='2'
-  131 |     await expect.poll(async () => {
-  132 |       return await page.evaluate(() => localStorage.getItem('onboarding_step'));
-  133 |     }, { timeout: 5000 }).toBe('2');
-  134 |   });
-  135 | });
-  136 | 
-  137 | test.describe('Login Flow', () => {
-  138 |   let user = testUser();
-  139 |   let token = '';
-  140 | 
-  141 |   test.beforeAll(async () => {
-  142 |     const result = await registerViaAPI(user.displayName, user.password);
-  143 |     token = result.token;
-  144 |   });
-  145 | 
-  146 |   test.afterAll(async () => {
-  147 |     await deleteViaAPI(token);
-  148 |   });
-  149 | 
-  150 |   test('login page loads correctly', async ({ page }) => {
-  151 |     await page.goto('/login');
-  152 |     await expect(page.getByText(/welcome back/i)).toBeVisible({ timeout: 5000 });
-  153 |     await expect(page.locator('input').first()).toBeVisible();
-  154 |   });
-  155 | 
-  156 |   test('valid login redirects to dashboard', async ({ page }) => {
-  157 |     await page.addInitScript(({ t, u }) => {
-  158 |       localStorage.setItem('mindguard_token', t);
-  159 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
-  160 |     }, { t: token, u: { displayName: user.displayName } });
-  161 |     await page.goto('/dashboard');
-  162 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
-  163 |   });
-  164 | 
-  165 |   test('wrong password shows error', async ({ page }) => {
-  166 |     await page.goto('/login');
-  167 |     await page.locator('input').first().fill(user.displayName);
-  168 |     await page.locator('input[type="password"]').fill('wrongpassword');
-  169 |     await page.getByRole('button', { name: /sign in/i }).click();
-  170 |     // Wait for the error div to appear (it has border-red-200 bg-red-50 text-red-600)
-  171 |     await page.waitForTimeout(4000);
-  172 |     // Check URL stayed on login (not redirected to dashboard)
-  173 |     const url = page.url();
-  174 |     const stayedOnLogin = url.includes('/login');
-  175 |     // Check for any error indicator
-  176 |     const hasError = await page.locator('[class*="red"]').count() > 0
-  177 |       || await page.getByText(/invalid|incorrect|wrong|failed|credentials|please try|error/i).count() > 0;
-  178 |     // Either stayed on login (error occurred) OR error text visible
-  179 |     expect(stayedOnLogin || hasError).toBe(true);
-  180 |   });
-  181 | 
-  182 |   test('empty fields show validation', async ({ page }) => {
-  183 |     await page.goto('/login');
-  184 |     await page.getByRole('button', { name: /sign in/i }).click();
-  185 |     await page.waitForTimeout(500);
-  186 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
-  187 |     expect(hasError).toBe(true);
-  188 |   });
-  189 | 
-  190 |   test('password show/hide toggle works', async ({ page }) => {
-  191 |     await page.goto('/login');
-  192 |     const pwField = page.locator('input[type="password"]');
-  193 |     await pwField.fill('testpassword');
-  194 |     const eyeBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
-  195 |     if (await eyeBtn.isVisible()) {
-  196 |       await eyeBtn.click();
-  197 |       await page.waitForTimeout(300);
-  198 |       const inputValue = await page.locator('input').last().inputValue();
-  199 |       expect(inputValue).toBeTruthy();
-  200 |     }
-  201 |   });
-  202 | 
-  203 |   test('forgot password link navigates correctly', async ({ page }) => {
-  204 |     await page.goto('/login');
-  205 |     await page.getByRole('link', { name: /forgot/i }).click();
-  206 |     await expect(page).toHaveURL(/forgot-password/);
-  207 |   });
-  208 | });
-  209 | 
-  210 | test.describe('Logout', () => {
-  211 |   let user = testUser();
-  212 |   let token = '';
-  213 |   let userObj = {};
-  214 | 
-  215 |   test.beforeAll(async () => {
-  216 |     const result = await registerViaAPI(user.displayName, user.password);
-  217 |     token = result.token;
-  218 |     userObj = result.user;
-  219 |   });
-  220 | 
-  221 |   test.afterAll(async () => {
-  222 |     await deleteViaAPI(token);
-  223 |   });
-  224 | 
-  225 |   test('logout clears session and redirects to home', async ({ page }) => {
-  226 |     await page.addInitScript(({ t, u }) => {
-  227 |       localStorage.setItem('mindguard_token', t);
-  228 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
+  126 |     await beginBtn.click();
+  127 |     // Assert exact value '2' — goTo(2) saves onboarding_step='2'
+  128 |     await expect.poll(async () => {
+  129 |       return await page.evaluate(() => localStorage.getItem('onboarding_step'));
+  130 |     }, { timeout: 5000 }).toBe('2');
+  131 |   });
+  132 | });
+  133 | 
+  134 | test.describe('Login Flow', () => {
+  135 |   let user = testUser();
+  136 |   let token = '';
+  137 | 
+  138 |   test.beforeAll(async () => {
+  139 |     const result = await registerViaAPI(user.displayName, user.password);
+  140 |     token = result.token;
+  141 |   });
+  142 | 
+  143 |   test.afterAll(async () => {
+  144 |     await deleteViaAPI(token);
+  145 |   });
+  146 | 
+  147 |   test('login page loads correctly', async ({ page }) => {
+  148 |     await page.goto('/login');
+  149 |     await expect(page.getByText(/welcome back/i)).toBeVisible({ timeout: 5000 });
+  150 |     await expect(page.locator('input').first()).toBeVisible();
+  151 |   });
+  152 | 
+  153 |   test('valid login redirects to dashboard', async ({ page }) => {
+  154 |     await page.addInitScript(({ t, u }) => {
+  155 |       localStorage.setItem('mindguard_token', t);
+  156 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
+  157 |     }, { t: token, u: { displayName: user.displayName } });
+  158 |     await page.goto('/dashboard');
+  159 |     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
+  160 |   });
+  161 | 
+  162 |   test('wrong password shows error', async ({ page }) => {
+  163 |     await page.goto('/login');
+  164 |     await page.locator('input').first().fill(user.displayName);
+  165 |     await page.locator('input[type="password"]').fill('wrongpassword');
+  166 |     await page.getByRole('button', { name: /sign in/i }).click();
+  167 |     // Wait for the error div to appear (it has border-red-200 bg-red-50 text-red-600)
+  168 |     await page.waitForTimeout(4000);
+  169 |     // Check URL stayed on login (not redirected to dashboard)
+  170 |     const url = page.url();
+  171 |     const stayedOnLogin = url.includes('/login');
+  172 |     // Check for any error indicator
+  173 |     const hasError = await page.locator('[class*="red"]').count() > 0
+  174 |       || await page.getByText(/invalid|incorrect|wrong|failed|credentials|please try|error/i).count() > 0;
+  175 |     // Either stayed on login (error occurred) OR error text visible
+  176 |     expect(stayedOnLogin || hasError).toBe(true);
+  177 |   });
+  178 | 
+  179 |   test('empty fields show validation', async ({ page }) => {
+  180 |     await page.goto('/login');
+  181 |     await page.getByRole('button', { name: /sign in/i }).click();
+  182 |     await page.waitForTimeout(500);
+  183 |     const hasError = await page.locator('input:invalid, [class*="error"], [class*="red"]').count() > 0;
+  184 |     expect(hasError).toBe(true);
+  185 |   });
+  186 | 
+  187 |   test('password show/hide toggle works', async ({ page }) => {
+  188 |     await page.goto('/login');
+  189 |     const pwField = page.locator('input[type="password"]');
+  190 |     await pwField.fill('testpassword');
+  191 |     const eyeBtn = page.locator('button').filter({ has: page.locator('svg') }).last();
+  192 |     if (await eyeBtn.isVisible()) {
+  193 |       await eyeBtn.click();
+  194 |       await page.waitForTimeout(300);
+  195 |       const inputValue = await page.locator('input').last().inputValue();
+  196 |       expect(inputValue).toBeTruthy();
+  197 |     }
+  198 |   });
+  199 | 
+  200 |   test('forgot password link navigates correctly', async ({ page }) => {
+  201 |     await page.goto('/login');
+  202 |     await page.getByRole('link', { name: /forgot/i }).click();
+  203 |     await expect(page).toHaveURL(/forgot-password/);
+  204 |   });
+  205 | });
+  206 | 
+  207 | test.describe('Logout', () => {
+  208 |   let user = testUser();
+  209 |   let token = '';
+  210 |   let userObj = {};
+  211 | 
+  212 |   test.beforeAll(async () => {
+  213 |     const result = await registerViaAPI(user.displayName, user.password);
+  214 |     token = result.token;
+  215 |     userObj = result.user;
+  216 |   });
+  217 | 
+  218 |   test.afterAll(async () => {
+  219 |     await deleteViaAPI(token);
+  220 |   });
+  221 | 
+  222 |   test('logout clears session and redirects to home', async ({ page }) => {
+  223 |     await page.addInitScript(({ t, u }) => {
+  224 |       localStorage.setItem('mindguard_token', t);
+  225 |       localStorage.setItem('mindguard_user', JSON.stringify(u));
 ```

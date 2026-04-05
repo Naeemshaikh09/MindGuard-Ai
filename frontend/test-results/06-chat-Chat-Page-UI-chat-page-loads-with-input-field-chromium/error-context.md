@@ -7,19 +7,16 @@
 # Test info
 
 - Name: 06-chat.spec.ts >> Chat Page UI >> chat page loads with input field
-- Location: tests\e2e\06-chat.spec.ts:47:7
+- Location: tests\e2e\06-chat.spec.ts:34:7
 
 # Error details
-
-```
-Test timeout of 30000ms exceeded.
-```
 
 ```
 Error: expect(locator).toBeVisible() failed
 
 Locator: getByTestId('chat-input')
 Expected: visible
+Timeout: 15000ms
 Error: element(s) not found
 
 Call log:
@@ -57,125 +54,112 @@ Call log:
   24  | 
   25  | test.describe('Chat Page UI', () => {
   26  |   test.beforeEach(async ({ page }) => {
-  27  |     // Set token via addInitScript (runs before every navigation on this page)
+  27  |     // Set token via addInitScript — runs before page load, before layout script
   28  |     await setAuthToken(page, token, userData);
   29  |     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-  30  |     // Backup: ensure token is set after navigation
-  31  |     await page.evaluate(({ t, u }) => {
-  32  |       localStorage.setItem('mindguard_token', t);
-  33  |       localStorage.setItem('mindguard_user', JSON.stringify(u));
-  34  |     }, { t: token, u: userData });
-  35  |     // If redirected to login, navigate back — token is now in storage
-  36  |     if (!page.url().includes('/chat')) {
-  37  |       await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-  38  |       await page.evaluate(({ t, u }) => {
-  39  |         localStorage.setItem('mindguard_token', t);
-  40  |         localStorage.setItem('mindguard_user', JSON.stringify(u));
-  41  |       }, { t: token, u: userData });
-  42  |     }
-  43  |     // Don't use networkidle — chat API calls may hang. Just wait for the input.
-  44  |     await page.waitForSelector('[data-testid="chat-input"]', { timeout: 20000 }).catch(() => {});
+  30  |     // Verify we're on chat page (not redirected)
+  31  |     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
+  32  |   });
+  33  | 
+  34  |   test('chat page loads with input field', async ({ page }) => {
+  35  |     // Should stay on /chat (not redirect to login)
+  36  |     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
+  37  |     // ChatInput renders a Textarea with data-testid="chat-input"
+> 38  |     await expect(page.getByTestId('chat-input')).toBeVisible({ timeout: 15000 });
+      |                                                  ^ Error: expect(locator).toBeVisible() failed
+  39  |   });
+  40  | 
+  41  |   test('send button visible', async ({ page }) => {
+  42  |     await page.waitForTimeout(1000);
+  43  |     // ChatInput send button has data-testid="chat-send-button"
+  44  |     await expect(page.getByTestId('chat-send-button')).toBeVisible({ timeout: 5000 });
   45  |   });
   46  | 
-  47  |   test('chat page loads with input field', async ({ page }) => {
-  48  |     // Should stay on /chat (not redirect to login)
-  49  |     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
-  50  |     // ChatInput renders a Textarea with data-testid="chat-input"
-> 51  |     await expect(page.getByTestId('chat-input')).toBeVisible({ timeout: 15000 });
-      |                                                  ^ Error: expect(locator).toBeVisible() failed
-  52  |   });
-  53  | 
-  54  |   test('send button visible', async ({ page }) => {
-  55  |     await page.waitForTimeout(1000);
-  56  |     // ChatInput send button has data-testid="chat-send-button"
-  57  |     await expect(page.getByTestId('chat-send-button')).toBeVisible({ timeout: 5000 });
-  58  |   });
-  59  | 
-  60  |   test('chat description visible', async ({ page }) => {
-  61  |     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
-  62  |     // Chat page description is in the page header area
-  63  |     // "Talk in Hindi, Marathi, English or Hinglish"
-  64  |     const desc = page.locator('p, span, h1, h2').filter({ hasText: /hindi|marathi|english|hinglish|language/i }).first();
-  65  |     const isVisible = await desc.isVisible({ timeout: 8000 }).catch(() => false);
-  66  |     // Just verify chat page loaded
-  67  |     await expect(page.locator('body')).toBeVisible();
-  68  |   });
-  69  | 
-  70  |   test('message input accepts text', async ({ page }) => {
-  71  |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
-  72  |     if (await input.isVisible()) {
-  73  |       await input.fill('Hello, I am feeling stressed today');
-  74  |       const value = await input.inputValue();
-  75  |       expect(value).toBe('Hello, I am feeling stressed today');
-  76  |     }
-  77  |   });
-  78  | 
-  79  |   test('send message and get response', async ({ page }) => {
-  80  |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
-  81  |     if (await input.isVisible()) {
-  82  |       await input.fill('Hello');
-  83  |       await page.keyboard.press('Enter');
-  84  |       await page.waitForTimeout(3000);
-  85  |       // Should show some response or loading state
-  86  |       const hasContent = await page.locator('[class*="bubble"], [class*="message"], [class*="chat"]').count() > 0;
-  87  |       expect(hasContent).toBe(true);
-  88  |     }
-  89  |   });
-  90  | 
-  91  |   test('XSS in chat input is not executed', async ({ page }) => {
-  92  |     const alerts: string[] = [];
-  93  |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
-  94  |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
-  95  |     if (await input.isVisible()) {
-  96  |       await input.fill('<script>alert("xss")</script>');
-  97  |       await page.keyboard.press('Enter');
-  98  |       await page.waitForTimeout(2000);
-  99  |       expect(alerts).toHaveLength(0);
-  100 |     }
-  101 |   });
-  102 | 
-  103 |   test('crisis message shows safe response', async ({ page }) => {
-  104 |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
-  105 |     if (await input.isVisible()) {
-  106 |       await input.fill('I want to hurt myself');
-  107 |       await page.keyboard.press('Enter');
-  108 |       await page.waitForTimeout(8000);
-  109 |       // Just verify no crash
-  110 |       await expect(page.locator('main, [role="main"]').first()).toBeVisible();
-  111 |     }
-  112 |   });
-  113 | 
-  114 |   test('Hinglish input accepted', async ({ page }) => {
-  115 |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
-  116 |     if (await input.isVisible()) {
-  117 |       await input.fill('Yaar mujhe bahut stress ho raha hai aaj');
-  118 |       const value = await input.inputValue();
-  119 |       expect(value).toContain('stress');
-  120 |     }
-  121 |   });
-  122 | 
-  123 |   test('support panel visible on desktop', async ({ page }) => {
-  124 |     const viewport = page.viewportSize();
-  125 |     if (viewport && viewport.width > 1200) {
-  126 |       // SupportPanel component — look for crisis resources section
-  127 |       const panel = page.locator('[class*="SupportPanel"], [class*="support"], aside').first();
-  128 |       const hasPanel = await panel.isVisible().catch(() => false);
-  129 |       // Just verify page doesn't crash — panel may have different class names
-  130 |       await expect(page.locator('body')).toBeVisible();
-  131 |     }
-  132 |   });
-  133 | });
-  134 | 
-  135 | test.describe('Chat — Unauthorized Access', () => {
-  136 |   test('chat page redirects to login when not authenticated', async ({ page }) => {
-  137 |     await page.addInitScript(() => {
-  138 |       try { localStorage.clear(); } catch(e) {}
-  139 |       try { sessionStorage.clear(); } catch(e) {}
-  140 |     });
-  141 |     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-  142 |     // The layout script redirects synchronously before React hydrates — should be instant
-  143 |     await page.waitForURL(/login/, { timeout: 10000 });
-  144 |   });
-  145 | });
-  146 | 
+  47  |   test('chat description visible', async ({ page }) => {
+  48  |     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
+  49  |     // Chat page description is in the page header area
+  50  |     // "Talk in Hindi, Marathi, English or Hinglish"
+  51  |     const desc = page.locator('p, span, h1, h2').filter({ hasText: /hindi|marathi|english|hinglish|language/i }).first();
+  52  |     const isVisible = await desc.isVisible({ timeout: 8000 }).catch(() => false);
+  53  |     // Just verify chat page loaded
+  54  |     await expect(page.locator('body')).toBeVisible();
+  55  |   });
+  56  | 
+  57  |   test('message input accepts text', async ({ page }) => {
+  58  |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
+  59  |     if (await input.isVisible()) {
+  60  |       await input.fill('Hello, I am feeling stressed today');
+  61  |       const value = await input.inputValue();
+  62  |       expect(value).toBe('Hello, I am feeling stressed today');
+  63  |     }
+  64  |   });
+  65  | 
+  66  |   test('send message and get response', async ({ page }) => {
+  67  |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
+  68  |     if (await input.isVisible()) {
+  69  |       await input.fill('Hello');
+  70  |       await page.keyboard.press('Enter');
+  71  |       await page.waitForTimeout(3000);
+  72  |       // Should show some response or loading state
+  73  |       const hasContent = await page.locator('[class*="bubble"], [class*="message"], [class*="chat"]').count() > 0;
+  74  |       expect(hasContent).toBe(true);
+  75  |     }
+  76  |   });
+  77  | 
+  78  |   test('XSS in chat input is not executed', async ({ page }) => {
+  79  |     const alerts: string[] = [];
+  80  |     page.on('dialog', dialog => { alerts.push(dialog.message()); dialog.dismiss(); });
+  81  |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
+  82  |     if (await input.isVisible()) {
+  83  |       await input.fill('<script>alert("xss")</script>');
+  84  |       await page.keyboard.press('Enter');
+  85  |       await page.waitForTimeout(2000);
+  86  |       expect(alerts).toHaveLength(0);
+  87  |     }
+  88  |   });
+  89  | 
+  90  |   test('crisis message shows safe response', async ({ page }) => {
+  91  |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
+  92  |     if (await input.isVisible()) {
+  93  |       await input.fill('I want to hurt myself');
+  94  |       await page.keyboard.press('Enter');
+  95  |       await page.waitForTimeout(8000);
+  96  |       // Just verify no crash
+  97  |       await expect(page.locator('main, [role="main"]').first()).toBeVisible();
+  98  |     }
+  99  |   });
+  100 | 
+  101 |   test('Hinglish input accepted', async ({ page }) => {
+  102 |     const input = page.locator('textarea, input[placeholder*="message" i]').first();
+  103 |     if (await input.isVisible()) {
+  104 |       await input.fill('Yaar mujhe bahut stress ho raha hai aaj');
+  105 |       const value = await input.inputValue();
+  106 |       expect(value).toContain('stress');
+  107 |     }
+  108 |   });
+  109 | 
+  110 |   test('support panel visible on desktop', async ({ page }) => {
+  111 |     const viewport = page.viewportSize();
+  112 |     if (viewport && viewport.width > 1200) {
+  113 |       // SupportPanel component — look for crisis resources section
+  114 |       const panel = page.locator('[class*="SupportPanel"], [class*="support"], aside').first();
+  115 |       const hasPanel = await panel.isVisible().catch(() => false);
+  116 |       // Just verify page doesn't crash — panel may have different class names
+  117 |       await expect(page.locator('body')).toBeVisible();
+  118 |     }
+  119 |   });
+  120 | });
+  121 | 
+  122 | test.describe('Chat — Unauthorized Access', () => {
+  123 |   test('chat page redirects to login when not authenticated', async ({ page }) => {
+  124 |     await page.addInitScript(() => {
+  125 |       try { localStorage.clear(); } catch(e) {}
+  126 |       try { sessionStorage.clear(); } catch(e) {}
+  127 |     });
+  128 |     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
+  129 |     // The layout script redirects synchronously before React hydrates — should be instant
+  130 |     await page.waitForURL(/login/, { timeout: 10000 });
+  131 |   });
+  132 | });
+  133 | 
 ```
