@@ -26,9 +26,13 @@ type Patient = {
   sessionCount: number; lastSession: string; totalSpent: number;
 };
 type Earnings = {
-  monthly: { month: string; sessions: number; gross: number; net: number }[];
-  totalNet: number; totalGross: number; commissionRate: string;
-  payoutStatus: string; payoutCycle: string; bankDetailsAdded: boolean;
+  monthly: { month: string; sessions: number; gross: number; net: number; commission: number }[];
+  totalNet: number; totalGross: number; totalCommission: number;
+  pendingPayout: number; completedPayout: number;
+  lastPayoutDate: string | null; lastPayoutAmount: number;
+  payoutHistory: { date: string; amount: number; status: string }[];
+  commissionRate: string; payoutStatus: string; payoutCycle: string;
+  bankDetailsAdded: boolean; upiId: string;
 };
 
 const MODE_ICON: Record<string, React.ReactNode> = {
@@ -391,22 +395,26 @@ export default function DoctorDashboardPage() {
                 </div>
               )}
 
-              {/* EARNINGS TAB */}
+              {/* EARNINGS TAB — Full Payout Ledger (PDF Section 84) */}
               {tab === "earnings" && earnings && (
                 <div className="space-y-4">
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  {/* Ledger summary cards */}
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {[
-                      { label: "Total Gross", value: `₹${earnings.totalGross.toLocaleString()}` },
-                      { label: "Your Earnings (80%)", value: `₹${earnings.totalNet.toLocaleString()}` },
-                      { label: "Commission", value: earnings.commissionRate },
+                      { label: "Total Earned (Net)", value: `₹${earnings.totalNet.toLocaleString()}`, sub: "80% of gross", color: "text-emerald-600" },
+                      { label: "Pending Payout", value: `₹${earnings.pendingPayout.toLocaleString()}`, sub: "Not yet paid out", color: "text-amber-600" },
+                      { label: "Completed Payout", value: `₹${earnings.completedPayout.toLocaleString()}`, sub: "Already paid out", color: "text-blue-600" },
+                      { label: "Platform Commission", value: `₹${earnings.totalCommission.toLocaleString()}`, sub: earnings.commissionRate, color: "text-slate-500" },
                     ].map((s, i) => (
-                      <div key={i} className="card p-4 text-center">
+                      <div key={i} className="card p-4">
                         <p className="text-xs text-slate-400 mb-1" style={{ fontWeight: 500 }}>{s.label}</p>
-                        <p className="text-xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
+                        <p className={`text-xl ${s.color}`} style={{ fontWeight: 900 }}>{s.value}</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">{s.sub}</p>
                       </div>
                     ))}
                   </div>
 
+                  {/* Monthly chart */}
                   {earnings.monthly.length > 0 && (
                     <div className="card p-5">
                       <p className="mb-4 text-sm text-slate-900" style={{ fontWeight: 700 }}>Monthly Earnings</p>
@@ -417,34 +425,93 @@ export default function DoctorDashboardPage() {
                           <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} tickFormatter={v => `₹${v}`} />
                           <Tooltip formatter={(v: any) => [`₹${v}`, ""]} contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid #e2e8f0" }} />
                           <Bar dataKey="net" fill="#6c63ff" radius={[4, 4, 0, 0]} name="Net Earnings" />
+                          <Bar dataKey="commission" fill="#e2e8f0" radius={[4, 4, 0, 0]} name="Commission" />
                         </BarChart>
                       </ResponsiveContainer>
                     </div>
                   )}
 
+                  {/* Monthly statement table */}
+                  {earnings.monthly.length > 0 && (
+                    <div className="card p-5">
+                      <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Monthly Statement</p>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-100">
+                              {["Month", "Sessions", "Gross", "Commission (20%)", "Your Net (80%)"].map(h => (
+                                <th key={h} className="pb-2 text-left text-slate-400" style={{ fontWeight: 600 }}>{h}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {earnings.monthly.map(m => (
+                              <tr key={m.month} className="border-b border-slate-50">
+                                <td className="py-2 text-slate-700" style={{ fontWeight: 600 }}>{m.month}</td>
+                                <td className="py-2 text-slate-500">{m.sessions}</td>
+                                <td className="py-2 text-slate-700">₹{m.gross.toLocaleString()}</td>
+                                <td className="py-2 text-slate-400">₹{m.commission?.toLocaleString() || Math.round(m.gross * 0.2).toLocaleString()}</td>
+                                <td className="py-2 text-emerald-600" style={{ fontWeight: 700 }}>₹{m.net.toLocaleString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Payout request card */}
                   <div className="card p-5">
                     <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>Payout Details</p>
-                    <div className="space-y-2 text-xs text-slate-600">
+                    <div className="space-y-2 text-xs text-slate-600 mb-4">
                       <div className="flex justify-between"><span>Payout Cycle</span><span style={{ fontWeight: 600 }}>{earnings.payoutCycle}</span></div>
-                      <div className="flex justify-between"><span>Status</span><span className="capitalize text-amber-600" style={{ fontWeight: 600 }}>{earnings.payoutStatus}</span></div>
+                      <div className="flex justify-between"><span>Status</span>
+                        <span className={`capitalize ${earnings.payoutStatus === 'requested' ? 'text-amber-600' : earnings.payoutStatus === 'paid' ? 'text-emerald-600' : 'text-slate-500'}`} style={{ fontWeight: 600 }}>
+                          {earnings.payoutStatus}
+                        </span>
+                      </div>
                       <div className="flex justify-between"><span>Commission Rate</span><span style={{ fontWeight: 600 }}>{earnings.commissionRate}</span></div>
-                      {!earnings.bankDetailsAdded && (
-                        <p className="text-[10px] text-amber-600 mt-2">⚠️ Add bank details in your profile to request payouts.</p>
+                      {earnings.lastPayoutDate && (
+                        <div className="flex justify-between">
+                          <span>Last Payout</span>
+                          <span style={{ fontWeight: 600 }}>₹{earnings.lastPayoutAmount.toLocaleString()} on {new Date(earnings.lastPayoutDate).toLocaleDateString("en-IN")}</span>
+                        </div>
+                      )}
+                      {earnings.upiId && (
+                        <div className="flex justify-between"><span>UPI ID</span><span style={{ fontWeight: 600 }}>{earnings.upiId}</span></div>
                       )}
                     </div>
-                    {earnings.bankDetailsAdded && earnings.payoutStatus !== 'requested' && (
+
+                    {/* Payment method icons — PDF Section 24 */}
+                    <div className="mb-4 flex items-center gap-2">
+                      <span className="text-[10px] text-slate-400">Payout via:</span>
+                      {["UPI", "NEFT", "IMPS"].map(m => (
+                        <span key={m} className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] text-slate-600" style={{ fontWeight: 600 }}>{m}</span>
+                      ))}
+                    </div>
+
+                    {!earnings.bankDetailsAdded && (
+                      <p className="text-[10px] text-amber-600 mb-3">⚠️ Add bank/UPI details in your profile to request payouts.</p>
+                    )}
+
+                    {earnings.bankDetailsAdded && earnings.payoutStatus !== 'requested' && earnings.pendingPayout >= 100 && (
                       <Button onClick={async () => {
                         try {
                           const res = await api.post("/doctor/payout-request");
                           toast.success(res.data.message);
+                          const r = await api.get("/doctor/earnings");
+                          setEarnings(r.data.data);
                         } catch (e: any) { toast.error(e?.response?.data?.message || "Payout request failed."); }
-                      }} className="mt-3 w-full h-9 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
-                        Request Payout
+                      }} className="w-full h-9 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                        Request Payout — ₹{earnings.pendingPayout.toLocaleString()}
                       </Button>
                     )}
+                    {earnings.pendingPayout < 100 && earnings.bankDetailsAdded && (
+                      <p className="text-[10px] text-slate-400">Minimum payout is ₹100. Keep earning!</p>
+                    )}
                     {earnings.payoutStatus === 'requested' && (
-                      <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700" style={{ fontWeight: 600 }}>
-                        ✓ Payout requested — processing within 3-5 business days
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700" style={{ fontWeight: 600 }}>
+                        ✓ Payout of ₹{earnings.pendingPayout.toLocaleString()} requested — processing within 3-5 business days
                       </div>
                     )}
                   </div>

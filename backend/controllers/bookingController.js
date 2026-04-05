@@ -124,6 +124,18 @@ const processPayment = async (req, res) => {
       paymentId: transactionId || `mock_${Date.now()}`,
     });
 
+    // Update doctor payout ledger
+    const net = Math.round(booking.amount * 0.8);
+    const commission = Math.round(booking.amount * 0.2);
+    await Doctor.findByIdAndUpdate(booking.doctorId, {
+      $inc: {
+        'payoutLedger.totalGross': booking.amount,
+        'payoutLedger.totalNet': net,
+        'payoutLedger.totalCommission': commission,
+        'payoutLedger.pendingPayout': net,
+      },
+    });
+
     const updated = await Booking.findById(booking._id).populate('doctorId', 'name category');
 
     return res.json({

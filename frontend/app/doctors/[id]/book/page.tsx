@@ -389,7 +389,7 @@ function BookSessionContent() {
                   )}
                 </div>
 
-                {/* Payment methods */}
+                {/* Payment methods — PDF Section 24: show UPI/PhonePe/Paytm support */}
                 <div>
                   <p className="mb-2 text-xs text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>Payment Method</p>
                   <div className="space-y-2">
@@ -397,14 +397,25 @@ function BookSessionContent() {
                       <button key={pm.id} onClick={() => setPaymentMethod(pm.id)}
                         className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${paymentMethod === pm.id ? "border-primary bg-primary/5" : "border-slate-200 bg-white hover:border-slate-300"}`}>
                         <span className="text-xl">{pm.icon}</span>
-                        <div>
+                        <div className="flex-1">
                           <p className="text-xs text-slate-900" style={{ fontWeight: paymentMethod === pm.id ? 700 : 600 }}>{pm.label}</p>
                           <p className="text-[10px] text-slate-400">{pm.desc}</p>
+                          {pm.id === "upi" && (
+                            <div className="mt-1.5 flex gap-1.5">
+                              {["GPay", "PhonePe", "Paytm", "BHIM"].map(app => (
+                                <span key={app} className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] text-slate-500" style={{ fontWeight: 600 }}>{app}</span>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        {paymentMethod === pm.id && <CheckCircle2 className="ml-auto h-4 w-4 text-primary" />}
+                        {paymentMethod === pm.id && <CheckCircle2 className="ml-auto h-4 w-4 text-primary shrink-0" />}
                       </button>
                     ))}
                   </div>
+                  {/* Trust note — PDF Section 24 */}
+                  <p className="mt-2 text-[10px] text-slate-400">
+                    Payments are processed securely via platform. Doctor does not receive your payment details directly.
+                  </p>
                 </div>
 
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">

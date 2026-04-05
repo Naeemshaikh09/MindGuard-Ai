@@ -173,6 +173,23 @@ const getDoctorEarnings = async (req, res) => {
     ]);
 
     const totalGross = monthly.reduce((a, m) => a + m.gross, 0);
+    const totalNet = Math.round(totalGross * 0.8);
+    const totalCommission = Math.round(totalGross * 0.2);
+
+    // Sync ledger on doctor doc
+    const ledger = doctor.payoutLedger || {};
+    const completedPayout = ledger.completedPayout || 0;
+    const pendingPayout = Math.max(0, totalNet - completedPayout);
+
+    // Build payout history from completed payouts
+    const payoutHistory = [];
+    if (ledger.lastPayoutDate && ledger.lastPayoutAmount > 0) {
+      payoutHistory.push({
+        date: ledger.lastPayoutDate,
+        amount: ledger.lastPayoutAmount,
+        status: 'completed',
+      });
+    }
 
     return res.json({
       success: true,
@@ -184,12 +201,20 @@ const getDoctorEarnings = async (req, res) => {
           net: Math.round(m.gross * 0.8),
           commission: Math.round(m.gross * 0.2),
         })),
+        // Ledger summary — PDF Section 84
         totalGross,
-        totalNet: Math.round(totalGross * 0.8),
+        totalNet,
+        totalCommission,
+        pendingPayout,
+        completedPayout,
+        lastPayoutDate: ledger.lastPayoutDate || null,
+        lastPayoutAmount: ledger.lastPayoutAmount || 0,
+        payoutHistory,
         commissionRate: '20%',
         payoutCycle: 'Monthly (1st of each month)',
         payoutStatus: doctor.payoutStatus || 'pending',
         bankDetailsAdded: !!(doctor.bankDetails?.accountNumber && doctor.bankDetails.accountNumber.length > 0),
+        upiId: doctor.bankDetails?.upiId || '',
       },
     });
   } catch (err) {
@@ -299,7 +324,10 @@ async function requestPayout(req, res) {
       }).catch(() => {});
     }
 
-    await Doctor.findByIdAndUpdate(doctor._id, { payoutStatus: 'requested' });
+    await Doctor.findByIdAndUpdate(doctor._id, {
+      payoutStatus: 'requested',
+      'payoutLedger.pendingPayout': net,
+    });
     return res.json({ success: true, message: `Payout request of ₹${net} submitted. Processing within 3-5 business days.`, data: { amount: net } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
