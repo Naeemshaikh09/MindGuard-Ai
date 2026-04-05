@@ -46,12 +46,18 @@ const validateCoupon = async (req, res) => {
 const applyCoupon = async (req, res) => {
   try {
     const { code } = req.body;
-    const coupon = await Coupon.findOneAndUpdate(
-      { code: code.toUpperCase().trim(), isActive: true },
-      { $inc: { usedCount: 1 } },
-      { new: true }
-    );
+    const coupon = await Coupon.findOne({ code: code.toUpperCase().trim(), isActive: true });
     if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
+
+    // Re-validate before applying
+    if (coupon.expiresAt && new Date() > coupon.expiresAt) {
+      return res.status(400).json({ success: false, message: 'This coupon has expired' });
+    }
+    if (coupon.usedCount >= coupon.maxUses) {
+      return res.status(400).json({ success: false, message: 'This coupon has reached its usage limit' });
+    }
+
+    await Coupon.findByIdAndUpdate(coupon._id, { $inc: { usedCount: 1 } });
     return res.json({ success: true, message: 'Coupon applied!' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -78,4 +84,15 @@ const getCoupons = async (req, res) => {
   }
 };
 
-module.exports = { validateCoupon, applyCoupon, createCoupon, getCoupons };
+// ─── Admin: PUT /api/coupons/:id ──────────────────────────────────────────────
+const updateCoupon = async (req, res) => {
+  try {
+    const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
+    return res.json({ success: true, data: { coupon } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { validateCoupon, applyCoupon, createCoupon, getCoupons, updateCoupon };
