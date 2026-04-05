@@ -12,6 +12,8 @@ const translations: Record<string, Record<Lang, string>> = {
   "nav.more":         { en: "More",          hi: "अधिक",         mr: "अधिक" },
   "nav.signIn":       { en: "Sign In",       hi: "साइन इन",      mr: "साइन इन" },
   "nav.getStarted":   { en: "Get Started",   hi: "शुरू करें",    mr: "सुरू करा" },
+  "nav.login":        { en: "Sign In",       hi: "साइन इन",      mr: "साइन इन" },
+  "nav.logout":       { en: "Logout",        hi: "लॉगआउट",       mr: "लॉगआउट" },
 
   // Dashboard
   "dash.greeting.morning":   { en: "Good morning",   hi: "सुप्रभात",      mr: "शुभ सकाळ" },

@@ -210,7 +210,7 @@ export default function Navbar() {
                   <Settings className="h-3.5 w-3.5" />
                 </Button>
               </Link>
-              <Button variant="ghost" size="sm" onClick={handleLogout}
+              <Button variant="ghost" size="sm" onClick={handleLogout} data-testid="logout-button"
                 className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 text-slate-600 hover:text-red-600 hover:bg-red-50 hidden sm:flex" style={{ fontWeight: 600 }}>
                 <LogOut className="h-3.5 w-3.5" />
                 {t("nav.logout")}

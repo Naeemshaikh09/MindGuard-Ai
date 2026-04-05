@@ -40,7 +40,8 @@ test.describe('Chat Page UI', () => {
         localStorage.setItem('mindguard_user', JSON.stringify(u));
       }, { t: token, u: userData });
     }
-    await page.waitForLoadState('networkidle').catch(() => {});
+    // Don't use networkidle — chat API calls may hang. Just wait for the input.
+    await page.waitForSelector('[data-testid="chat-input"]', { timeout: 20000 }).catch(() => {});
   });
 
   test('chat page loads with input field', async ({ page }) => {

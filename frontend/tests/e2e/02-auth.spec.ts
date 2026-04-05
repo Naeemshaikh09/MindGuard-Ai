@@ -118,24 +118,19 @@ test.describe('Signup / Onboarding Flow', () => {
   });
 
   test('onboarding progress saved to localStorage', async ({ page }) => {
+    // Clear any stale onboarding state first
+    await page.addInitScript(() => {
+      localStorage.removeItem('onboarding_step');
+    });
     await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
-    // Wait for the Begin Your Journey button (has data-testid now)
-    await page.waitForSelector('[data-testid="begin-journey-btn"]', { timeout: 15000 }).catch(() => {});
+    // Wait for the exact CTA button
     const beginBtn = page.getByTestId('begin-journey-btn');
-    const isBeginVisible = await beginBtn.isVisible({ timeout: 5000 }).catch(() => false);
-    if (isBeginVisible) {
-      await beginBtn.click();
-    } else {
-      // Fallback: click first button in main content area
-      const firstBtn = page.locator('main button').first();
-      if (await firstBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-        await firstBtn.click();
-      }
-    }
-    // Poll until localStorage is set — goTo(2) saves onboarding_step='2'
+    await expect(beginBtn).toBeVisible({ timeout: 10000 });
+    await beginBtn.click();
+    // Assert exact value '2' — goTo(2) saves onboarding_step='2'
     await expect.poll(async () => {
       return await page.evaluate(() => localStorage.getItem('onboarding_step'));
-    }, { timeout: 5000 }).toBeTruthy();
+    }, { timeout: 5000 }).toBe('2');
   });
 });
 
@@ -233,37 +228,20 @@ test.describe('Logout', () => {
       localStorage.setItem('mindguard_user', JSON.stringify(u));
     }, { t: token, u: userObj });
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('networkidle').catch(() => {});
     await expect(page).toHaveURL(/dashboard/, { timeout: 10000 });
 
-    // Wait for Navbar to render — it shows logout button when hasToken=true
+    // Wait for Navbar to render with logout button
     await page.waitForSelector('header', { timeout: 10000 }).catch(() => {});
-    await page.waitForTimeout(1000);
 
-    // Try desktop logout button (hidden sm:flex — visible on Desktop Chrome 1280px)
-    const logoutBtn = page.getByRole('button', { name: /logout|sign out/i });
-    const logoutVisible = await logoutBtn.isVisible({ timeout: 5000 }).catch(() => false);
-    if (logoutVisible) {
-      await logoutBtn.click();
-    } else {
-      // Mobile hamburger menu fallback
-      const menuBtn = page.locator('header button').last();
-      if (await menuBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
-        await menuBtn.click();
-        await page.waitForTimeout(300);
-        const mobileLogout = page.getByRole('button', { name: /logout/i });
-        if (await mobileLogout.isVisible({ timeout: 2000 }).catch(() => false)) {
-          await mobileLogout.click();
-        }
-      }
-    }
+    // Use data-testid for reliable logout button click
+    const logoutBtn = page.getByTestId('logout-button');
+    await expect(logoutBtn).toBeVisible({ timeout: 10000 });
+    await logoutBtn.click();
 
-    // router.push('/') is client-side — wait for it to complete
-    await page.waitForURL(/^http:\/\/127\.0\.0\.1:3000\/?$|^http:\/\/127\.0\.0\.1:3000\/#/, { timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(1000);
-    // clearStorage() removes mindguard_token — verify it's gone
-    const storedToken = await page.evaluate(() => localStorage.getItem('mindguard_token'));
-    expect(storedToken).toBeFalsy();
+    // Poll until token is actually removed from localStorage
+    await expect.poll(async () => {
+      return await page.evaluate(() => localStorage.getItem('mindguard_token'));
+    }, { timeout: 8000 }).toBeNull();
   });
 });
 
