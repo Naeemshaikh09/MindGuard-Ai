@@ -35,7 +35,7 @@ export default function DoctorRegisterPage() {
     availability: DAYS.slice(0, 5).map(day => ({ day, slots: ["10:00", "14:00"] })),
     // Step 5: Documents & Bank
     documents: { degreeCertificate: "", registrationProof: "", governmentId: "" },
-    bankDetails: { accountNumber: "", ifscCode: "", accountName: "", panNumber: "" },
+    bankDetails: { accountNumber: "", ifscCode: "", accountName: "", panNumber: "", upiId: "", phonePeNumber: "", paytmNumber: "" },
   });
 
   const set = (key: string, value: any) => setForm(f => ({ ...f, [key]: value }));
@@ -352,6 +352,31 @@ export default function DoctorRegisterPage() {
                           placeholder={f.placeholder} className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white" />
                       </div>
                     ))}
+                  </div>
+
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-xs text-slate-700 mb-3" style={{ fontWeight: 700 }}>UPI / Digital Payment (optional but recommended)</p>
+                    <p className="text-[10px] text-slate-400 mb-3">Link your UPI for faster payouts. At least one payment method required.</p>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>UPI ID</label>
+                        <Input value={form.bankDetails.upiId}
+                          onChange={e => set("bankDetails", { ...form.bankDetails, upiId: e.target.value })}
+                          placeholder="name@upi" className="h-10 rounded-lg border-slate-200 bg-white text-sm focus:bg-white" />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>PhonePe Number</label>
+                        <Input value={form.bankDetails.phonePeNumber}
+                          onChange={e => set("bankDetails", { ...form.bankDetails, phonePeNumber: e.target.value })}
+                          placeholder="+91 98765 43210" className="h-10 rounded-lg border-slate-200 bg-white text-sm focus:bg-white" />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Paytm Number</label>
+                        <Input value={form.bankDetails.paytmNumber}
+                          onChange={e => set("bankDetails", { ...form.bankDetails, paytmNumber: e.target.value })}
+                          placeholder="+91 98765 43210" className="h-10 rounded-lg border-slate-200 bg-white text-sm focus:bg-white" />
+                      </div>
+                    </div>
                   </div>
                 </div>
 

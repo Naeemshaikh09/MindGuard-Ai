@@ -66,6 +66,9 @@ const doctorSchema = new mongoose.Schema(
       ifscCode: { type: String, default: '' },
       accountName: { type: String, default: '' },
       panNumber: { type: String, default: '' },
+      upiId: { type: String, default: '' },
+      phonePeNumber: { type: String, default: '' },
+      paytmNumber: { type: String, default: '' },
     },
 
     // Stats

@@ -1,7 +1,6 @@
 "use client";
-// Item 11: Dark mode — reads from user settings.darkMode
+
 import { createContext, useContext, useEffect, useState } from "react";
-import { getStoredUser } from "@/lib/storage";
 
 type ThemeContextType = {
   isDark: boolean;
@@ -12,19 +11,33 @@ const ThemeContext = createContext<ThemeContextType>({ isDark: false, toggle: ()
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Load from user settings or localStorage
-    const user = getStoredUser();
-    const saved = user?.settings?.darkMode ?? localStorage.getItem("theme") === "dark";
-    setIsDark(saved);
-    document.documentElement.classList.toggle("dark", saved);
+    // Read from localStorage on mount
+    const saved = localStorage.getItem("theme");
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const shouldBeDark = saved === "dark" || (!saved && prefersDark);
+    setIsDark(shouldBeDark);
+    applyTheme(shouldBeDark);
+    setMounted(true);
   }, []);
+
+  const applyTheme = (dark: boolean) => {
+    const root = document.documentElement;
+    if (dark) {
+      root.classList.add("dark");
+      root.style.colorScheme = "dark";
+    } else {
+      root.classList.remove("dark");
+      root.style.colorScheme = "light";
+    }
+  };
 
   const toggle = () => {
     setIsDark(prev => {
       const next = !prev;
-      document.documentElement.classList.toggle("dark", next);
+      applyTheme(next);
       localStorage.setItem("theme", next ? "dark" : "light");
       // Persist to backend if logged in
       import("@/lib/api").then(({ default: api }) => {
