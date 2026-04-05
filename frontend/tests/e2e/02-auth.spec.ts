@@ -118,11 +118,8 @@ test.describe('Signup / Onboarding Flow', () => {
   });
 
   test('onboarding progress saved to localStorage', async ({ page }) => {
-    // Clear any stale onboarding state first
-    await page.addInitScript(() => {
-      localStorage.removeItem('onboarding_step');
-    });
-    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+    // Use ?reset=1 to force step 1 regardless of any saved state
+    await page.goto('/onboarding?reset=1', { waitUntil: 'domcontentloaded' });
     // Wait for the exact CTA button
     const beginBtn = page.getByTestId('begin-journey-btn');
     await expect(beginBtn).toBeVisible({ timeout: 10000 });

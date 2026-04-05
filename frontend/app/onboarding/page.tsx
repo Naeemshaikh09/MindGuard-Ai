@@ -18,6 +18,13 @@ export default function OnboardingPage() {
 
   // Restore progress on mount
   useEffect(() => {
+    // Support ?reset=1 for test environments — forces step 1
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('reset') === '1') {
+      localStorage.removeItem(STORAGE_KEY);
+      setMounted(true);
+      return;
+    }
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const n = parseInt(saved, 10);

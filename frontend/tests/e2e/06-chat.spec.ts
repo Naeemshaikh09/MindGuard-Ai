@@ -24,24 +24,11 @@ test.afterAll(async () => {
 
 test.describe('Chat Page UI', () => {
   test.beforeEach(async ({ page }) => {
-    // Set token via addInitScript (runs before every navigation on this page)
+    // Set token via addInitScript — runs before page load, before layout script
     await setAuthToken(page, token, userData);
     await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-    // Backup: ensure token is set after navigation
-    await page.evaluate(({ t, u }) => {
-      localStorage.setItem('mindguard_token', t);
-      localStorage.setItem('mindguard_user', JSON.stringify(u));
-    }, { t: token, u: userData });
-    // If redirected to login, navigate back — token is now in storage
-    if (!page.url().includes('/chat')) {
-      await page.goto('/chat', { waitUntil: 'domcontentloaded' });
-      await page.evaluate(({ t, u }) => {
-        localStorage.setItem('mindguard_token', t);
-        localStorage.setItem('mindguard_user', JSON.stringify(u));
-      }, { t: token, u: userData });
-    }
-    // Don't use networkidle — chat API calls may hang. Just wait for the input.
-    await page.waitForSelector('[data-testid="chat-input"]', { timeout: 20000 }).catch(() => {});
+    // Verify we're on chat page (not redirected)
+    await expect(page).toHaveURL(/chat/, { timeout: 10000 });
   });
 
   test('chat page loads with input field', async ({ page }) => {
