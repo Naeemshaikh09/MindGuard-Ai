@@ -9,8 +9,8 @@ import Link from "next/link";
 import { toast } from "@/lib/toast";
 import {
   Calendar, Clock, Users, IndianRupee, FileText, CheckCircle2,
-  AlertTriangle, Star, TrendingUp, Video, Phone, MessageSquare,
-  ChevronRight, BarChart2, Settings, Flag, ShieldCheck
+  Star, Video, Phone, MessageSquare,
+  ChevronRight, BarChart2, Settings, ShieldCheck, Download
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import TwoFactorSetup from "@/components/settings/TwoFactorSetup";
@@ -434,7 +434,34 @@ export default function DoctorDashboardPage() {
                   {/* Monthly statement table */}
                   {earnings.monthly.length > 0 && (
                     <div className="card p-5">
-                      <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Monthly Statement</p>
+                      <div className="flex items-center justify-between mb-3">
+                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Monthly Statement</p>
+                        <button
+                          onClick={() => {
+                            // Download statement as CSV
+                            const rows = [
+                              ["Month", "Sessions", "Gross (₹)", "Commission 20% (₹)", "Your Net 80% (₹)"],
+                              ...earnings.monthly.map(m => [
+                                m.month, m.sessions, m.gross,
+                                m.commission ?? Math.round(m.gross * 0.2),
+                                m.net,
+                              ]),
+                              ["TOTAL", earnings.monthly.reduce((s, m) => s + m.sessions, 0),
+                                earnings.totalGross, earnings.totalCommission, earnings.totalNet],
+                            ];
+                            const csv = rows.map(r => r.join(",")).join("\n");
+                            const blob = new Blob([csv], { type: "text/csv" });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                            a.href = url; a.download = `mindguard-earnings-${new Date().toISOString().slice(0,7)}.csv`; a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 transition-colors"
+                          style={{ fontWeight: 600 }}
+                        >
+                          <Download className="h-3 w-3" /> Download CSV
+                        </button>
+                      </div>
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs">
                           <thead>
