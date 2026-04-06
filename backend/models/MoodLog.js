@@ -10,7 +10,7 @@ const moodLogSchema = new mongoose.Schema(
     mood: {
       type: String,
       required: true,
-      enum: ['happy', 'calm', 'neutral', 'sad', 'anxious', 'angry', 'stressed'],
+      enum: ['happy', 'calm', 'neutral', 'sad', 'anxious', 'angry', 'stressed', 'excited', 'tired', 'lonely'],
     },
     moodScore: {
       type: Number,

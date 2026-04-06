@@ -17,11 +17,11 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // unsafe-eval needed for Next.js dev
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com", // unsafe-eval needed for Next.js dev
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       `img-src 'self' data: blob: https://res.cloudinary.com https://*.cloudinary.com`,
-      `connect-src 'self' ${API_URL} wss://localhost:5000 ws://localhost:5000 https://*.daily.co`,
+      `connect-src 'self' ${API_URL} wss://localhost:5000 ws://localhost:5000 https://*.daily.co https://accounts.google.com`,
       `frame-src 'self' ${DAILY_URL}`, // Daily.co video iframe
       "frame-ancestors 'none'",
       "object-src 'none'",
