@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+// Extract origin from API_URL for CSP (CSP needs origin, not full path)
+const API_ORIGIN = (() => {
+  try { return new URL(API_URL).origin; } catch { return 'http://localhost:5000'; }
+})();
+const SOCKET_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
+const SOCKET_ORIGIN = (() => {
+  try { return new URL(SOCKET_URL).origin; } catch { return 'http://localhost:5000'; }
+})();
 const DAILY_URL = 'https://*.daily.co https://daily.co';
 
 const securityHeaders = [
@@ -17,11 +25,11 @@ const securityHeaders = [
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com", // unsafe-eval needed for Next.js dev
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://checkout.razorpay.com", // unsafe-eval needed for Next.js dev
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
-      `img-src 'self' data: blob: https://res.cloudinary.com https://*.cloudinary.com`,
-      `connect-src 'self' ${API_URL} wss://localhost:5000 ws://localhost:5000 https://*.daily.co https://accounts.google.com`,
+      `img-src 'self' data: blob: https://res.cloudinary.com https://*.cloudinary.com https://lh3.googleusercontent.com`,
+      `connect-src 'self' ${API_ORIGIN} ${SOCKET_ORIGIN} wss://localhost:5000 ws://localhost:5000 wss://localhost:* ws://localhost:* https://*.daily.co https://accounts.google.com`,
       `frame-src 'self' ${DAILY_URL}`, // Daily.co video iframe
       "frame-ancestors 'none'",
       "object-src 'none'",
