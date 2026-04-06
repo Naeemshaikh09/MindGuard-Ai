@@ -147,6 +147,10 @@ function BookSessionContent() {
       if (isMock || !keyId || keyId === "mock_key") {
         // Mock payment flow
         await api.post("/payments/verify", { bookingId: booking.id, isMock: true });
+        // Apply coupon usage if one was used
+        if (couponApplied && couponCode.trim()) {
+          await api.post("/coupons/apply", { code: couponCode }).catch(() => {});
+        }
         setStep("confirm");
         return;
       }
@@ -180,6 +184,10 @@ function BookSessionContent() {
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
             });
+            // Apply coupon usage if one was used
+            if (couponApplied && couponCode.trim()) {
+              await api.post("/coupons/apply", { code: couponCode }).catch(() => {});
+            }
             setStep("confirm");
           } catch {
             setError("Payment verification failed. Please contact support.");
