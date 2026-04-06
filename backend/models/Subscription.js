@@ -4,7 +4,7 @@ const subscriptionSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
     plan: { type: String, enum: ['free', 'plus', 'care'], default: 'free' },
-    status: { type: String, enum: ['active', 'cancelled', 'expired', 'trial'], default: 'active' },
+    status: { type: String, enum: ['active', 'cancelled', 'expired', 'trial', 'past_due'], default: 'active' },
     billingCycle: { type: String, enum: ['monthly', 'annual'], default: 'monthly' },
     amount: { type: Number, default: 0 },
     startDate: { type: Date, default: Date.now },
@@ -12,6 +12,7 @@ const subscriptionSchema = new mongoose.Schema(
     autoRenew: { type: Boolean, default: true },
     paymentMethod: { type: String, default: 'mock' },
     paymentId: { type: String },
+    razorpaySubscriptionId: { type: String }, // for webhook matching
     cancelledAt: { type: Date },
     cancelReason: { type: String },
     // Usage limits

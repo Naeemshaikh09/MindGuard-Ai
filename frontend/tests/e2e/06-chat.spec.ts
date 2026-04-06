@@ -71,8 +71,7 @@ test.describe('Chat Page UI', () => {
     await expect(page).toHaveURL(/chat/, { timeout: 10000 });
     // Chat page description is in the page header area
     // "Talk in Hindi, Marathi, English or Hinglish"
-    const desc = page.locator('p, span, h1, h2').filter({ hasText: /hindi|marathi|english|hinglish|language/i }).first();
-    const isVisible = await desc.isVisible({ timeout: 8000 }).catch(() => false);
+    await page.locator('p, span, h1, h2').filter({ hasText: /hindi|marathi|english|hinglish|language/i }).first().isVisible({ timeout: 8000 }).catch(() => false);
     // Just verify chat page loaded
     await expect(page.locator('body')).toBeVisible();
   });
@@ -134,8 +133,7 @@ test.describe('Chat Page UI', () => {
     const viewport = page.viewportSize();
     if (viewport && viewport.width > 1200) {
       // SupportPanel component — look for crisis resources section
-      const panel = page.locator('[class*="SupportPanel"], [class*="support"], aside').first();
-      const hasPanel = await panel.isVisible().catch(() => false);
+      await page.locator('[class*="SupportPanel"], [class*="support"], aside').first().isVisible().catch(() => false);
       // Just verify page doesn't crash — panel may have different class names
       await expect(page.locator('body')).toBeVisible();
     }

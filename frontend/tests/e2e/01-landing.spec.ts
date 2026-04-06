@@ -24,7 +24,7 @@ test.describe('Landing Page', () => {
 
   test('stats row visible', async ({ page }) => {
     await page.waitForLoadState('networkidle').catch(() => {});
-    const hasStats = await page.getByText(/10,000|10000|users|languages|anonymous|24\/7/i).count() > 0;
+    const hasStats = await page.getByText(/50,000|10,000|users|languages|anonymous|24\/7|doctors|rating/i).count() > 0;
     expect(hasStats).toBe(true);
   });
 
