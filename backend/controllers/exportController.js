@@ -5,6 +5,7 @@ const ChatMessage = require('../models/ChatMessage');
 const Assessment = require('../models/Assessment');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
+const Booking = require('../models/Booking');
 
 // @route GET /api/export/my-data
 // Returns all user data as JSON (DPDP Act compliance)
@@ -12,13 +13,14 @@ const exportUserData = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    const [user, moods, chats, assessments, journals, posts] = await Promise.all([
+    const [user, moods, chats, assessments, journals, posts, bookings] = await Promise.all([
       User.findById(userId).select('-password').lean(),
       MoodLog.find({ userId }).sort('-createdAt').lean(),
       ChatMessage.find({ userId }).sort('-createdAt').limit(500).lean(),
       Assessment.find({ userId }).sort('-createdAt').lean(),
       JournalEntry.find({ userId }).sort('-createdAt').lean(),
       ForumPost.find({ userId }).sort('-createdAt').lean(),
+      Booking.find({ userId }).sort('-createdAt').lean(),
     ]);
 
     const exportData = {
@@ -81,7 +83,18 @@ const exportUserData = async (req, res) => {
         totalAssessments: assessments.length,
         totalJournals: journals.length,
         totalForumPosts: posts.length,
+        totalBookings: bookings.length,
       },
+      bookings: bookings.map(b => ({
+        date: b.date,
+        time: b.time,
+        duration: b.duration,
+        mode: b.mode,
+        amount: b.amount,
+        status: b.status,
+        paymentStatus: b.paymentStatus,
+        createdAt: b.createdAt,
+      })),
     };
 
     res.setHeader('Content-Type', 'application/json');
