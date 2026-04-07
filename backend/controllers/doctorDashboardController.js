@@ -12,12 +12,13 @@ async function getDoctorForUser(req) {
 
   // Check if user has a linked doctor profile
   const User = require('../models/User');
-  const user = await User.findById(req.user._id).select('linkedDoctorId role');
+  const user = await User.findById(req.user._id).select('linkedDoctorId email role');
   if (user?.linkedDoctorId) return Doctor.findById(user.linkedDoctorId);
 
-  // Fallback: find doctor by email match
-  const doctor = await Doctor.findOne({ email: { $exists: true }, verificationStatus: 'approved', isActive: true });
-  return doctor;
+  // Fallback: find doctor by matching email to logged-in user
+  if (user?.email) return Doctor.findOne({ email: user.email.toLowerCase() });
+
+  return null;
 }
 
 // ─── GET /api/doctor/dashboard ────────────────────────────────────────────────

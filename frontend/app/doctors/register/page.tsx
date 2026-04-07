@@ -34,7 +34,7 @@ export default function DoctorRegisterPage() {
     sessionFees: { thirtyMin: "399", fortyFiveMin: "599", sixtyMin: "799" },
     availability: DAYS.slice(0, 5).map(day => ({ day, slots: ["10:00", "14:00"] })),
     // Step 5: Documents & Bank
-    documents: { degreeCertificate: "", registrationProof: "", governmentId: "" },
+    documents: { degreeCertificate: "", registrationProof: "", governmentId: "", panCard: "" },
     bankDetails: { accountNumber: "", ifscCode: "", accountName: "", panNumber: "", upiId: "", phonePeNumber: "", paytmNumber: "" },
   });
 
@@ -319,7 +319,8 @@ export default function DoctorRegisterPage() {
                   {[
                     { key: "degreeCertificate", label: "Degree Certificate *", placeholder: "Link to your degree certificate (Google Drive / Dropbox)" },
                     { key: "registrationProof", label: "Registration Proof * (RCI/MCI/State Council)", placeholder: "Link to your registration certificate" },
-                    { key: "governmentId", label: "Government ID * (Aadhaar / PAN / Passport)", placeholder: "Link to your government-issued ID" },
+                    { key: "governmentId", label: "Government ID * (Aadhaar / Passport)", placeholder: "Link to your Aadhaar or Passport" },
+                    { key: "panCard", label: "PAN Card *", placeholder: "Link to your PAN card document" },
                   ].map(f => (
                     <div key={f.key}>
                       <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>{f.label}</label>
