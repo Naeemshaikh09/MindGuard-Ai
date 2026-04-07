@@ -8,6 +8,7 @@ const translations: Record<string, Record<Lang, string>> = {
   "nav.dashboard":    { en: "Dashboard",    hi: "डैशबोर्ड",    mr: "डॅशबोर्ड" },
   "nav.chat":         { en: "Chat",          hi: "चैट",          mr: "चॅट" },
   "nav.journal":      { en: "Journal",       hi: "जर्नल",        mr: "जर्नल" },
+  "nav.assessment":   { en: "Assessment",    hi: "मूल्यांकन",    mr: "मूल्यांकन" },
   "nav.sessions":     { en: "My Sessions",   hi: "मेरे सत्र",    mr: "माझे सत्र" },
   "nav.more":         { en: "More",          hi: "अधिक",         mr: "अधिक" },
   "nav.signIn":       { en: "Sign In",       hi: "साइन इन",      mr: "साइन इन" },

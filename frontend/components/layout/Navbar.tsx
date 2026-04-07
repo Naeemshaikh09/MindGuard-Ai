@@ -38,7 +38,7 @@ export default function Navbar() {
 
   const [mounted, setMounted] = useState(false);
   const [hasToken, setHasToken] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<{ displayName?: string; avatar?: string } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -186,8 +186,12 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <Link href="/dashboard">
                 <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex" style={{ fontWeight: 600 }}>
-                  <LayoutDashboard className="h-3.5 w-3.5" />
-                  Dashboard
+                  {user?.avatar ? (
+                    <span className="text-sm">{user.avatar}</span>
+                  ) : (
+                    <LayoutDashboard className="h-3.5 w-3.5" />
+                  )}
+                  {user?.displayName || "Dashboard"}
                 </Button>
               </Link>
               <Link href="/notifications">
