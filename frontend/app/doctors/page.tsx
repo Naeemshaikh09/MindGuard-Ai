@@ -91,9 +91,24 @@ function DoctorsContent() {
       <PageContainer>
         <div className="py-6">
           {/* Header */}
-          <div className="mb-6">
+          <div className="mb-5">
             <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>{t("doctors.title")}</h1>
             <p className="text-xs text-slate-500">Verified mental health professionals — in your language, at your budget.</p>
+          </div>
+
+          {/* Trust banner — PDF Section 28/96 */}
+          <div className="mb-5 rounded-2xl border border-emerald-100 bg-emerald-50/60 px-4 py-3 flex flex-wrap gap-x-5 gap-y-2">
+            {[
+              "Only verified professionals are listed",
+              "Secure payments via platform",
+              "All consultations are confidential",
+              "Identity & qualification checks completed",
+            ].map(t => (
+              <div key={t} className="flex items-center gap-1.5 text-xs text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                <span style={{ fontWeight: 600 }}>{t}</span>
+              </div>
+            ))}
           </div>
 
           {/* Follow-up banner */}

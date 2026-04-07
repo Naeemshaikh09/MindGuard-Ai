@@ -191,6 +191,64 @@ export default function DoctorDashboardPage() {
             ))}
           </div>
 
+          {/* Verification status banner — PDF Section 29/92 */}
+          {!loading && doctor && doctor.verificationStatus !== "approved" && (
+            <div className={`rounded-2xl border p-5 ${
+              doctor.verificationStatus === "rejected" ? "border-red-200 bg-red-50"
+              : doctor.verificationStatus === "needs_correction" ? "border-amber-200 bg-amber-50"
+              : "border-blue-200 bg-blue-50"
+            }`}>
+              <div className="flex items-start gap-3">
+                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl ${
+                  doctor.verificationStatus === "rejected" ? "bg-red-100"
+                  : doctor.verificationStatus === "needs_correction" ? "bg-amber-100"
+                  : "bg-blue-100"
+                }`}>
+                  {doctor.verificationStatus === "rejected" ? "❌" : doctor.verificationStatus === "needs_correction" ? "⚠️" : "⏳"}
+                </div>
+                <div className="flex-1">
+                  <p className={`text-sm mb-1 ${
+                    doctor.verificationStatus === "rejected" ? "text-red-800"
+                    : doctor.verificationStatus === "needs_correction" ? "text-amber-800"
+                    : "text-blue-800"
+                  }`} style={{ fontWeight: 800 }}>
+                    {doctor.verificationStatus === "rejected" ? "Application Rejected"
+                      : doctor.verificationStatus === "needs_correction" ? "Correction Required"
+                      : doctor.verificationStatus === "under_review" ? "Under Review"
+                      : "Verification Pending"}
+                  </p>
+                  <p className={`text-xs leading-relaxed ${
+                    doctor.verificationStatus === "rejected" ? "text-red-700"
+                    : doctor.verificationStatus === "needs_correction" ? "text-amber-700"
+                    : "text-blue-700"
+                  }`}>
+                    {doctor.verificationStatus === "rejected"
+                      ? `Your application was not approved. ${doctor.verificationNotes ? `Reason: ${doctor.verificationNotes}` : "Please contact support for details."}`
+                      : doctor.verificationStatus === "needs_correction"
+                      ? `Please update your documents. ${doctor.verificationNotes ? `Note: ${doctor.verificationNotes}` : ""}`
+                      : doctor.verificationStatus === "under_review"
+                      ? "Our team is reviewing your credentials. This typically takes 2–3 business days. You'll receive an email once approved."
+                      : "Your registration is submitted. Our team will verify your credentials within 2–3 business days. You'll receive an email once approved."}
+                  </p>
+                  {doctor.verificationStatus !== "rejected" && (
+                    <div className="mt-3 flex flex-wrap gap-2 text-[10px]">
+                      {[
+                        { label: "Identity Docs", done: doctor.identityVerification?.aadhaarSubmitted },
+                        { label: "Degree Certificate", done: !!doctor.documents?.degreeCertificate },
+                        { label: "Registration Proof", done: !!doctor.documents?.registrationProof },
+                        { label: "Admin Review", done: doctor.verificationStatus === "approved" },
+                      ].map(item => (
+                        <span key={item.label} className={`flex items-center gap-1 rounded-full px-2.5 py-1 border ${item.done ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-white border-slate-200 text-slate-500"}`} style={{ fontWeight: 600 }}>
+                          {item.done ? "✓" : "○"} {item.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {loading ? (
             <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-24 skeleton" />)}</div>
           ) : (
