@@ -293,7 +293,7 @@ const resolveReport = async (req, res) => {
     const report = await Report.findByIdAndUpdate(
       req.params.id,
       { status, adminNotes, resolvedAt: new Date() },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!report) return res.status(404).json({ success: false, message: 'Report not found' });
     return res.json({ success: true, message: 'Report updated', data: { report } });

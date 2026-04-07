@@ -11,7 +11,7 @@ const submitIntake = async (req, res) => {
     const form = await IntakeForm.findOneAndUpdate(
       { bookingId },
       { ...req.body, bookingId, userId: req.user._id, doctorId: booking.doctorId },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     return res.json({ success: true, message: 'Intake form saved', data: { form } });

@@ -8,10 +8,11 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const logger = require('../utils/logger');
 const CHAT_MODELS = [
   'gemini-2.5-flash-lite',
-  'gemini-flash-lite-latest',
-  'gemini-flash-latest',
+  'gemini-1.5-flash',
+  'gemini-1.5-flash-8b',
+  'gemini-1.0-pro',
 ];
-const ANALYZE_MODEL = 'gemini-2.5-flash-lite';
+const ANALYZE_MODEL = 'gemini-1.5-flash';
 
 // ─── PROMPT INJECTION DETECTION ──────────────────────────────────────────────
 // Detects attempts to manipulate the AI (Section 21 of security PDF)
@@ -211,7 +212,14 @@ async function callGemini(systemPrompt, history, message) {
       const result = await Promise.race([chat.sendMessage(message), timeout]);
       return result.response.text().trim();
     } catch (err) {
-      const skip = err.message && (err.message.includes('429') || err.message === 'timeout' || err.message.includes('404'));
+      const skip = err.message && (
+        err.message.includes('429') ||
+        err.message.includes('503') ||
+        err.message.includes('Service Unavailable') ||
+        err.message.includes('high demand') ||
+        err.message === 'timeout' ||
+        err.message.includes('404')
+      );
       if (skip) continue; // try next model silently
       throw err;
     }
@@ -346,7 +354,7 @@ const analyzeSession = async (userId, sessionId) => {
     const match = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim().match(/\{[\s\S]*\}/);
     if (!match) return null;
     const analysis = JSON.parse(match[0]);
-    await ChatSession.findOneAndUpdate({ userId, sessionId }, { ...analysis, isAnalyzed: true, lastMessageAt: new Date() }, { upsert: true, new: true });
+    await ChatSession.findOneAndUpdate({ userId, sessionId }, { ...analysis, isAnalyzed: true, lastMessageAt: new Date() }, { upsert: true, returnDocument: 'after' });
     return analysis;
   } catch (err) {
     logger.error('Session analysis error: ' + err.message);

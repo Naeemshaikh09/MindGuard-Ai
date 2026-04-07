@@ -87,7 +87,7 @@ const getCoupons = async (req, res) => {
 // ─── Admin: PUT /api/coupons/:id ──────────────────────────────────────────────
 const updateCoupon = async (req, res) => {
   try {
-    const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after' });
     if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
     return res.json({ success: true, data: { coupon } });
   } catch (err) {

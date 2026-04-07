@@ -170,7 +170,7 @@ const addReview = async (req, res) => {
     await DoctorReview.findOneAndUpdate(
       { doctorId: doctor._id, userId },
       { rating, comment, isAnonymous },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     // Recalculate average rating
@@ -260,7 +260,7 @@ const verifyDoctor = async (req, res) => {
         isVerified: status === 'approved',
         verifiedAt: status === 'approved' ? new Date() : null,
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });

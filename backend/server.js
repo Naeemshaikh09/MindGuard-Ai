@@ -80,7 +80,7 @@ app.use(require('./middleware/securityLogger').responseLogger);
 // Rate limiting after body parser — skip in test environment
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: process.env.NODE_ENV === 'test' ? 10000 : 200,
+  max: process.env.NODE_ENV === 'test' ? 10000 : process.env.NODE_ENV === 'production' ? 300 : 2000,
   skip: () => process.env.NODE_ENV === 'test',
   message: {
     success: false,

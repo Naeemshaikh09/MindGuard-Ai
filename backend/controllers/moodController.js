@@ -246,7 +246,7 @@ async function updateMoodLog(req, res) {
     const log = await MoodLog.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
       { mood, moodScore, note, sleepHours, energyLevel },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!log) return res.status(404).json({ success: false, message: 'Mood log not found' });
     return res.json({ success: true, message: 'Mood log updated', data: { moodLog: log } });

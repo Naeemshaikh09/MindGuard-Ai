@@ -6,7 +6,7 @@ const { sendSessionSummaryEmail, isEmailConfigured } = require('../utils/emailSe
 const { createNotification } = require('./notificationController');
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const MODELS = ['gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
+const MODELS = ['gemini-2.5-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
 
 async function callGemini(prompt) {
   for (const model of MODELS) {
@@ -16,7 +16,7 @@ async function callGemini(prompt) {
       const result = await Promise.race([m.generateContent(prompt), timeout]);
       return result.response.text().trim();
     } catch (err) {
-      if (err.message?.includes('429') || err.message === 'timeout') continue;
+      if (err.message?.includes('429') || err.message?.includes('503') || err.message?.includes('Service Unavailable') || err.message === 'timeout') continue;
       throw err;
     }
   }
@@ -123,7 +123,7 @@ const saveDoctorNotes = async (req, res) => {
         isReviewedByDoctor: true,
         reviewedAt: new Date(),
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     await Booking.findByIdAndUpdate(bookingId, {
@@ -274,7 +274,7 @@ ${transcript ? '- Use the transcript to generate a more accurate, specific summa
       ...summaryData,
       isGeneratedByAI: true,
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   // Update booking with summary

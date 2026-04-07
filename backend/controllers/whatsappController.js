@@ -7,7 +7,7 @@ const ChatSession = require('../models/ChatSession');
 const { detectCrisis } = require('../utils/crisisKeywords');
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const CHAT_MODELS = ['gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
+const CHAT_MODELS = ['gemini-2.5-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-flash-8b'];
 
 // In-memory session store for WhatsApp users (phone → sessionId + userId)
 const waSessionStore = new Map();

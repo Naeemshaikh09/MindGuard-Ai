@@ -52,7 +52,7 @@ const upgradePlan = async (req, res) => {
         sessionsUsed: 0,
         aiChatsUsed: 0,
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     return res.json({ success: true, message: `Upgraded to ${plan} plan!`, data: { subscription: sub } });
@@ -68,7 +68,7 @@ const cancelSub = async (req, res) => {
     const sub = await Subscription.findOneAndUpdate(
       { userId: req.user._id },
       { status: 'cancelled', cancelledAt: new Date(), cancelReason: reason, autoRenew: false },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!sub) return res.status(404).json({ success: false, message: 'No subscription found' });
     return res.json({ success: true, message: 'Subscription cancelled. Access continues until end date.', data: { subscription: sub } });

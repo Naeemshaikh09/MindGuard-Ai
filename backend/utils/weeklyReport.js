@@ -34,7 +34,7 @@ async function generateWeeklyReport(userId) {
   // Try AI summary
   let aiSummary = null;
   try {
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash-lite' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
     const prompt = `Write a warm, personal weekly wellness summary for ${user.displayName}.
 Data: Mood logs this week: ${moods.length}, Average mood score: ${avgMood}/10, Chat sessions: ${chats.length}, Journal entries: ${journals.length}, Dominant emotion: ${topEmotion}, Current wellness score: ${user.wellnessScore}/100, Streak: ${user.streakDays} days.
 Write 3-4 sentences. Be warm, encouraging, and specific. End with one gentle suggestion for next week.`;

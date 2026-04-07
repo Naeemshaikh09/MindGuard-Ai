@@ -204,7 +204,7 @@ const updateProfile = async (req, res) => {
     if (emergencyContact) updateData.emergencyContact = emergencyContact;
 
     const user = await User.findByIdAndUpdate(req.user._id, updateData, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }).select('-password');
 
@@ -516,7 +516,7 @@ async function updateOnboarding(req, res) {
     if (workStatus) update.workStatus = workStatus;
     if (city) update.city = city;
 
-    const user = await User.findByIdAndUpdate(req.user._id, update, { new: true }).select('-password');
+    const user = await User.findByIdAndUpdate(req.user._id, update, { returnDocument: 'after' }).select('-password');
     return res.json({ success: true, message: 'Onboarding saved', data: { user } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
