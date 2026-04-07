@@ -21,7 +21,7 @@ const journalEntrySchema = new mongoose.Schema(
     },
     mood: {
       type: String,
-      enum: ['happy', 'calm', 'neutral', 'sad', 'anxious', 'angry', 'stressed'],
+      enum: ['happy', 'calm', 'neutral', 'sad', 'anxious', 'angry', 'stressed', 'excited', 'tired', 'lonely'],
       default: 'neutral',
     },
     aiAnalysis: {
