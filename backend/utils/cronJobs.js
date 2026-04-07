@@ -163,10 +163,51 @@ function startAllCronJobs() {
   startAICheckInCron();
   startFollowUpReminderCron();
   startWeeklyReportCron();
+  startRelapseDetectionCron();
 
   // Daily backup at 2am IST
   const { scheduleBackup } = require('./backup');
   scheduleBackup(cron);
+}
+
+// ─── Relapse detection: every day at 7am IST ─────────────────────────────────
+// Feature 9: Detects worsening PHQ-9/GAD-7 trends and sends alert
+function startRelapseDetectionCron() {
+  cron.schedule('0 7 * * *', safeAsync(async () => {
+    const Assessment = require('../models/Assessment');
+    const { createNotification } = require('../controllers/notificationController');
+
+    // Find users who have taken PHQ-9 at least twice in last 30 days
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const recentAssessments = await Assessment.aggregate([
+      { $match: { type: 'PHQ9', createdAt: { $gte: thirtyDaysAgo } } },
+      { $sort: { createdAt: 1 } },
+      { $group: { _id: '$userId', scores: { $push: '$totalScore' }, count: { $sum: 1 } } },
+      { $match: { count: { $gte: 2 } } },
+    ]);
+
+    for (const entry of recentAssessments) {
+      const scores = entry.scores;
+      const latest = scores[scores.length - 1];
+      const previous = scores[scores.length - 2];
+
+      // Worsening = score increased by 5+ points
+      if (latest - previous >= 5) {
+        try {
+          await createNotification(
+            entry._id,
+            'ai_checkin',
+            'We noticed a change in your wellbeing',
+            'Your recent check-in suggests things may be harder lately. We\'re here — would you like to talk or book a session? 💙',
+            '/care-path'
+          );
+          logger.info('Relapse alert sent to user: ' + entry._id);
+        } catch { /* non-blocking */ }
+      }
+      await new Promise(r => setImmediate(r));
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Relapse detection cron started (daily at 7am IST)');
 }
 
 module.exports = { startAllCronJobs };

@@ -27,6 +27,8 @@ const MORE_LINKS = [
   { label: "Forum", href: "/forum", desc: "Community sharing" },
   { label: "Find Therapist", href: "/doctors", desc: "Verified mental health professionals" },
   { label: "My Progress", href: "/progress", desc: "Session history & trends" },
+  { label: "Care Path", href: "/care-path", desc: "Your personalized support recommendation" },
+  { label: "Recovery Programs", href: "/programs", desc: "Structured day-by-day wellness programs" },
   { label: "Upgrade", href: "/upgrade", desc: "Unlock Plus or Care plan" },
 ];
 

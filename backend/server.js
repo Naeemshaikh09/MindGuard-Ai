@@ -114,6 +114,8 @@ app.use('/api/payments', require('./routes/paymentRoutes'));
 app.use('/api/coupons', require('./routes/couponRoutes'));
 app.use('/api/intake', require('./routes/intakeRoutes'));
 app.use('/api/messages', require('./routes/messageRoutes'));
+app.use('/api/care-path', require('./routes/carePathRoutes'));
+app.use('/api/programs', require('./routes/recoveryRoutes'));
 app.use('/whatsapp', require('./routes/whatsappRoutes'));
 
 // Health

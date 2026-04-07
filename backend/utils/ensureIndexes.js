@@ -28,6 +28,7 @@ async function ensureIndexes() {
       require('../models/ForumPost'),
       require('../models/Coupon'),
       require('../models/Subscription'),
+      require('../models/CareRecommendation'),
     ];
 
     // Sync all indexes (creates missing, skips existing)

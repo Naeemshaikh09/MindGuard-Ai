@@ -9,6 +9,7 @@ const ACTIONS = [
   { href: "/meditation",      icon: Brain,         label: "Meditate",   color: "bg-emerald-50 text-emerald-600" },
   { href: "/groups",          icon: Users,         label: "Groups",     color: "bg-amber-50 text-amber-600" },
   { href: "/progress",        icon: TrendingUp,    label: "Progress",   color: "bg-teal-50 text-teal-600" },
+  { href: "/programs",        icon: Sparkles,      label: "Programs",   color: "bg-violet-50 text-violet-600" },
   { href: "/doctors",         icon: Stethoscope,   label: "Therapist",  color: "bg-pink-50 text-pink-600" },
 ];
 
