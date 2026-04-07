@@ -15,6 +15,33 @@ router.put('/availability', protect, updateAvailability);
 router.get('/earnings', protect, getDoctorEarnings);
 router.post('/payout-request', protect, requestPayout);
 
+// Bank details / UPI setup for payouts
+router.put('/bank-details', protect, async (req, res) => {
+  try {
+    const { accountNumber, ifscCode, accountName, panNumber, upiId, phonePeNumber, paytmNumber } = req.body;
+    const Doctor = require('../models/Doctor');
+    const { encrypt } = require('../utils/encrypt');
+    const User = require('../models/User');
+    const user = await User.findById(req.user._id).select('linkedDoctorId');
+    if (!user?.linkedDoctorId) return res.status(404).json({ success: false, message: 'Doctor profile not found' });
+
+    const updates = {
+      'bankDetails.accountName': accountName || '',
+      'bankDetails.upiId': upiId || '',
+      'bankDetails.phonePeNumber': phonePeNumber || '',
+      'bankDetails.paytmNumber': paytmNumber || '',
+    };
+    if (accountNumber) updates['bankDetails.accountNumber'] = encrypt(accountNumber);
+    if (ifscCode) updates['bankDetails.ifscCode'] = encrypt(ifscCode);
+    if (panNumber) updates['bankDetails.panNumber'] = encrypt(panNumber);
+
+    await Doctor.findByIdAndUpdate(user.linkedDoctorId, updates);
+    return res.json({ success: true, message: 'Bank details updated successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // Report routes
 router.post('/reports/create', protect, createReport);
 router.get('/reports', protect, getAdminReports);

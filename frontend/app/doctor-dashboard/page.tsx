@@ -542,6 +542,9 @@ export default function DoctorDashboardPage() {
                       </div>
                     )}
                   </div>
+
+                  {/* Bank Details / UPI Setup — PDF Section 3 */}
+                  <BankDetailsCard onSaved={() => api.get("/doctor/earnings").then(r => setEarnings(r.data.data)).catch(() => {})} />
                 </div>
               )}
 
@@ -598,6 +601,83 @@ export default function DoctorDashboardPage() {
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TIME_SLOTS = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+
+// ─── Bank Details Card ────────────────────────────────────────────────────────
+function BankDetailsCard({ onSaved }: { onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ accountName: "", accountNumber: "", ifscCode: "", panNumber: "", upiId: "", phonePeNumber: "", paytmNumber: "" });
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await api.put("/doctor/bank-details", form);
+      toast.success("Bank details saved! You can now request payouts.");
+      setOpen(false);
+      onSaved();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Failed to save bank details.");
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Bank & UPI Details</p>
+          <p className="text-[10px] text-slate-400 mt-0.5">Required to receive payouts. Stored encrypted.</p>
+        </div>
+        <button onClick={() => setOpen(o => !o)}
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 transition-colors"
+          style={{ fontWeight: 600 }}>
+          {open ? "Cancel" : "Update Details"}
+        </button>
+      </div>
+
+      {open && (
+        <div className="space-y-3 mt-3 border-t border-slate-100 pt-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Account Holder Name</label>
+              <input value={form.accountName} onChange={e => setForm(f => ({ ...f, accountName: e.target.value }))}
+                placeholder="Dr. Full Name" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>UPI ID</label>
+              <input value={form.upiId} onChange={e => setForm(f => ({ ...f, upiId: e.target.value }))}
+                placeholder="name@upi" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>PhonePe Number</label>
+              <input value={form.phonePeNumber} onChange={e => setForm(f => ({ ...f, phonePeNumber: e.target.value }))}
+                placeholder="+91 XXXXX XXXXX" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Paytm Number</label>
+              <input value={form.paytmNumber} onChange={e => setForm(f => ({ ...f, paytmNumber: e.target.value }))}
+                placeholder="+91 XXXXX XXXXX" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Bank Account Number</label>
+              <input value={form.accountNumber} onChange={e => setForm(f => ({ ...f, accountNumber: e.target.value }))}
+                placeholder="XXXXXXXXXXXX" type="password" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+            </div>
+            <div>
+              <label className="mb-1 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>IFSC Code</label>
+              <input value={form.ifscCode} onChange={e => setForm(f => ({ ...f, ifscCode: e.target.value.toUpperCase() }))}
+                placeholder="SBIN0001234" className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
+            </div>
+          </div>
+          <p className="text-[10px] text-slate-400">🔒 All bank details are encrypted with AES-256. Never shared publicly.</p>
+          <Button onClick={handleSave} disabled={saving || !form.accountName}
+            className="w-full h-9 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+            {saving ? "Saving..." : "Save Bank Details"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function AvailabilityManager() {
   const [availability, setAvailability] = useState<Record<string, string[]>>({});
