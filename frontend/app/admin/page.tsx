@@ -26,8 +26,8 @@ type PendingDoctor = {
   _id: string; name: string; category: string; degree: string; email: string;
   yearsOfExperience: number; createdAt: string; verificationStatus: string;
   registrationNumber: string; issuingAuthority: string; phone: string;
-  identityVerification?: { identityStatus: string; identityNotes: string; aadhaarSubmitted: boolean; panSubmitted: boolean; selfieSubmitted: boolean };
-  credentialVerification?: { credentialStatus: string; credentialNotes: string; degreeVerified: boolean; registrationVerified: boolean };
+  identityVerification?: { identityStatus: string; identityNotes: string; aadhaarSubmitted: boolean; panSubmitted: boolean; selfieSubmitted: boolean; phoneVerified: boolean; emailVerified: boolean };
+  credentialVerification?: { credentialStatus: string; credentialNotes: string; degreeVerified: boolean; registrationVerified: boolean; institutionVerified: boolean };
   platformApproval?: { adminReviewed: boolean; approvalNotes: string };
   documents?: { degreeCertificate: string; registrationProof: string; governmentId: string; panCard: string };
 };
