@@ -44,6 +44,15 @@ export default function SettingsPage() {
   const [savingEmail, setSavingEmail] = useState(false);
   const [twoFAEnabled, setTwoFAEnabled] = useState(false);
   const [twoFARequired, setTwoFARequired] = useState(false);
+  // Feature 7 — Consent Dashboard
+  const [consent, setConsent] = useState({
+    aiAnalysisEnabled: true,
+    transcriptEnabled: true,
+    whatsappEnabled: false,
+    reportSharingEnabled: false,
+    trustedContactEnabled: false,
+  });
+  const [savingConsent, setSavingConsent] = useState(false);
   const { permission, reminderTime, setReminderTime, saved, enable, disable, test } = useMoodReminder();
 
   // Auto-clear feedback message after 4 seconds
@@ -66,6 +75,10 @@ export default function SettingsPage() {
     api.get("/2fa/status").then(r => {
       setTwoFAEnabled(r.data.data.enabled);
       setTwoFARequired(r.data.data.required);
+    }).catch(() => {});
+    // Load consent/privacy settings
+    api.get("/auth/privacy").then(r => {
+      if (r.data.data.privacy) setConsent(r.data.data.privacy);
     }).catch(() => {});
   }, []);
 
@@ -99,6 +112,15 @@ export default function SettingsPage() {
       setMsg("Notification preferences saved.");
     } catch { setMsg("Failed to save preferences."); }
     finally { setSavingPrefs(false); }
+  };
+
+  const saveConsent = async () => {
+    setSavingConsent(true);
+    try {
+      await api.put("/auth/privacy", consent);
+      setMsg("Privacy settings saved.");
+    } catch { setMsg("Failed to save privacy settings."); }
+    finally { setSavingConsent(false); }
   };
 
   const saveEmergencyContact = async () => {
@@ -376,6 +398,45 @@ export default function SettingsPage() {
                       </li>
                     ))}
                   </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Consent Dashboard — Feature 7 (PDF) */}
+            <div className="card p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                  <Shield className="h-4 w-4" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>Data & Consent Controls</p>
+                  <p className="text-xs text-slate-500 mb-4">Control exactly what MindGuard can do with your data. All changes are logged per DPDP Act 2023.</p>
+                  <div className="space-y-3">
+                    {[
+                      { key: "aiAnalysisEnabled" as const, label: "AI Emotional Analysis", desc: "Allow AI to analyze your chat messages for emotional insights and crisis detection" },
+                      { key: "transcriptEnabled" as const, label: "Session Transcripts", desc: "Allow session transcripts to be saved for SOAP notes and summaries" },
+                      { key: "whatsappEnabled" as const, label: "WhatsApp Notifications", desc: "Receive booking reminders and session summaries via WhatsApp" },
+                      { key: "reportSharingEnabled" as const, label: "Report Sharing with Doctor", desc: "Allow your AI session summaries to be shared with your assigned therapist" },
+                      { key: "trustedContactEnabled" as const, label: "Trusted Contact Alerts", desc: "Allow MindGuard to alert your emergency contact if you are in crisis" },
+                    ].map(item => (
+                      <div key={item.key} className="flex items-start justify-between gap-3">
+                        <div className="flex-1">
+                          <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{item.label}</p>
+                          <p className="text-[10px] text-slate-400 leading-relaxed">{item.desc}</p>
+                        </div>
+                        <button
+                          onClick={() => setConsent(c => ({ ...c, [item.key]: !c[item.key] }))}
+                          className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${consent[item.key] ? "bg-primary" : "bg-slate-200"}`}
+                          aria-label={`Toggle ${item.label}`}>
+                          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${consent[item.key] ? "translate-x-4" : "translate-x-0.5"}`} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button size="sm" onClick={saveConsent} disabled={savingConsent}
+                    variant="outline" className="mt-4 h-8 rounded-lg text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                    {savingConsent ? "Saving..." : "Save Consent Settings"}
+                  </Button>
                 </div>
               </div>
             </div>

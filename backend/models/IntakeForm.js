@@ -17,6 +17,19 @@ const intakeFormSchema = new mongoose.Schema({
   emergencyContactPhone: { type: String, default: '' },
   consentToRecord: { type: Boolean, default: false },
   additionalNotes: { type: String, default: '' },
+  // Feature 4 — AI-to-Doctor Intake Handoff Summary
+  aiHandoffSummary: { type: String, default: '' },
+  issueCategory: { type: String, default: '' },
+  severityBand: { type: String, default: 'minimal' },
+  emotionalThemes: [{ type: String }],
+  languagePreference: { type: String, default: 'en' },
+  recentAssessmentScores: {
+    phq9: { type: Number },
+    gad7: { type: Number },
+    moodAvg: { type: Number },
+  },
+  priorSessionCount: { type: Number, default: 0 },
+  suggestedFocusAreas: [{ type: String }],
 }, { timestamps: true });
 
 module.exports = mongoose.model('IntakeForm', intakeFormSchema);

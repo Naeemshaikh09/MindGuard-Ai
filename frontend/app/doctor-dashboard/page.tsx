@@ -47,6 +47,54 @@ const RISK_COLOR: Record<string, string> = {
   critical: "bg-red-50 text-red-700 border-red-200",
 };
 
+// ─── AI Intake Handoff Card — Feature 4 (PDF) ────────────────────────────────
+function IntakeHandoffCard({ bookingId, patientName, sessionDate, sessionTime }: {
+  bookingId: string; patientName: string; sessionDate: string; sessionTime: string;
+}) {
+  const [summary, setSummary] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  const generate = async () => {
+    setLoading(true);
+    try {
+      const res = await api.post("/intake/generate", { bookingId });
+      setSummary(res.data.data.summary);
+      setExpanded(true);
+    } catch { setSummary("Unable to generate summary. Patient intake form may not be filled yet."); setExpanded(true); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => {
+    api.get(`/intake/${bookingId}`)
+      .then(r => { if (r.data.data.form?.aiHandoffSummary) setSummary(r.data.data.form.aiHandoffSummary); })
+      .catch(() => {});
+  }, [bookingId]);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{patientName}</p>
+          <p className="text-[10px] text-slate-400">{sessionDate} at {sessionTime}</p>
+        </div>
+        <button onClick={summary ? () => setExpanded(e => !e) : generate} disabled={loading}
+          className="shrink-0 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-[10px] text-violet-700 hover:bg-violet-100 transition-colors disabled:opacity-50"
+          style={{ fontWeight: 700 }}>
+          {loading ? "Generating..." : summary ? (expanded ? "Hide" : "View Summary") : "Generate AI Summary"}
+        </button>
+      </div>
+      {expanded && summary && (
+        <div className="mt-3 rounded-lg bg-violet-50 border border-violet-100 p-3">
+          <p className="text-[10px] text-violet-600 uppercase tracking-wide mb-1" style={{ fontWeight: 600 }}>AI Patient Intake Summary</p>
+          <p className="text-xs text-slate-700 leading-relaxed">{summary}</p>
+          <p className="text-[10px] text-slate-400 mt-2">This is a support summary, not a clinical diagnosis.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // SOAP Notes modal
 function NotesModal({ bookingId, onClose }: { bookingId: string; onClose: () => void }) {
   const [notes, setNotes] = useState({ subjective: "", objective: "", assessment: "", plan: "" });
@@ -422,7 +470,24 @@ export default function DoctorDashboardPage() {
 
               {/* PATIENTS TAB */}
               {tab === "patients" && (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  {/* AI Intake Handoff — Feature 4 (PDF) */}
+                  {sessions.filter(s => s.status === "upcoming").length > 0 && (
+                    <div className="card p-5 border-violet-200 bg-violet-50/40">
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className="text-lg">🧠</span>
+                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>AI Patient Intake Summaries</p>
+                        <span className="rounded-full bg-violet-100 border border-violet-200 px-2 py-0.5 text-[10px] text-violet-700" style={{ fontWeight: 600 }}>Feature 4</span>
+                      </div>
+                      <p className="text-xs text-slate-500 mb-3">AI-generated patient context for your upcoming sessions. Saves time — no need to ask patients to repeat themselves.</p>
+                      <div className="space-y-2">
+                        {sessions.filter(s => s.status === "upcoming").slice(0, 3).map(s => (
+                          <IntakeHandoffCard key={s._id} bookingId={s._id} patientName={s.userId?.displayName || "Patient"} sessionDate={s.date} sessionTime={s.time} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <p className="text-xs text-slate-500">{patients.length} unique patients</p>
                   {patients.length === 0 ? (
                     <div className="card p-10 text-center"><p className="text-sm text-slate-400">No patients yet.</p></div>

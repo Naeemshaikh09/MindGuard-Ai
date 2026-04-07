@@ -423,6 +423,168 @@ async function googleAuth(req, res) {
   }
 }
 
+// ─── POST /api/auth/send-otp (Phone OTP — Feature 2) ─────────────────────────
+// In dev/no-Twilio mode: returns OTP in response for testing
+async function sendPhoneOTP(req, res) {
+  try {
+    const { phone } = req.body;
+    if (!phone || phone.trim().length < 10) {
+      return res.status(400).json({ success: false, message: 'Valid phone number required' });
+    }
+    const cleanPhone = phone.trim().replace(/\s+/g, '');
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // Store OTP in memory (keyed by phone number, 10-min expiry)
+    const { storeOTP } = require('../utils/emailService');
+    storeOTP(`phone_${cleanPhone}`, otp);
+
+    // Try Twilio if configured
+    const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+    const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+    const twilioPhone = process.env.TWILIO_PHONE_NUMBER;
+
+    if (twilioSid && twilioToken && twilioPhone &&
+        !twilioSid.includes('YOUR') && !twilioToken.includes('YOUR')) {
+      try {
+        const twilio = require('twilio')(twilioSid, twilioToken);
+        await twilio.messages.create({
+          body: `Your MindGuard AI OTP is: ${otp}. Valid for 10 minutes. Do not share.`,
+          from: twilioPhone,
+          to: cleanPhone,
+        });
+        return res.json({ success: true, message: 'OTP sent to your phone.' });
+      } catch (twilioErr) {
+        logger.warn('Twilio OTP failed: ' + twilioErr.message);
+      }
+    }
+
+    // Dev mode — return OTP in response
+    logger.info(`DEV PHONE OTP for ${cleanPhone}: ${otp}`);
+    return res.json({ success: true, message: 'OTP sent (dev mode)', devOTP: otp });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/auth/verify-otp (Phone OTP login/signup — Feature 2) ──────────
+async function verifyPhoneOTP(req, res) {
+  try {
+    const { phone, otp } = req.body;
+    if (!phone || !otp) return res.status(400).json({ success: false, message: 'Phone and OTP required' });
+
+    const cleanPhone = phone.trim().replace(/\s+/g, '');
+    const { verifyOTP } = require('../utils/emailService');
+    const result = verifyOTP(`phone_${cleanPhone}`, otp);
+
+    if (!result.valid) {
+      return res.status(400).json({ success: false, message: result.reason || 'Invalid or expired OTP' });
+    }
+
+    // Find or create user by phone
+    let user = await User.findOne({ phone: cleanPhone });
+    let isNew = false;
+
+    if (!user) {
+      // Create new user with phone
+      const displayName = `user_${cleanPhone.slice(-4)}_${Date.now().toString().slice(-4)}`;
+      user = await User.create({
+        displayName,
+        avatar: '🦋',
+        phone: cleanPhone,
+        phoneVerified: true,
+        authMethod: 'phone',
+        badges: ['first_step'],
+        password: require('crypto').randomBytes(32).toString('hex'), // random password
+      });
+      isNew = true;
+    } else {
+      // Mark phone verified
+      await User.findByIdAndUpdate(user._id, { phoneVerified: true, authMethod: 'phone' });
+    }
+
+    const token = generateToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    return res.json({
+      success: true,
+      message: isNew ? 'Account created! Welcome to MindGuard 💙' : 'Welcome back!',
+      data: {
+        token, refreshToken, isNew,
+        user: {
+          id: user._id,
+          displayName: user.displayName,
+          avatar: user.avatar,
+          phone: cleanPhone,
+          wellnessScore: user.wellnessScore,
+          currentRiskLevel: user.currentRiskLevel,
+          streakDays: user.streakDays,
+          badges: user.badges,
+          settings: user.settings,
+          isFirstLogin: isNew,
+          role: user.role,
+        },
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── GET /api/auth/privacy (Consent Dashboard — Feature 7) ───────────────────
+async function getPrivacySettings(req, res) {
+  try {
+    const user = await User.findById(req.user._id).select('settings').lean();
+    const s = user?.settings || {};
+    return res.json({
+      success: true,
+      data: {
+        privacy: {
+          aiAnalysisEnabled: s.aiAnalysisEnabled !== false,
+          transcriptEnabled: s.transcriptEnabled !== false,
+          whatsappEnabled: s.whatsappEnabled === true,
+          reportSharingEnabled: s.reportSharingEnabled === true,
+          trustedContactEnabled: s.trustedContactEnabled === true,
+        },
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── PUT /api/auth/privacy (Consent Dashboard — Feature 7) ───────────────────
+async function updatePrivacySettings(req, res) {
+  try {
+    const { aiAnalysisEnabled, transcriptEnabled, whatsappEnabled, reportSharingEnabled, trustedContactEnabled } = req.body;
+    const update = {};
+    if (aiAnalysisEnabled !== undefined) update['settings.aiAnalysisEnabled'] = !!aiAnalysisEnabled;
+    if (transcriptEnabled !== undefined) update['settings.transcriptEnabled'] = !!transcriptEnabled;
+    if (whatsappEnabled !== undefined) update['settings.whatsappEnabled'] = !!whatsappEnabled;
+    if (reportSharingEnabled !== undefined) update['settings.reportSharingEnabled'] = !!reportSharingEnabled;
+    if (trustedContactEnabled !== undefined) update['settings.trustedContactEnabled'] = !!trustedContactEnabled;
+
+    await User.findByIdAndUpdate(req.user._id, update);
+
+    // Log consent change
+    const ConsentLog = require('../models/ConsentLog');
+    const changes = Object.entries(req.body).filter(([k]) =>
+      ['aiAnalysisEnabled','transcriptEnabled','whatsappEnabled','reportSharingEnabled','trustedContactEnabled'].includes(k)
+    );
+    for (const [type, value] of changes) {
+      await ConsentLog.create({
+        userId: req.user._id,
+        consentType: type,
+        value: !!value,
+        source: 'settings',
+      }).catch(() => {});
+    }
+
+    return res.json({ success: true, message: 'Privacy settings updated.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -436,6 +598,10 @@ module.exports = {
   updateOnboarding,
   requestEmailVerification,
   verifyEmail,
+  sendPhoneOTP,
+  verifyPhoneOTP,
+  getPrivacySettings,
+  updatePrivacySettings,
 };
 
 // ─── POST /api/auth/refresh ───────────────────────────────────────────────────

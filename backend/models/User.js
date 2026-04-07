@@ -86,6 +86,16 @@ const userSchema = new mongoose.Schema(
         type: Boolean,
         default: true,
       },
+      weeklyReport: {
+        type: Boolean,
+        default: true,
+      },
+      // Feature 7 — Consent Dashboard (PDF Section 7)
+      aiAnalysisEnabled: { type: Boolean, default: true },
+      transcriptEnabled: { type: Boolean, default: true },
+      whatsappEnabled: { type: Boolean, default: false },
+      reportSharingEnabled: { type: Boolean, default: false },
+      trustedContactEnabled: { type: Boolean, default: false },
     },
     emergencyContact: {
       name: {
@@ -105,6 +115,7 @@ const userSchema = new mongoose.Schema(
     email: { type: String, trim: true, lowercase: true, sparse: true },
     emailVerified: { type: Boolean, default: false },
     phone: { type: String, trim: true },
+    phoneVerified: { type: Boolean, default: false },
     // Part 2 — Enhanced onboarding fields
     onboardingComplete: { type: Boolean, default: false },
     issueCategory: {

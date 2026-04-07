@@ -56,6 +56,14 @@ router.delete('/account', protect, authController.deleteAccount);
 router.post('/forgot-password', resetLimiter, authController.requestPasswordReset);
 router.post('/reset-password', authController.verifyOTPAndReset);
 
+// ─── Phone OTP (Feature 2 — PDF) ─────────────────────────────────────────────
+router.post('/send-otp', otpLimiter, authController.sendPhoneOTP);
+router.post('/verify-otp', loginLimiter, authController.verifyPhoneOTP);
+
+// ─── Privacy / Consent Dashboard (Feature 7 — PDF) ───────────────────────────
+router.get('/privacy', protect, authController.getPrivacySettings);
+router.put('/privacy', protect, authController.updatePrivacySettings);
+
 // Contact / institution inquiry — public, rate limited
 router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 5, keyGenerator: (req) => ipKeyGenerator(req), standardHeaders: true, legacyHeaders: false }), async (req, res) => {
   try {

@@ -19,6 +19,13 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
+  // Phone OTP state — Feature 2
+  const [loginMode, setLoginMode] = useState<"email" | "phone">("email");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [devOTP, setDevOTP] = useState("");
 
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -71,59 +78,158 @@ function LoginForm() {
     }
   };
 
+  const handleSendOTP = async () => {
+    if (!phone.trim()) return;
+    setOtpLoading(true); setError("");
+    try {
+      const res = await api.post("/auth/send-otp", { phone: phone.trim() });
+      setOtpSent(true);
+      if (res.data.devOTP) setDevOTP(res.data.devOTP);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || "Failed to send OTP.");
+    } finally { setOtpLoading(false); }
+  };
+
+  const handleVerifyOTP = async () => {
+    if (!otp.trim()) return;
+    setLoading(true); setError("");
+    try {
+      const res = await api.post("/auth/verify-otp", { phone: phone.trim(), otp: otp.trim() });
+      const { token, refreshToken: rt, user } = res.data.data;
+      setToken(token);
+      if (rt) setRefreshToken(rt);
+      setStoredUser(user);
+      const redirect = searchParams.get("redirect") || (res.data.data.isNew ? "/onboarding" : "/dashboard");
+      router.push(redirect.startsWith("/") ? redirect : "/dashboard");
+    } catch (err: any) {
+      setError(err?.response?.data?.message || "Invalid OTP. Please try again.");
+    } finally { setLoading(false); }
+  };
+
   return (
     <div className="w-full max-w-sm">
-      <div className="mb-8">
+      <div className="mb-6">
         <h1 className="text-2xl text-slate-900 mb-1" style={{ fontWeight: 800 }}>Welcome back</h1>
         <p className="text-sm text-slate-500">Sign in to continue your wellness journey</p>
       </div>
 
-      <form onSubmit={handleLogin} className="space-y-4">
-        <div>
-          <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Display name</label>
-          <Input
-            value={displayName}
-            onChange={e => setDisplayName(e.target.value)}
-            placeholder="your_anonymous_name"
-            required
-            className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white transition-colors"
-          />
-        </div>
+      {/* Login mode tabs */}
+      <div className="mb-5 flex gap-2">
+        {(["email", "phone"] as const).map(mode => (
+          <button key={mode} onClick={() => { setLoginMode(mode); setError(""); setOtpSent(false); setDevOTP(""); }}
+            className={`flex-1 rounded-xl py-2 text-xs transition-all ${loginMode === mode ? "gradient-brand text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+            style={{ fontWeight: loginMode === mode ? 700 : 500 }}>
+            {mode === "email" ? "📧 Email / Name" : "📱 Phone OTP"}
+          </button>
+        ))}
+      </div>
 
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <label className="text-xs text-slate-700" style={{ fontWeight: 600 }}>Password</label>
-            <Link href="/forgot-password" className="text-xs text-primary hover:underline" style={{ fontWeight: 500 }}>
-              Forgot password?
-            </Link>
-          </div>
-          <div className="relative">
+      {loginMode === "email" ? (
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Display name</label>
             <Input
-              type={showPass ? "text" : "password"}
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              placeholder="••••••••"
+              value={displayName}
+              onChange={e => setDisplayName(e.target.value)}
+              placeholder="your_anonymous_name"
               required
-              className="h-10 rounded-lg border-slate-200 bg-slate-50 pr-10 text-sm focus:bg-white transition-colors"
+              className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white transition-colors"
             />
-            <button type="button" onClick={() => setShowPass(s => !s)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-              {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            </button>
           </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="text-xs text-slate-700" style={{ fontWeight: 600 }}>Password</label>
+              <Link href="/forgot-password" className="text-xs text-primary hover:underline" style={{ fontWeight: 500 }}>
+                Forgot password?
+              </Link>
+            </div>
+            <div className="relative">
+              <Input
+                type={showPass ? "text" : "password"}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                placeholder="••••••••"
+                required
+                className="h-10 rounded-lg border-slate-200 bg-slate-50 pr-10 text-sm focus:bg-white transition-colors"
+              />
+              <button type="button" onClick={() => setShowPass(s => !s)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-600" style={{ fontWeight: 500 }}>
+              {error}
+            </div>
+          )}
+
+          <Button type="submit" disabled={loading} className="w-full h-10 rounded-lg text-sm gradient-brand border-0 shadow-brand hover:opacity-90 transition-opacity" style={{ fontWeight: 700 }}>
+            {loading ? "Signing in..." : "Sign In"}
+            {!loading && <ArrowRight className="ml-2 h-4 w-4" />}
+          </Button>
+        </form>
+      ) : (
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Phone Number</label>
+            <Input
+              value={phone}
+              onChange={e => setPhone(e.target.value)}
+              placeholder="+91 98765 43210"
+              disabled={otpSent}
+              className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white"
+            />
+          </div>
+
+          {devOTP && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="text-xs text-amber-700" style={{ fontWeight: 600 }}>Dev Mode OTP:</p>
+              <p className="text-2xl text-amber-900 tracking-widest mt-1" style={{ fontWeight: 900 }}>{devOTP}</p>
+            </div>
+          )}
+
+          {otpSent && (
+            <div>
+              <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Enter OTP</label>
+              <Input
+                value={otp}
+                onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6-digit OTP"
+                maxLength={6}
+                className="h-10 rounded-lg border-slate-200 bg-slate-50 text-center text-xl tracking-widest font-mono focus:bg-white"
+                onKeyDown={e => { if (e.key === "Enter") handleVerifyOTP(); }}
+              />
+            </div>
+          )}
+
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-600" style={{ fontWeight: 500 }}>
+              {error}
+            </div>
+          )}
+
+          {!otpSent ? (
+            <Button onClick={handleSendOTP} disabled={otpLoading || !phone.trim()}
+              className="w-full h-10 rounded-lg text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+              {otpLoading ? "Sending OTP..." : "Send OTP"}
+            </Button>
+          ) : (
+            <div className="space-y-2">
+              <Button onClick={handleVerifyOTP} disabled={loading || otp.length !== 6}
+                className="w-full h-10 rounded-lg text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                {loading ? "Verifying..." : "Verify & Sign In"}
+              </Button>
+              <button onClick={() => { setOtpSent(false); setOtp(""); setDevOTP(""); setError(""); }}
+                className="w-full text-xs text-slate-400 hover:text-slate-600 transition-colors">
+                ← Change phone number
+              </button>
+            </div>
+          )}
         </div>
-
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-600" style={{ fontWeight: 500 }}>
-            {error}
-          </div>
-        )}
-
-        <Button type="submit" disabled={loading} className="w-full h-10 rounded-lg text-sm gradient-brand border-0 shadow-brand hover:opacity-90 transition-opacity" style={{ fontWeight: 700 }}>
-          {loading ? "Signing in..." : "Sign In"}
-          {!loading && <ArrowRight className="ml-2 h-4 w-4" />}
-        </Button>
-      </form>
+      )}
 
       {clientId && (
         <>

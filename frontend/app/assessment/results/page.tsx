@@ -56,6 +56,7 @@ function AssessmentResultsContent() {
   const [gad7, setGad7] = useState<any>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [carePath, setCarePath] = useState<any>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -72,6 +73,11 @@ function AssessmentResultsContent() {
         if (doctorRes.status === "fulfilled") {
           setDoctors(doctorRes.value.data.data.doctors?.slice(0, 3) || []);
         }
+
+        // Auto-generate care path recommendation after assessment
+        api.post("/care-path/generate")
+          .then(r => setCarePath(r.data.data.recommendation))
+          .catch(() => {});
       } catch { /* silent */ }
       finally { setLoading(false); }
     };
