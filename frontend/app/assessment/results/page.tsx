@@ -172,14 +172,19 @@ function AssessmentResultsContent() {
                   )}
 
                   {/* Quick actions */}
-                  <div className="flex gap-3">
+                  <div className="flex gap-2 flex-wrap">
                     <Link href="/chat" className="flex-1">
                       <Button className="w-full h-9 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
                         <MessageSquare className="mr-1.5 h-3.5 w-3.5" /> Talk to AI
                       </Button>
                     </Link>
-                    <Link href="/dashboard" className="flex-1">
-                      <Button variant="outline" className="w-full h-9 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                    <Link href="/assessment">
+                      <Button variant="outline" className="h-9 rounded-xl px-3 text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                        Retake
+                      </Button>
+                    </Link>
+                    <Link href="/dashboard">
+                      <Button variant="outline" className="h-9 rounded-xl px-3 text-xs border-slate-200" style={{ fontWeight: 600 }}>
                         Dashboard
                       </Button>
                     </Link>
