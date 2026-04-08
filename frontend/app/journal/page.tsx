@@ -82,11 +82,18 @@ export default function JournalPage() {
                   <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-20 skeleton" />)}</div>
                 ) : entries.length === 0 ? (
                   <div className="card p-10 text-center">
-                    <BookOpen className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-sm text-slate-400">{search ? t("common.noData") : t("journal.empty")}</p>
-                    <button onClick={() => setTab("write")} className="mt-3 text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>
-                      Write your first entry →
-                    </button>
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100">
+                      <BookOpen className="h-8 w-8 text-slate-300" />
+                    </div>
+                    <p className="text-sm text-slate-700 mb-1" style={{ fontWeight: 700 }}>{search ? t("common.noData") : "No journal entries yet"}</p>
+                    <p className="text-xs text-slate-400 mb-5">
+                      {search ? "Try different keywords." : "Writing regularly helps you understand your emotions and track your mental health journey."}
+                    </p>
+                    {!search && (
+                      <button onClick={() => setTab("write")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>
+                        Write your first entry →
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3">

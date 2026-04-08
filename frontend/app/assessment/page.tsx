@@ -114,7 +114,11 @@ export default function AssessmentPage() {
                   <Brain className="h-7 w-7 text-primary" />
                 </div>
                 <h1 className="mb-2 text-xl text-slate-900" style={{ fontWeight: 800 }}>{t("assess.title")}</h1>
-                <p className="mb-6 text-sm text-slate-500">{t("assess.intro")}</p>
+                <p className="mb-4 text-sm text-slate-500">{t("assess.intro")}</p>
+                <div className="mb-5 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-left">
+                  <p className="text-xs text-emerald-700 mb-2" style={{ fontWeight: 700 }}>Clinically validated tools</p>
+                  <p className="text-xs text-emerald-600 leading-relaxed">These assessments are used by mental health professionals worldwide. Your responses are private and encrypted.</p>
+                </div>
                 <div className="mb-6 space-y-2 text-left">
                   {[
                     "PHQ-9 — Depression screening (9 questions)",
@@ -133,6 +137,7 @@ export default function AssessmentPage() {
                   className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
                   {t("assess.start")} <ArrowRight className="h-4 w-4" />
                 </Button>
+                <p className="mt-3 text-[10px] text-slate-400">Takes about 5 minutes · 100% private · DPDP Act 2023 compliant</p>
               </div>
             )}
 
