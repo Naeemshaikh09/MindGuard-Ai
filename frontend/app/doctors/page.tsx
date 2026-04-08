@@ -7,8 +7,10 @@ import PageContainer from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
-import { Star, Clock, Globe, Filter, Search, CheckCircle2, Video, MessageSquare, Phone } from "lucide-react";
-import { useLanguage } from "@/context/LanguageContext";
+import {
+  Star, Clock, Globe, Search, CheckCircle2, Video,
+  MessageSquare, Phone, SlidersHorizontal, X, Shield, Award
+} from "lucide-react";
 
 type Doctor = {
   _id: string; name: string; category: string; specializations: string[];
@@ -19,7 +21,7 @@ type Doctor = {
 };
 
 const CATEGORIES = [
-  { value: "", label: "All Professionals" },
+  { value: "", label: "All" },
   { value: "counselor", label: "Counselor" },
   { value: "psychologist", label: "Psychologist" },
   { value: "clinical_psychologist", label: "Clinical Psychologist" },
@@ -35,8 +37,17 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 const MODE_ICON: Record<string, React.ReactNode> = {
-  video: <Video className="h-3 w-3" />, audio: <Phone className="h-3 w-3" />, chat: <MessageSquare className="h-3 w-3" />,
+  video: <Video className="h-3 w-3" />,
+  audio: <Phone className="h-3 w-3" />,
+  chat: <MessageSquare className="h-3 w-3" />,
 };
+
+const TRUST_ITEMS = [
+  { icon: <Shield className="h-3.5 w-3.5 text-emerald-500" />, text: "Identity & credentials verified" },
+  { icon: <Award className="h-3.5 w-3.5 text-emerald-500" />, text: "RCI / MCI registered professionals" },
+  { icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />, text: "Manually reviewed by our team" },
+  { icon: <Globe className="h-3.5 w-3.5 text-emerald-500" />, text: "Multilingual support" },
+];
 
 export default function DoctorsPage() {
   return (
@@ -56,9 +67,8 @@ function DoctorsContent() {
   const [filters, setFilters] = useState({ category: "", language: "", mode: "", sort: "rating" });
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const { t } = useLanguage();
+  const [showFilters, setShowFilters] = useState(false);
 
-  // Item 19: Debounce search — wait 400ms before filtering
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 400);
     return () => clearTimeout(timer);
@@ -81,152 +91,227 @@ function DoctorsContent() {
   useEffect(() => { loadDoctors(); }, [loadDoctors]);
 
   const filtered = debouncedSearch
-    ? doctors.filter(d => d.name.toLowerCase().includes(debouncedSearch.toLowerCase()) || d.specializations.some(s => s.toLowerCase().includes(debouncedSearch.toLowerCase())))
+    ? doctors.filter(d =>
+        d.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        d.specializations.some(s => s.toLowerCase().includes(debouncedSearch.toLowerCase()))
+      )
     : doctors;
+
+  const activeFilterCount = [filters.category, filters.language, filters.mode].filter(Boolean).length;
 
   return (
     <main className="min-h-screen bg-slate-50/50 pb-16">
       <Navbar />
+
+      {/* Page header */}
+      <div className="border-b border-slate-100 bg-white">
+        <PageContainer>
+          <div className="py-6">
+            <h1 className="text-xl text-slate-900 mb-1" style={{ fontWeight: 800 }}>Find a Verified Therapist</h1>
+            <p className="text-sm text-slate-500 mb-4">Connect with licensed mental health professionals — in your language, at your budget.</p>
+
+            {/* Trust strip */}
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {TRUST_ITEMS.map(item => (
+                <div key={item.text} className="flex items-center gap-1.5 text-xs text-slate-600" style={{ fontWeight: 500 }}>
+                  {item.icon} {item.text}
+                </div>
+              ))}
+            </div>
+          </div>
+        </PageContainer>
+      </div>
+
       <PageContainer>
-        <div className="py-6">
-          {/* Header */}
-          <div className="mb-5">
-            <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>{t("doctors.title")}</h1>
-            <p className="text-xs text-slate-500">Verified mental health professionals — in your language, at your budget.</p>
-          </div>
-
-          {/* Trust banner — PDF Section 28/96 */}
-          <div className="mb-5 rounded-2xl border border-emerald-100 bg-emerald-50/60 px-4 py-3 flex flex-wrap gap-x-5 gap-y-2">
-            {[
-              "Only verified professionals are listed",
-              "Secure payments via platform",
-              "All consultations are confidential",
-              "Identity & qualification checks completed",
-            ].map(t => (
-              <div key={t} className="flex items-center gap-1.5 text-xs text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                <span style={{ fontWeight: 600 }}>{t}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Follow-up banner */}
+        <div className="py-5">
           {isFollowUp && (
             <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 flex items-center gap-3">
               <span className="text-lg">🔄</span>
               <div>
                 <p className="text-xs text-violet-900" style={{ fontWeight: 700 }}>Booking a follow-up session</p>
-                <p className="text-[10px] text-violet-600">Select the same therapist or find a new one. Your prior session context will be pre-filled.</p>
+                <p className="text-[10px] text-violet-600">Select the same therapist or find a new one.</p>
               </div>
             </div>
           )}
 
-          {/* Search + Filters */}
-          <div className="mb-5 space-y-3">
-            <div className="relative">
+          {/* Search + filter bar */}
+          <div className="mb-5 flex gap-2">
+            <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Search by name or specialization..."
                 className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-4 text-sm outline-none focus:border-primary transition-colors" />
             </div>
+            <button onClick={() => setShowFilters(f => !f)}
+              className={`flex items-center gap-2 rounded-xl border px-4 h-10 text-sm transition-all ${showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+              style={{ fontWeight: 600 }}>
+              <SlidersHorizontal className="h-4 w-4" />
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] text-white" style={{ fontWeight: 800 }}>
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
 
-            <div className="flex flex-wrap gap-2">
-              <select value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-primary transition-colors" style={{ fontWeight: 600 }}>
-                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
-              <select value={filters.language} onChange={e => setFilters(f => ({ ...f, language: e.target.value }))}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-primary transition-colors" style={{ fontWeight: 600 }}>
-                {LANGUAGES.map(l => <option key={l} value={l}>{l || "Any Language"}</option>)}
-              </select>
-              <select value={filters.mode} onChange={e => setFilters(f => ({ ...f, mode: e.target.value }))}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-primary transition-colors" style={{ fontWeight: 600 }}>
-                {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-              </select>
-              <select value={filters.sort} onChange={e => setFilters(f => ({ ...f, sort: e.target.value }))}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-primary transition-colors" style={{ fontWeight: 600 }}>
-                <option value="rating">Top Rated</option>
-                <option value="experience">Most Experienced</option>
-                <option value="fee">Lowest Fee</option>
-              </select>
+          {/* Expandable filters */}
+          {showFilters && (
+            <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 700 }}>Filter Results</p>
+                {activeFilterCount > 0 && (
+                  <button onClick={() => setFilters({ category: "", language: "", mode: "", sort: "rating" })}
+                    className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-500 transition-colors" style={{ fontWeight: 500 }}>
+                    <X className="h-3 w-3" /> Clear all
+                  </button>
+                )}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Profession</label>
+                  <select value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Language</label>
+                  <select value={filters.language} onChange={e => setFilters(f => ({ ...f, language: e.target.value }))}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    {LANGUAGES.map(l => <option key={l} value={l}>{l || "Any Language"}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Session Mode</label>
+                  <select value={filters.mode} onChange={e => setFilters(f => ({ ...f, mode: e.target.value }))}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Sort By</label>
+                  <select value={filters.sort} onChange={e => setFilters(f => ({ ...f, sort: e.target.value }))}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    <option value="rating">Top Rated</option>
+                    <option value="experience">Most Experienced</option>
+                    <option value="fee">Lowest Fee</option>
+                  </select>
+                </div>
+              </div>
             </div>
+          )}
+
+          {/* Category quick chips */}
+          <div className="mb-4 flex flex-wrap gap-2">
+            {CATEGORIES.map(c => (
+              <button key={c.value} onClick={() => setFilters(f => ({ ...f, category: c.value }))}
+                className={`rounded-full px-3 py-1.5 text-xs transition-all ${filters.category === c.value ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                style={{ fontWeight: filters.category === c.value ? 700 : 500 }}>
+                {c.label}
+              </button>
+            ))}
           </div>
 
           {/* Results count */}
           <p className="mb-4 text-xs text-slate-400" style={{ fontWeight: 500 }}>
-            {loading ? "Loading..." : `${filtered.length} professionals found`}
+            {loading ? "Loading..." : `${filtered.length} verified professional${filtered.length !== 1 ? "s" : ""} found`}
           </p>
 
           {/* Doctor cards */}
           {loading ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[1,2,3,4,5,6].map(i => <div key={i} className="card p-5 h-64 skeleton" />)}
+              {[1,2,3,4,5,6].map(i => <div key={i} className="card p-5 h-72 skeleton" />)}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="card p-12 text-center">
+              <p className="text-sm text-slate-400">No therapists found matching your criteria.</p>
+              <button onClick={() => { setFilters({ category: "", language: "", mode: "", sort: "rating" }); setSearch(""); }}
+                className="mt-3 text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>Clear filters</button>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map(doc => (
-                <div key={doc._id} className="card card-hover p-5 flex flex-col">
-                  {/* Header */}
-                  <div className="mb-3 flex items-start gap-3">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl gradient-brand text-xl text-white shadow-brand overflow-hidden">
-                      {doc.photo ? (
-                        <img src={doc.photo} alt={doc.name} className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = "none"; }} />
-                      ) : (
-                        <span className="text-lg" style={{ fontWeight: 800 }}>{doc.name.charAt(0)}</span>
+                <div key={doc._id} className="card card-hover flex flex-col overflow-hidden">
+                  {/* Card header with photo */}
+                  <div className="flex items-start gap-3 p-5 pb-4">
+                    <div className="relative shrink-0">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
+                        {doc.photo ? (
+                          <img src={doc.photo} alt={doc.name} className="h-full w-full object-cover"
+                            onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                        ) : (
+                          <span className="text-2xl text-slate-400" style={{ fontWeight: 800 }}>{doc.name.charAt(0)}</span>
+                        )}
+                      </div>
+                      {doc.isVerified && (
+                        <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 border-2 border-white">
+                          <CheckCircle2 className="h-3 w-3 text-white" />
+                        </div>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <p className="text-sm text-slate-900 truncate" style={{ fontWeight: 700 }}>{doc.name}</p>
-                        {doc.isVerified && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
-                      </div>
+                      <p className="text-sm text-slate-900 truncate" style={{ fontWeight: 700 }}>{doc.name}</p>
                       <p className="text-xs text-slate-500 capitalize">{CATEGORY_LABEL[doc.category] || doc.category}</p>
-                      <div className="mt-1 flex items-center gap-1">
-                        <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                        <span className="text-xs text-slate-600" style={{ fontWeight: 700 }}>{doc.rating}</span>
-                        <span className="text-xs text-slate-400">({doc.reviewCount})</span>
+                      <p className="text-[10px] text-slate-400 truncate">{doc.degree}</p>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <div className="flex items-center gap-0.5">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          <span className="text-xs text-slate-700" style={{ fontWeight: 700 }}>{doc.rating}</span>
+                          <span className="text-[10px] text-slate-400">({doc.reviewCount})</span>
+                        </div>
+                        <span className="text-slate-200">·</span>
+                        <span className="text-[10px] text-slate-500">{doc.yearsOfExperience}y exp</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Specializations */}
-                  <div className="mb-3 flex flex-wrap gap-1">
+                  <div className="px-5 pb-3 flex flex-wrap gap-1">
                     {doc.specializations.slice(0, 3).map(s => (
                       <span key={s} className="rounded-full bg-primary/8 px-2 py-0.5 text-[10px] text-primary" style={{ fontWeight: 600 }}>{s}</span>
                     ))}
+                    {doc.specializations.length > 3 && (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-400" style={{ fontWeight: 500 }}>+{doc.specializations.length - 3}</span>
+                    )}
                   </div>
 
                   {/* Bio */}
-                  <p className="mb-3 flex-1 text-xs leading-relaxed text-slate-500 line-clamp-2">{doc.bio}</p>
+                  <p className="px-5 pb-3 flex-1 text-xs leading-relaxed text-slate-500 line-clamp-2">{doc.bio}</p>
 
-                  {/* Meta */}
-                  <div className="mb-3 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <Clock className="h-3 w-3" /> {doc.yearsOfExperience} years experience
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      <Globe className="h-3 w-3" /> {doc.languages.slice(0, 3).join(", ")}
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                  {/* Meta row */}
+                  <div className="px-5 pb-3 flex items-center gap-3 text-[10px] text-slate-400">
+                    <span className="flex items-center gap-1"><Globe className="h-3 w-3" />{doc.languages.slice(0, 2).join(", ")}</span>
+                    <span className="flex items-center gap-1">
                       {doc.sessionModes.map(m => (
-                        <span key={m} className="flex items-center gap-0.5 rounded-full bg-slate-100 px-2 py-0.5 capitalize">
+                        <span key={m} className="flex items-center gap-0.5 rounded-full bg-slate-100 px-1.5 py-0.5 capitalize text-slate-500">
                           {MODE_ICON[m]} {m}
                         </span>
                       ))}
-                    </div>
+                    </span>
                   </div>
 
-                  {/* Fee + CTA */}
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-3">
+                  {/* Footer */}
+                  <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3">
                     <div>
                       <p className="text-[10px] text-slate-400">Starting from</p>
-                      <p className="text-sm text-slate-900" style={{ fontWeight: 800 }}>₹{doc.sessionFees.thirtyMin}<span className="text-xs text-slate-400 font-normal">/30min</span></p>
+                      <p className="text-sm text-slate-900" style={{ fontWeight: 800 }}>
+                        ₹{doc.sessionFees.thirtyMin}
+                        <span className="text-[10px] text-slate-400 font-normal">/30min</span>
+                      </p>
                     </div>
-                    <Link href={`/doctors/${doc._id}${isFollowUp ? "?followUp=true" : ""}`}>
-                      <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
-                        View Profile
-                      </Button>
-                    </Link>
+                    <div className="flex gap-2">
+                      <Link href={`/doctors/${doc._id}${isFollowUp ? "?followUp=true" : ""}`}>
+                        <Button variant="outline" size="sm" className="h-8 rounded-xl px-3 text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                          Profile
+                        </Button>
+                      </Link>
+                      <Link href={`/doctors/${doc._id}/book${isFollowUp ? "?followUp=true" : ""}`}>
+                        <Button size="sm" className="h-8 rounded-xl px-3 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                          Book
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -243,11 +328,11 @@ function DoctorsContent() {
           )}
 
           {/* Register CTA */}
-          <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5 text-center">
+          <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 text-center">
             <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>Are you a mental health professional?</p>
-            <p className="text-xs text-slate-500 mb-3">Join MindGuard Care and connect with patients who need your expertise.</p>
+            <p className="text-xs text-slate-500 mb-4">Join MindGuard Care and connect with patients who need your expertise.</p>
             <Link href="/doctors/register">
-              <Button variant="outline" size="sm" className="h-8 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>Register as a Therapist</Button>
+              <Button variant="outline" size="sm" className="h-9 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>Register as a Therapist</Button>
             </Link>
           </div>
         </div>

@@ -3,7 +3,10 @@
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, CheckCircle2, Star, Shield, Brain, Heart, Stethoscope, MessageSquare, BarChart2, Sparkles } from "lucide-react";
+import {
+  ArrowRight, CheckCircle2, Star, Shield, Brain,
+  Heart, Stethoscope, MessageSquare, BarChart2, Lock
+} from "lucide-react";
 import PageContainer from "@/components/layout/PageContainer";
 
 const STATS = [
@@ -13,13 +16,18 @@ const STATS = [
   { value: "4.8★", label: "Average Rating" },
 ];
 
+const HOW_IT_WORKS = [
+  { step: "01", title: "Talk to AI", desc: "Chat in Hindi, Marathi, English or Hinglish. Available 24/7, no judgment.", icon: MessageSquare, color: "bg-violet-50 text-violet-600" },
+  { step: "02", title: "Take Assessment", desc: "PHQ-9 & GAD-7 screening. Get a personalized care path recommendation.", icon: BarChart2, color: "bg-sky-50 text-sky-600" },
+  { step: "03", title: "Book a Therapist", desc: "Connect with verified, RCI-registered professionals in your language.", icon: Stethoscope, color: "bg-emerald-50 text-emerald-600" },
+  { step: "04", title: "Track Progress", desc: "Mood trends, session summaries, and AI insights — all in one place.", icon: Heart, color: "bg-rose-50 text-rose-600" },
+];
+
 const FEATURES = [
-  { icon: Brain, title: "AI Mental Health Support", desc: "Chat in Hindi, Marathi, English or Hinglish. Crisis detection, mood tracking, PHQ-9 & GAD-7 assessments.", color: "bg-violet-50 text-violet-600" },
-  { icon: Stethoscope, title: "Verified Therapists", desc: "3-layer verified mental health professionals. Book sessions, get AI-generated summaries, track progress.", color: "bg-emerald-50 text-emerald-600" },
-  { icon: BarChart2, title: "Smart Care Path", desc: "AI analyzes your assessments and recommends the right level of care — from self-help to urgent support.", color: "bg-blue-50 text-blue-600" },
-  { icon: Heart, title: "Guided Recovery", desc: "Structured 7-day programs for exam stress, anxiety, burnout, sleep recovery, and more.", color: "bg-rose-50 text-rose-600" },
+  { icon: Brain, title: "AI Mental Health Support", desc: "Multilingual AI chat with crisis detection, mood tracking, and PHQ-9/GAD-7 assessments.", color: "bg-violet-50 text-violet-600" },
+  { icon: Stethoscope, title: "Verified Therapists", desc: "3-layer verified professionals. Book sessions, get AI-generated summaries, track progress.", color: "bg-emerald-50 text-emerald-600" },
   { icon: Shield, title: "100% Private & Secure", desc: "Anonymous by default. DPDP Act 2023 compliant. AES-256 encrypted. No real name needed.", color: "bg-amber-50 text-amber-600" },
-  { icon: MessageSquare, title: "Community Support", desc: "Anonymous peer support groups, community forum, and group chat rooms — you're not alone.", color: "bg-sky-50 text-sky-600" },
+  { icon: BarChart2, title: "Smart Care Path", desc: "AI analyzes your assessments and recommends the right level of care — from self-help to urgent support.", color: "bg-blue-50 text-blue-600" },
 ];
 
 const TESTIMONIALS = [
@@ -28,10 +36,11 @@ const TESTIMONIALS = [
   { text: "As a therapist, the AI intake summaries save me 20 minutes per session. My patients love it too.", name: "Dr. Ananya K.", role: "Psychologist, Chennai", avatar: "🦉" },
 ];
 
-const PLANS = [
-  { name: "Free", price: "₹0", period: "forever", features: ["20 AI chats/day", "Mood tracking", "PHQ-9 & GAD-7", "Community forum", "Crisis resources"], cta: "Get Started Free", href: "/onboarding", highlight: false },
-  { name: "Plus", price: "₹299", period: "month", features: ["Unlimited AI chat", "Advanced analytics", "Weekly AI reports", "All meditation sessions", "Priority support"], cta: "Start Plus", href: "/upgrade", highlight: true },
-  { name: "Care", price: "₹999", period: "month", features: ["Everything in Plus", "1 therapy session/month", "Session AI summaries", "Doctor matching AI", "Crisis support 24/7"], cta: "Start Care", href: "/upgrade", highlight: false },
+const TRUST_BADGES = [
+  { icon: <Lock className="h-4 w-4" />, label: "AES-256 Encrypted" },
+  { icon: <Shield className="h-4 w-4" />, label: "DPDP Act 2023" },
+  { icon: <CheckCircle2 className="h-4 w-4" />, label: "Anonymous by Default" },
+  { icon: <Star className="h-4 w-4" />, label: "RCI Verified Doctors" },
 ];
 
 export default function Home() {
@@ -40,32 +49,28 @@ export default function Home() {
       <Navbar />
 
       {/* Hero */}
-      <section className="relative overflow-hidden pt-16 pb-20">
-        {/* Background gradient */}
-        <div className="absolute inset-0 bg-gradient-to-br from-violet-50/80 via-white to-blue-50/50 pointer-events-none" />
-        <div className="absolute top-0 right-0 h-[500px] w-[500px] rounded-full bg-primary/5 blur-3xl pointer-events-none" />
-
+      <section className="relative overflow-hidden pt-16 pb-20 border-b border-slate-100">
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-50/60 via-white to-blue-50/40 pointer-events-none" />
         <PageContainer>
-          <div className="relative mx-auto max-w-3xl text-center">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-2 text-xs text-primary" style={{ fontWeight: 600 }}>
-              <Sparkles className="h-3.5 w-3.5" />
+          <div className="relative mx-auto max-w-2xl text-center">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-xs text-primary" style={{ fontWeight: 600 }}>
               India's Mental Wellness Platform · DPDP Act 2023 Compliant
             </div>
-            <h1 className="mb-5 text-4xl sm:text-5xl text-slate-900 leading-tight tracking-tight" style={{ fontWeight: 900 }}>
+            <h1 className="mb-4 text-4xl sm:text-5xl text-slate-900 leading-tight tracking-tight" style={{ fontWeight: 900 }}>
               Mental health support<br />
               <span className="bg-gradient-to-r from-[#6c63ff] to-[#8b5cf6] bg-clip-text text-transparent">in your language.</span>
             </h1>
-            <p className="mb-8 text-lg text-slate-500 max-w-xl mx-auto leading-relaxed">
+            <p className="mb-8 text-base text-slate-500 max-w-lg mx-auto leading-relaxed">
               AI-powered support in Hindi, Marathi, English & Hinglish. Verified therapists. Anonymous. Free to start.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link href="/onboarding">
-                <Button size="lg" className="h-12 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+                <Button size="lg" className="h-11 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
                   Start Free Today <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="/doctors">
-                <Button size="lg" variant="outline" className="h-12 rounded-xl px-8 text-sm border-slate-200 hover:border-slate-300" style={{ fontWeight: 600 }}>
+                <Button size="lg" variant="outline" className="h-11 rounded-xl px-8 text-sm border-slate-200 hover:border-slate-300" style={{ fontWeight: 600 }}>
                   Find a Therapist
                 </Button>
               </Link>
@@ -74,31 +79,58 @@ export default function Home() {
           </div>
 
           {/* Stats */}
-          <div className="relative mt-14 grid grid-cols-2 gap-4 sm:grid-cols-4 max-w-2xl mx-auto">
+          <div className="relative mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4 max-w-xl mx-auto">
             {STATS.map(s => (
               <div key={s.label} className="rounded-2xl border border-slate-100 bg-white p-4 text-center shadow-xs">
-                <p className="text-2xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
-                <p className="text-xs text-slate-400 mt-0.5" style={{ fontWeight: 500 }}>{s.label}</p>
+                <p className="text-xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
+                <p className="text-[10px] text-slate-400 mt-0.5" style={{ fontWeight: 500 }}>{s.label}</p>
               </div>
             ))}
           </div>
         </PageContainer>
       </section>
 
+      {/* How it works */}
+      <section className="py-16">
+        <PageContainer>
+          <div className="text-center mb-10">
+            <p className="text-xs uppercase tracking-widest text-primary mb-2" style={{ fontWeight: 600 }}>Simple process</p>
+            <h2 className="text-2xl text-slate-900" style={{ fontWeight: 800 }}>How MindGuard works</h2>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 max-w-4xl mx-auto">
+            {HOW_IT_WORKS.map(step => {
+              const Icon = step.icon;
+              return (
+                <div key={step.step} className="relative rounded-2xl border border-slate-100 bg-white p-5">
+                  <div className="mb-3 flex items-center gap-3">
+                    <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${step.color}`}>
+                      <Icon className="h-4.5 w-4.5" />
+                    </div>
+                    <span className="text-xs text-slate-300" style={{ fontWeight: 800 }}>{step.step}</span>
+                  </div>
+                  <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>{step.title}</p>
+                  <p className="text-xs text-slate-500 leading-relaxed">{step.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </PageContainer>
+      </section>
+
       {/* Features */}
-      <section className="py-16 bg-slate-50/60 border-t border-slate-100">
+      <section className="py-14 bg-slate-50/60 border-t border-slate-100">
         <PageContainer>
           <div className="text-center mb-10">
             <p className="text-xs uppercase tracking-widest text-primary mb-2" style={{ fontWeight: 600 }}>Everything you need</p>
-            <h2 className="text-2xl sm:text-3xl text-slate-900" style={{ fontWeight: 800 }}>Built for India. Built for you.</h2>
+            <h2 className="text-2xl text-slate-900" style={{ fontWeight: 800 }}>Built for India. Built for you.</h2>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {FEATURES.map(f => {
               const Icon = f.icon;
               return (
-                <div key={f.title} className="rounded-2xl border border-slate-100 bg-white p-5 hover:shadow-md transition-shadow">
-                  <div className={`mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl ${f.color}`}>
-                    <Icon className="h-5 w-5" />
+                <div key={f.title} className="rounded-2xl border border-slate-100 bg-white p-5">
+                  <div className={`mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl ${f.color}`}>
+                    <Icon className="h-4.5 w-4.5" />
                   </div>
                   <p className="text-sm text-slate-900 mb-1.5" style={{ fontWeight: 700 }}>{f.title}</p>
                   <p className="text-xs text-slate-500 leading-relaxed">{f.desc}</p>
@@ -110,21 +142,20 @@ export default function Home() {
       </section>
 
       {/* Testimonials */}
-      <section className="py-16">
+      <section className="py-14">
         <PageContainer>
           <div className="text-center mb-10">
-            <p className="text-xs uppercase tracking-widest text-primary mb-2" style={{ fontWeight: 600 }}>What people say</p>
-            <h2 className="text-2xl sm:text-3xl text-slate-900" style={{ fontWeight: 800 }}>Real stories, real impact.</h2>
+            <h2 className="text-2xl text-slate-900" style={{ fontWeight: 800 }}>What people are saying</h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-3 max-w-4xl mx-auto">
             {TESTIMONIALS.map(t => (
               <div key={t.name} className="rounded-2xl border border-slate-100 bg-white p-5">
-                <div className="flex gap-0.5 mb-3">
+                <div className="flex mb-3">
                   {[1,2,3,4,5].map(i => <Star key={i} className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />)}
                 </div>
-                <p className="text-sm text-slate-600 leading-relaxed mb-4">&ldquo;{t.text}&rdquo;</p>
+                <p className="text-sm text-slate-600 leading-relaxed mb-4 italic">&ldquo;{t.text}&rdquo;</p>
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-lg">{t.avatar}</div>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-base">{t.avatar}</div>
                   <div>
                     <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{t.name}</p>
                     <p className="text-[10px] text-slate-400">{t.role}</p>
@@ -136,60 +167,39 @@ export default function Home() {
         </PageContainer>
       </section>
 
-      {/* Pricing */}
-      <section className="py-16 bg-slate-50/60 border-t border-slate-100">
+      {/* Trust section */}
+      <section className="py-12 bg-slate-50/60 border-t border-slate-100">
         <PageContainer>
-          <div className="text-center mb-10">
-            <p className="text-xs uppercase tracking-widest text-primary mb-2" style={{ fontWeight: 600 }}>Simple pricing</p>
-            <h2 className="text-2xl sm:text-3xl text-slate-900" style={{ fontWeight: 800 }}>Start free. Upgrade when ready.</h2>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3 max-w-3xl mx-auto">
-            {PLANS.map(p => (
-              <div key={p.name} className={`rounded-2xl border p-5 ${p.highlight ? "border-primary/30 bg-white shadow-brand" : "border-slate-100 bg-white"}`}>
-                {p.highlight && (
-                  <div className="mb-3 text-center">
-                    <span className="rounded-full gradient-brand px-3 py-1 text-[10px] text-white" style={{ fontWeight: 700 }}>Most Popular</span>
-                  </div>
-                )}
-                <p className="text-base text-slate-900 mb-0.5" style={{ fontWeight: 800 }}>{p.name}</p>
-                <div className="flex items-baseline gap-1 mb-4">
-                  <span className="text-2xl text-slate-900" style={{ fontWeight: 900 }}>{p.price}</span>
-                  <span className="text-xs text-slate-400">/{p.period}</span>
+          <div className="max-w-2xl mx-auto text-center">
+            <h2 className="text-xl text-slate-900 mb-2" style={{ fontWeight: 800 }}>Your privacy is our foundation</h2>
+            <p className="text-sm text-slate-500 mb-8">MindGuard is built with privacy-first architecture. No real name required, ever.</p>
+            <div className="flex flex-wrap justify-center gap-3">
+              {TRUST_BADGES.map(b => (
+                <div key={b.label} className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600" style={{ fontWeight: 600 }}>
+                  <span className="text-emerald-500">{b.icon}</span>
+                  {b.label}
                 </div>
-                <ul className="space-y-2 mb-5">
-                  {p.features.map(f => (
-                    <li key={f} className="flex items-center gap-2 text-xs text-slate-600">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />{f}
-                    </li>
-                  ))}
-                </ul>
-                <Link href={p.href}>
-                  <Button className={`w-full h-9 rounded-xl text-xs ${p.highlight ? "gradient-brand border-0 shadow-brand hover:opacity-90" : "border-slate-200"}`}
-                    variant={p.highlight ? "default" : "outline"} style={{ fontWeight: 700 }}>
-                    {p.cta}
-                  </Button>
-                </Link>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </PageContainer>
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-slate-900">
+      <section className="py-16">
         <PageContainer>
-          <div className="text-center max-w-xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl text-white mb-3" style={{ fontWeight: 800 }}>Your mental health matters.</h2>
-            <p className="text-slate-400 text-sm mb-7">Join thousands of Indians taking care of their mental wellness. Free, anonymous, and in your language.</p>
+          <div className="max-w-lg mx-auto text-center">
+            <h2 className="text-2xl text-slate-900 mb-3" style={{ fontWeight: 900 }}>Start your wellness journey today.</h2>
+            <p className="text-sm text-slate-500 mb-6">Free forever. No credit card. No real name needed.</p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link href="/onboarding">
-                <Button size="lg" className="h-11 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
-                  Start Free Today <ArrowRight className="h-4 w-4" />
+                <Button className="h-11 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+                  Get Started Free <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/doctors">
-                <Button size="lg" variant="outline" className="h-11 rounded-xl px-8 text-sm border-slate-700 text-slate-300 hover:bg-slate-800" style={{ fontWeight: 600 }}>
-                  Find a Therapist
+              <Link href="/for-doctors">
+                <Button variant="outline" className="h-11 rounded-xl px-8 text-sm border-slate-200" style={{ fontWeight: 600 }}>
+                  For Therapists
                 </Button>
               </Link>
             </div>
@@ -198,21 +208,20 @@ export default function Home() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-100 bg-white py-8">
+      <footer className="border-t border-slate-100 py-8">
         <PageContainer>
-          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <span className="text-xl">🧠</span>
-              <span className="text-sm text-slate-900" style={{ fontWeight: 700 }}>MindGuard AI</span>
+              <span className="text-lg">🧠</span>
+              <span className="text-sm text-slate-700" style={{ fontWeight: 700 }}>MindGuard AI</span>
+              <span className="text-xs text-slate-400">· India's Mental Wellness Platform</span>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-400">
-              <Link href="/doctors" className="hover:text-slate-600">Find Therapist</Link>
-              <Link href="/pricing" className="hover:text-slate-600">Pricing</Link>
-              <Link href="/for-institutions" className="hover:text-slate-600">For Orgs</Link>
-              <Link href="/for-doctors" className="hover:text-slate-600">For Doctors</Link>
-              <Link href="/therapist" className="hover:text-slate-600">Resources</Link>
-              <Link href="/settings" className="hover:text-slate-600">Privacy</Link>
-              <Link href="/developer" className="hover:text-slate-600 opacity-30">Dev</Link>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+              <Link href="/pricing" className="hover:text-slate-600 transition-colors">Pricing</Link>
+              <Link href="/for-doctors" className="hover:text-slate-600 transition-colors">For Doctors</Link>
+              <Link href="/for-institutions" className="hover:text-slate-600 transition-colors">For Orgs</Link>
+              <Link href="/resources" className="hover:text-slate-600 transition-colors">Resources</Link>
+              <Link href="/therapist" className="hover:text-slate-600 transition-colors">Helplines</Link>
             </div>
             <p className="text-xs text-slate-400">© 2026 MindGuard AI · DPDP Act 2023</p>
           </div>

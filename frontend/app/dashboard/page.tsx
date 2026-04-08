@@ -220,6 +220,27 @@ export default function DashboardPage() {
               </div>
             </div>
 
+            {/* Action Center */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <p className="mb-3 text-xs text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>What would you like to do?</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  { href: "/chat", label: "Talk to AI", emoji: "💬", desc: "Chat now", color: "bg-violet-50 border-violet-100 hover:border-violet-200" },
+                  { href: "/assessment", label: "Assessment", emoji: "🧠", desc: "PHQ-9 & GAD-7", color: "bg-sky-50 border-sky-100 hover:border-sky-200" },
+                  { href: "/doctors", label: "Book Therapist", emoji: "🩺", desc: "Verified doctors", color: "bg-emerald-50 border-emerald-100 hover:border-emerald-200" },
+                  { href: "/progress", label: "My Progress", emoji: "📈", desc: "Trends & reports", color: "bg-amber-50 border-amber-100 hover:border-amber-200" },
+                ].map(a => (
+                  <Link key={a.href} href={a.href}>
+                    <div className={`flex flex-col gap-1 rounded-xl border p-3 transition-all cursor-pointer ${a.color}`}>
+                      <span className="text-xl">{a.emoji}</span>
+                      <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{a.label}</p>
+                      <p className="text-[10px] text-slate-500">{a.desc}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
             {/* Stat cards */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {loading ? (

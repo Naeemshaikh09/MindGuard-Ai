@@ -174,7 +174,7 @@ export default function Navbar() {
             <div className="h-8 w-20 skeleton" />
           ) : hasToken ? (
             <div className="flex items-center gap-2">
-              <Link href="/dashboard">
+              <Link href="/profile">
                 <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex" style={{ fontWeight: 600 }}>
                   {user?.avatar ? (
                     <span className="text-sm">{user.avatar}</span>
@@ -199,7 +199,7 @@ export default function Navbar() {
                   <Search className="h-3.5 w-3.5" />
                 </Button>
               </Link>
-              <Link href="/settings">
+              <Link href="/profile">
                 <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
                   <Settings className="h-3.5 w-3.5" />
                 </Button>
@@ -254,8 +254,8 @@ export default function Navbar() {
                   </Link>
                 ))}
                 <div className="pt-2 border-t border-slate-100 flex gap-2">
-                  <Link href="/settings" className="flex-1" onClick={() => setMobileOpen(false)}>
-                    <Button variant="outline" size="sm" className="w-full h-9 text-xs font-600" style={{ fontWeight: 600 }}>Settings</Button>
+                  <Link href="/profile" className="flex-1" onClick={() => setMobileOpen(false)}>
+                    <Button variant="outline" size="sm" className="w-full h-9 text-xs font-600" style={{ fontWeight: 600 }}>Profile</Button>
                   </Link>
                   <Button variant="outline" size="sm" onClick={handleLogout} className="flex-1 h-9 text-xs font-600 text-red-600 border-red-200 hover:bg-red-50" style={{ fontWeight: 600 }}>
                     Logout
