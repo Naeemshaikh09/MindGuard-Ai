@@ -408,9 +408,9 @@ export default function DoctorRegisterPage() {
             {step === 5 && (
               <>
                 <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Documents & Bank Details</p>
-                <div className="rounded-xl border border-amber-100 bg-amber-50 p-3 flex gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-                  <p className="text-xs text-amber-700">Upload document URLs (Google Drive, Dropbox, etc.) or paste direct links. Our team will verify all documents before approval.</p>
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 flex gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <p className="text-xs text-emerald-700">Upload documents directly from your device. All files are encrypted (AES-256) and only accessible to our verification team. Max 5MB per file.</p>
                 </div>
 
                 <div className="space-y-3">

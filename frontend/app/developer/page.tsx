@@ -88,6 +88,7 @@ export default function DeveloperPage() {
   const o = stats?.overview;
   const riskData = stats?.riskDistribution || [];
   const signupData = stats?.weeklySignups || [];
+  const loginMethods = (stats as any)?.loginMethods || {};
 
   // Revenue calculation (20% commission on completed sessions)
   const estimatedRevenue = o?.totalRevenue || 0;
@@ -217,6 +218,72 @@ export default function DeveloperPage() {
                   <p className="text-xs text-slate-400">No risk data yet</p>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Detailed breakdown */}
+          <div className="grid gap-5 lg:grid-cols-3">
+            {/* Today's activity */}
+            <div className="card p-5">
+              <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Today's Activity</p>
+              <div className="space-y-3">
+                {[
+                  { label: "New Signups", value: (o as any)?.newSignupsToday || 0, color: "text-violet-600" },
+                  { label: "Active Users", value: o?.activeToday || 0, color: "text-emerald-600" },
+                  { label: "AI Chats Today", value: "—", color: "text-blue-600" },
+                  { label: "Crisis Flags", value: o?.crisisMessages || 0, color: "text-red-600" },
+                ].map(item => (
+                  <div key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+                    <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.label}</span>
+                    <span className={`text-sm ${item.color}`} style={{ fontWeight: 800 }}>{item.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Doctor pipeline */}
+            <div className="card p-5">
+              <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Doctor Pipeline</p>
+              <div className="space-y-3">
+                {[
+                  { label: "Total Registered", value: o?.totalDoctors || 0, color: "text-slate-700" },
+                  { label: "Verified & Active", value: o?.verifiedDoctors || 0, color: "text-emerald-600" },
+                  { label: "Pending Review", value: o?.pendingDoctors || 0, color: "text-amber-600" },
+                  { label: "Rejected", value: (o as any)?.rejectedDoctors || 0, color: "text-red-600" },
+                ].map(item => (
+                  <div key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+                    <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.label}</span>
+                    <span className={`text-sm ${item.color}`} style={{ fontWeight: 800 }}>{item.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Login method split */}
+            <div className="card p-5">
+              <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Login Method Split</p>
+              <div className="space-y-3">
+                {[
+                  { label: "Email / Password", key: "email", emoji: "📧" },
+                  { label: "Google OAuth", key: "google", emoji: "🔵" },
+                  { label: "Phone OTP", key: "phone", emoji: "📱" },
+                ].map(item => {
+                  const count = loginMethods[item.key] || 0;
+                  const total = Object.values(loginMethods).reduce((a: any, b: any) => a + b, 0) as number;
+                  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                  return (
+                    <div key={item.key} className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.emoji} {item.label}</span>
+                        <span className="text-xs text-slate-700" style={{ fontWeight: 700 }}>{count} ({pct}%)</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100">
+                        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

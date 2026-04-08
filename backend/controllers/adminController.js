@@ -24,6 +24,7 @@ const getAdminStats = async (req, res) => {
       recentPosts, crisisMessages,
       totalBookings, completedSessions,
       totalDoctors, verifiedDoctors, pendingDoctors,
+      newSignupsToday, rejectedDoctors, cancelledBookings,
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ lastActiveAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }),
@@ -39,6 +40,9 @@ const getAdminStats = async (req, res) => {
       Doctor.countDocuments(),
       Doctor.countDocuments({ isVerified: true }),
       Doctor.countDocuments({ verificationStatus: 'pending' }),
+      User.countDocuments({ createdAt: { $gte: new Date(new Date().setHours(0,0,0,0)) } }),
+      Doctor.countDocuments({ verificationStatus: 'rejected' }),
+      Booking.countDocuments({ status: 'cancelled' }),
     ]);
 
     // Calculate platform revenue (20% commission on completed paid bookings)
@@ -58,6 +62,15 @@ const getAdminStats = async (req, res) => {
       { $sort: { _id: 1 } },
     ]);
 
+    // Login method distribution
+    const loginMethodAgg = await User.aggregate([
+      { $group: { _id: '$authMethod', count: { $sum: 1 } } },
+    ]);
+    const loginMethods = loginMethodAgg.reduce((acc, item) => {
+      acc[item._id || 'email'] = item.count;
+      return acc;
+    }, {});
+
     return res.json({
       success: true,
       data: {
@@ -66,10 +79,12 @@ const getAdminStats = async (req, res) => {
           totalChats, totalJournals, totalMoodLogs: totalMoods, crisisMessages,
           totalBookings, completedSessions, totalRevenue,
           totalDoctors, verifiedDoctors, pendingDoctors,
+          newSignupsToday, rejectedDoctors, cancelledBookings,
         },
         riskDistribution,
         weeklySignups,
         recentPosts,
+        loginMethods,
       },
     });
   } catch (err) {
