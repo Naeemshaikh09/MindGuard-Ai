@@ -75,11 +75,16 @@ export default function DoctorProfilePage() {
               {/* Header card */}
               <div className="card p-6">
                 <div className="flex items-start gap-5">
-                  <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl gradient-brand text-3xl text-white shadow-brand overflow-hidden">
+                  <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
                     {doctor.photo ? (
                       <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = "none"; }} />
                     ) : (
-                      doctor.name.charAt(0)
+                      <span className="text-3xl text-slate-400" style={{ fontWeight: 800 }}>{doctor.name.charAt(0)}</span>
+                    )}
+                    {doctor.isVerified && (
+                      <div className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 border-2 border-white">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-white" />
+                      </div>
                     )}
                   </div>
                   <div className="flex-1">
