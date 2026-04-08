@@ -106,12 +106,18 @@ const login = async (req, res) => {
 
     displayName = displayName.trim().toLowerCase();
 
-    const user = await User.findOne({ displayName });
+    // Support login by username OR email
+    const user = await User.findOne({
+      $or: [
+        { displayName },
+        { email: displayName },
+      ],
+    });
     if (!user) {
       logAuthFailure(req, 'user_not_found');
       return res.status(401).json({
         success: false,
-        message: 'Invalid display name or password',
+        message: 'Invalid credentials',
       });
     }
 
@@ -120,7 +126,7 @@ const login = async (req, res) => {
       logAuthFailure(req, 'wrong_password');
       return res.status(401).json({
         success: false,
-        message: 'Invalid display name or password',
+        message: 'Invalid credentials',
       });
     }
 
