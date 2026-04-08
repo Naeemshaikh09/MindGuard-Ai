@@ -182,6 +182,11 @@ export default function Navbar() {
                   <span className="max-w-[80px] truncate">{user?.displayName || "Profile"}</span>
                 </Button>
               </Link>
+              <Link href="/dashboard">
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg hidden sm:flex" aria-label="Dashboard">
+                  <LayoutDashboard className="h-3.5 w-3.5" />
+                </Button>
+              </Link>
               <Link href="/notifications">
                 <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg relative" aria-label="Notifications">
                   <Bell className="h-3.5 w-3.5" />

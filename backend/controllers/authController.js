@@ -57,6 +57,7 @@ const register = async (req, res) => {
       password,
       email: email?.trim().toLowerCase() || undefined,
       phone: phone?.trim() || undefined,
+      authMethod: 'email',
       badges: ['first_step'],
     });
 

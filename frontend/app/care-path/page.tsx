@@ -92,7 +92,7 @@ export default function CarePathPage() {
               <div className="card p-10 text-center">
                 <Brain className="h-12 w-12 text-slate-300 mx-auto mb-4" />
                 <p className="text-sm text-slate-700 mb-2" style={{ fontWeight: 700 }}>No care path yet</p>
-                <p className="text-xs text-slate-400 mb-5">Take an assessment first, then generate your personalized care path.</p>
+                <p className="text-xs text-slate-400 mb-5">Take a PHQ-9 or GAD-7 assessment first, then generate your personalized care path recommendation.</p>
                 <div className="flex flex-col gap-3 items-center">
                   <Link href="/assessment">
                     <Button className="h-9 rounded-xl px-6 text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
@@ -101,7 +101,7 @@ export default function CarePathPage() {
                   </Link>
                   <Button variant="outline" onClick={generate} disabled={generating}
                     className="h-9 rounded-xl px-6 text-sm border-slate-200" style={{ fontWeight: 600 }}>
-                    {generating ? "Analyzing..." : "Generate Anyway"}
+                    {generating ? "Analyzing..." : "Generate Based on Mood Data"}
                   </Button>
                 </div>
               </div>
