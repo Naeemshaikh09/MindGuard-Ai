@@ -101,6 +101,13 @@ function AssessmentResultsContent() {
               </div>
               <h1 className="text-xl text-slate-900 mb-1" style={{ fontWeight: 800 }}>Your Assessment Results</h1>
               <p className="text-sm text-slate-500">Based on your responses, here's your personalized care path.</p>
+              <div className="mt-2 flex items-center justify-center gap-3 text-[10px] text-slate-400">
+                <span>🔒 Private & encrypted</span>
+                <span>·</span>
+                <span>🧠 Clinically validated</span>
+                <span>·</span>
+                <span>📋 PHQ-9 + GAD-7</span>
+              </div>
             </div>
 
             {loading ? (
