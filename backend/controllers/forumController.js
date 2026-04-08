@@ -13,15 +13,29 @@ const createPost = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Post content is required' });
     }
 
-    // Basic moderation — block harmful content using crisis keywords
-    const { detectCrisis } = require('../utils/crisisKeywords');
+    // Enhanced content moderation — block harmful, sexual, harassment content
     const BLOCKED_PATTERNS = [
-      /\b(spam|advertisement|buy now|click here|free money|earn \$|make money fast)\b/i,
-      /\b(hate|kill|murder|rape|abuse)\s+(all|every|those)\b/i,
+      /\b(spam|advertisement|buy now|click here|free money|earn \$|make money fast|whatsapp me|call me at)\b/i,
+      /\b(hate|kill|murder|rape|abuse|molest|harass)\s+(all|every|those|you|her|him)\b/i,
+      // Sexual harassment
+      /\b(sex|sexy|nude|naked|porn|xxx|boobs|dick|pussy|fuck|bitch|slut|whore)\b/i,
+      // Rumor/misinformation patterns
+      /\b(fake news|conspiracy|illuminati|government is|they are hiding)\b/i,
+      // Personal info sharing
+      /\b(\d{10}|\d{3}[-.\s]\d{3}[-.\s]\d{4})\b/, // phone numbers
+      /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/, // email addresses
     ];
     const isBlocked = BLOCKED_PATTERNS.some(p => p.test(content));
     if (isBlocked) {
-      return res.status(400).json({ success: false, message: 'Post contains content that violates our community guidelines.' });
+      return res.status(400).json({
+        success: false,
+        message: 'Your post was blocked by our content filter. Please keep the community safe and supportive. No personal info, sexual content, or harassment allowed.',
+      });
+    }
+
+    // Length check
+    if (content.trim().length > 2000) {
+      return res.status(400).json({ success: false, message: 'Post too long. Maximum 2000 characters.' });
     }
 
     const post = await ForumPost.create({

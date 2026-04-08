@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import PageContainer from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import api from "@/lib/api";
-import { CheckCircle2, ArrowRight, ArrowLeft, Upload, AlertCircle } from "lucide-react";
+import { CheckCircle2, ArrowRight, ArrowLeft, Upload, AlertCircle, Camera, FileText, X } from "lucide-react";
 
 type Step = 1 | 2 | 3 | 4 | 5;
 
@@ -14,6 +14,64 @@ const SPECIALIZATIONS = ["Anxiety", "Depression", "Trauma/PTSD", "Relationships"
 const LANGUAGES = ["Hindi", "English", "Marathi", "Tamil", "Telugu", "Bengali", "Gujarati", "Punjabi", "Malayalam", "Kannada", "Odia", "Assamese"];
 const MODES = ["video", "audio", "chat"];
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
+// File upload component
+function FileUploadField({ label, required, accept, onFile, currentFile, hint }: {
+  label: string; required?: boolean; accept?: string;
+  onFile: (file: File | null, preview?: string) => void;
+  currentFile?: { name: string; preview?: string } | null;
+  hint?: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_SIZE) { setError("File too large. Max 5MB allowed."); return; }
+    setError("");
+    const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+    onFile(file, preview);
+  };
+
+  return (
+    <div>
+      <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
+        {label} {required && <span className="text-red-500">*</span>}
+      </label>
+      <div
+        onClick={() => ref.current?.click()}
+        className={`relative flex items-center gap-3 rounded-xl border-2 border-dashed p-3 cursor-pointer transition-all ${
+          currentFile ? "border-emerald-300 bg-emerald-50" : "border-slate-200 bg-slate-50 hover:border-primary/40 hover:bg-primary/5"
+        }`}>
+        <input ref={ref} type="file" accept={accept || "image/*,.pdf"} onChange={handleChange} className="hidden" />
+        {currentFile?.preview ? (
+          <img src={currentFile.preview} alt="preview" className="h-10 w-10 rounded-lg object-cover border border-slate-200 shrink-0" />
+        ) : (
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${currentFile ? "bg-emerald-100" : "bg-slate-200"}`}>
+            {currentFile ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <Upload className="h-4 w-4 text-slate-400" />}
+          </div>
+        )}
+        <div className="flex-1 min-w-0">
+          {currentFile ? (
+            <p className="text-xs text-emerald-700 truncate" style={{ fontWeight: 600 }}>{currentFile.name}</p>
+          ) : (
+            <p className="text-xs text-slate-500">Click to upload or drag & drop</p>
+          )}
+          <p className="text-[10px] text-slate-400">{hint || "PDF, JPG, PNG — max 5MB"}</p>
+        </div>
+        {currentFile && (
+          <button type="button" onClick={e => { e.stopPropagation(); onFile(null); }}
+            className="shrink-0 text-slate-400 hover:text-red-500 transition-colors">
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+    </div>
+  );
+}
 
 export default function DoctorRegisterPage() {
   const [step, setStep] = useState<Step>(1);
@@ -22,18 +80,22 @@ export default function DoctorRegisterPage() {
   const [doctorId, setDoctorId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  // File state for uploads
+  const [photoFile, setPhotoFile] = useState<{ file: File; preview: string } | null>(null);
+  const [docFiles, setDocFiles] = useState<{
+    degreeCertificate: { file: File; name: string } | null;
+    registrationProof: { file: File; name: string } | null;
+    governmentId: { file: File; name: string } | null;
+    panCard: { file: File; name: string } | null;
+  }>({ degreeCertificate: null, registrationProof: null, governmentId: null, panCard: null });
+
   const [form, setForm] = useState({
-    // Step 1: Personal
     name: "", email: "", phone: "", photo: "", gender: "prefer_not_to_say",
-    // Step 2: Professional credentials
     category: "psychologist", degree: "", university: "", registrationNumber: "",
     issuingAuthority: "", yearsOfExperience: "0", bio: "", approachStyle: "", sessionExpectations: "",
-    // Step 3: Specializations & Languages
     specializations: [] as string[], languages: ["Hindi", "English"], sessionModes: ["video"],
-    // Step 4: Session fees & availability
     sessionFees: { thirtyMin: "399", fortyFiveMin: "599", sixtyMin: "799" },
     availability: DAYS.slice(0, 5).map(day => ({ day, slots: ["10:00", "14:00"] })),
-    // Step 5: Documents & Bank
     documents: { degreeCertificate: "", registrationProof: "", governmentId: "", panCard: "" },
     bankDetails: { accountNumber: "", ifscCode: "", accountName: "", panNumber: "", upiId: "", phonePeNumber: "", paytmNumber: "" },
   });
@@ -47,8 +109,36 @@ export default function DoctorRegisterPage() {
   const handleSubmit = async () => {
     setLoading(true); setError("");
     try {
+      // Upload photo if selected
+      let photoUrl = form.photo;
+      if (photoFile) {
+        const fd = new FormData();
+        fd.append("file", photoFile.file);
+        fd.append("folder", "doctor-photos");
+        try {
+          const uploadRes = await api.post("/upload/single", fd, { headers: { "Content-Type": "multipart/form-data" } });
+          photoUrl = uploadRes.data.data.url || photoUrl;
+        } catch { /* use existing URL */ }
+      }
+
+      // Upload documents if selected
+      const docUrls = { ...form.documents };
+      for (const [key, val] of Object.entries(docFiles)) {
+        if (val) {
+          const fd = new FormData();
+          fd.append("file", val.file);
+          fd.append("folder", "doctor-documents");
+          try {
+            const uploadRes = await api.post("/upload/single", fd, { headers: { "Content-Type": "multipart/form-data" } });
+            (docUrls as any)[key] = uploadRes.data.data.url || "";
+          } catch { /* silent */ }
+        }
+      }
+
       const res = await api.post("/doctors/register", {
         ...form,
+        photo: photoUrl,
+        documents: docUrls,
         yearsOfExperience: Number(form.yearsOfExperience),
         sessionFees: {
           thirtyMin: Number(form.sessionFees.thirtyMin),
@@ -154,16 +244,25 @@ export default function DoctorRegisterPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Profile Photo URL</label>
-                    <Input value={form.photo} onChange={e => set("photo", e.target.value)} placeholder="https://example.com/photo.jpg" className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white" />
+                    <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Profile Photo</label>
+                    <FileUploadField
+                      label="Profile Photo"
+                      accept="image/*"
+                      hint="JPG, PNG — max 5MB. Clear professional photo."
+                      currentFile={photoFile ? { name: photoFile.file.name, preview: photoFile.preview } : null}
+                      onFile={(file, preview) => {
+                        if (file && preview) setPhotoFile({ file, preview });
+                        else setPhotoFile(null);
+                      }}
+                    />
+                    {photoFile && (
+                      <div className="mt-2 flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50 p-2">
+                        <img src={photoFile.preview} alt="Preview" className="h-12 w-12 rounded-xl object-cover border border-emerald-200" />
+                        <span className="text-xs text-emerald-600" style={{ fontWeight: 600 }}>Photo ready to upload</span>
+                      </div>
+                    )}
                   </div>
                 </div>
-                {form.photo && (
-                  <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                    <img src={form.photo} alt="Preview" className="h-12 w-12 rounded-xl object-cover border border-slate-200" onError={e => (e.currentTarget.style.display = "none")} />
-                    <span className="text-xs text-emerald-600" style={{ fontWeight: 500 }}>Photo preview loaded</span>
-                  </div>
-                )}
                 <div>
                   <label className="mb-2 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Languages Spoken *</label>
                   <div className="flex flex-wrap gap-2">
@@ -316,23 +415,23 @@ export default function DoctorRegisterPage() {
 
                 <div className="space-y-3">
                   <p className="text-xs text-slate-700" style={{ fontWeight: 700 }}>Verification Documents *</p>
+                  <p className="text-[10px] text-slate-400">Upload from your device. All documents are encrypted and only accessible to our verification team.</p>
                   {[
-                    { key: "degreeCertificate", label: "Degree Certificate *", placeholder: "Link to your degree certificate (Google Drive / Dropbox)" },
-                    { key: "registrationProof", label: "Registration Proof * (RCI/MCI/State Council)", placeholder: "Link to your registration certificate" },
-                    { key: "governmentId", label: "Government ID * (Aadhaar / Passport)", placeholder: "Link to your Aadhaar or Passport" },
-                    { key: "panCard", label: "PAN Card *", placeholder: "Link to your PAN card document" },
+                    { key: "degreeCertificate" as const, label: "Degree Certificate", hint: "Your highest degree certificate — PDF or image" },
+                    { key: "registrationProof" as const, label: "Registration Proof (RCI/MCI/State Council)", hint: "Your professional registration certificate" },
+                    { key: "governmentId" as const, label: "Government ID (Aadhaar / Passport)", hint: "Clear photo of your Aadhaar card or passport" },
+                    { key: "panCard" as const, label: "PAN Card", hint: "Clear photo or scan of your PAN card" },
                   ].map(f => (
-                    <div key={f.key}>
-                      <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>{f.label}</label>
-                      <div className="flex gap-2">
-                        <Input value={(form.documents as any)[f.key]}
-                          onChange={e => set("documents", { ...form.documents, [f.key]: e.target.value })}
-                          placeholder={f.placeholder} className="h-10 flex-1 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white" />
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400">
-                          <Upload className="h-4 w-4" />
-                        </div>
-                      </div>
-                    </div>
+                    <FileUploadField
+                      key={f.key}
+                      label={f.label}
+                      required
+                      hint={f.hint}
+                      currentFile={docFiles[f.key] ? { name: docFiles[f.key]!.name } : null}
+                      onFile={(file) => {
+                        setDocFiles(prev => ({ ...prev, [f.key]: file ? { file, name: file.name } : null }));
+                      }}
+                    />
                   ))}
                 </div>
 

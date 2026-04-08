@@ -15,20 +15,38 @@ const getAdminStats = async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
 
   try {
+    const Booking = require('../models/Booking');
+    const Doctor = require('../models/Doctor');
+
     const [
-      totalUsers, activeToday, highRiskUsers,
+      totalUsers, activeToday, activeThisWeek, highRiskUsers,
       totalChats, totalJournals, totalMoods,
       recentPosts, crisisMessages,
+      totalBookings, completedSessions,
+      totalDoctors, verifiedDoctors, pendingDoctors,
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ lastActiveAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }),
+      User.countDocuments({ lastActiveAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } }),
       User.countDocuments({ currentRiskLevel: { $in: ['high', 'critical'] } }),
       ChatMessage.countDocuments({ role: 'user' }),
       JournalEntry.countDocuments(),
       MoodLog.countDocuments(),
       ForumPost.find().sort('-createdAt').limit(10).lean(),
       ChatMessage.countDocuments({ crisisFlag: true }),
+      Booking.countDocuments(),
+      Booking.countDocuments({ status: 'completed' }),
+      Doctor.countDocuments(),
+      Doctor.countDocuments({ isVerified: true }),
+      Doctor.countDocuments({ verificationStatus: 'pending' }),
     ]);
+
+    // Calculate platform revenue (20% commission on completed paid bookings)
+    const revenueAgg = await Booking.aggregate([
+      { $match: { status: 'completed', paymentStatus: 'paid' } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+    const totalRevenue = Math.round((revenueAgg[0]?.total || 0) * 0.2);
 
     const riskDistribution = await User.aggregate([
       { $group: { _id: '$currentRiskLevel', count: { $sum: 1 } } },
@@ -43,7 +61,12 @@ const getAdminStats = async (req, res) => {
     return res.json({
       success: true,
       data: {
-        overview: { totalUsers, activeToday, highRiskUsers, totalChats, totalJournals, totalMoods, crisisMessages },
+        overview: {
+          totalUsers, activeToday, activeThisWeek, highRiskUsers,
+          totalChats, totalJournals, totalMoodLogs: totalMoods, crisisMessages,
+          totalBookings, completedSessions, totalRevenue,
+          totalDoctors, verifiedDoctors, pendingDoctors,
+        },
         riskDistribution,
         weeklySignups,
         recentPosts,

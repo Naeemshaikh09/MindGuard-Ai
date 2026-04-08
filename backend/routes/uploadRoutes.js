@@ -92,4 +92,23 @@ router.post(
   }
 );
 
+// ─── POST /api/upload/single — generic single file upload ────────────────────
+router.post(
+  '/single',
+  protect,
+  uploadLimiter,
+  upload.single('file'),
+  async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
+      const folder = req.body.folder || 'uploads';
+      const result = await processUpload(req.file, folder);
+      return res.json({ success: true, data: { url: result.url || '', provider: result.provider, name: result.safeName } });
+    } catch (err) {
+      logger.error('Single upload error: ' + err.message);
+      return res.status(400).json({ success: false, message: err.message });
+    }
+  }
+);
+
 module.exports = router;
