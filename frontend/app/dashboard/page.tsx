@@ -346,6 +346,28 @@ export default function DashboardPage() {
                 <CarePathWidget />
                 <ActiveProgramWidget />
 
+                {/* Quick Support */}
+                <div className="card p-5">
+                  <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Quick Support</p>
+                  <div className="space-y-2">
+                    {[
+                      { href: "/resources", emoji: "🆘", label: "Crisis Helplines", desc: "iCall, Vandrevala, 112", color: "border-red-100 hover:border-red-200 hover:bg-red-50/50" },
+                      { href: "/meditation", emoji: "🧘", label: "Breathe & Calm", desc: "Pranayama, Yoga Nidra", color: "border-sky-100 hover:border-sky-200 hover:bg-sky-50/50" },
+                      { href: "/programs", emoji: "🌱", label: "Recovery Programs", desc: "Structured 7-day plans", color: "border-emerald-100 hover:border-emerald-200 hover:bg-emerald-50/50" },
+                    ].map(item => (
+                      <Link key={item.href} href={item.href}>
+                        <div className={`flex items-center gap-3 rounded-xl border p-3 transition-all cursor-pointer ${item.color}`}>
+                          <span className="text-xl">{item.emoji}</span>
+                          <div>
+                            <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{item.label}</p>
+                            <p className="text-[10px] text-slate-400">{item.desc}</p>
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Badges */}
                 <div className="card p-5">
                   <div className="mb-3 flex items-center justify-between">

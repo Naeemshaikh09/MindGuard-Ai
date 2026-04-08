@@ -168,6 +168,20 @@ export default function AdminPage() {
                   ))}
                 </div>
 
+                {/* Doctor pipeline quick view */}
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    { label: "Verified Doctors", value: (stats.overview as any).verifiedDoctors || 0, color: "text-emerald-600", bg: "bg-emerald-50 border-emerald-200" },
+                    { label: "Pending Review", value: (stats.overview as any).pendingDoctors || 0, color: "text-amber-600", bg: "bg-amber-50 border-amber-200" },
+                    { label: "New Today", value: (stats.overview as any).newSignupsToday || 0, color: "text-violet-600", bg: "bg-violet-50 border-violet-200" },
+                  ].map((s, i) => (
+                    <div key={i} className={`rounded-xl border p-4 ${s.bg}`}>
+                      <p className="text-xs text-slate-500 mb-1" style={{ fontWeight: 500 }}>{s.label}</p>
+                      <p className={`text-2xl ${s.color}`} style={{ fontWeight: 900 }}>{s.value}</p>
+                    </div>
+                  ))}
+                </div>
+
                 <div className="grid gap-4 lg:grid-cols-2">
                   <div className="card p-5">
                     <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Risk Distribution</p>

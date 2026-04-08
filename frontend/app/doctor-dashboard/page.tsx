@@ -228,6 +228,27 @@ export default function DoctorDashboardPage() {
             </div>
           </div>
 
+          {/* Today's date bar */}
+          {!loading && stats && (
+            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <Calendar className="h-3.5 w-3.5 text-primary" />
+                <span style={{ fontWeight: 600 }}>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                <span className="h-2 w-2 rounded-full bg-blue-400" />
+                <span><span style={{ fontWeight: 700 }}>{stats.todaySessions}</span> sessions today</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                <span className="h-2 w-2 rounded-full bg-amber-400" />
+                <span><span style={{ fontWeight: 700 }}>{stats.pendingNotes}</span> notes pending</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-slate-600">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span><span style={{ fontWeight: 700 }}>₹{stats.totalEarnings.toLocaleString()}</span> total earned</span>
+              </div>
+            </div>
+          )}
           {/* Tabs */}
           <div className="flex gap-1 overflow-x-auto pb-1">
             {TABS.map(t => (
