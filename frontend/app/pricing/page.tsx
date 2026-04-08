@@ -25,7 +25,7 @@ const PLANS = [
       "Guided meditation (3 sessions)",
     ],
     cta: "Get Started Free",
-    ctaHref: "/login",
+    ctaHref: "/onboarding",
     ctaStyle: "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
     popular: false,
   },
@@ -50,7 +50,7 @@ const PLANS = [
       "Priority support",
     ],
     cta: "Start Plus",
-    ctaHref: "/login",
+    ctaHref: "/upgrade",
     ctaStyle: "gradient-brand border-0 text-white shadow-brand hover:opacity-90",
     popular: true,
   },
@@ -74,7 +74,7 @@ const PLANS = [
       "Dedicated care manager",
     ],
     cta: "Start Care",
-    ctaHref: "/doctors",
+    ctaHref: "/upgrade",
     ctaStyle: "border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100",
     popular: false,
   },
@@ -191,7 +191,7 @@ export default function PricingPage() {
           <div className="max-w-lg mx-auto text-center">
             <h2 className="text-2xl text-slate-900 mb-3" style={{ fontWeight: 900 }}>Ready to start?</h2>
             <p className="text-sm text-slate-500 mb-6">Join thousands of people taking care of their mental health with MindGuard.</p>
-            <Link href="/login">
+            <Link href="/onboarding">
               <Button className="h-10 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
                 Get Started Free
               </Button>

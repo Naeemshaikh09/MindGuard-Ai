@@ -142,7 +142,7 @@ export default function UpgradePage() {
         <Navbar />
         <PageContainer>
           <div className="py-6 max-w-2xl mx-auto">
-            <Link href="/settings" className="mb-5 inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 transition-colors">
+            <Link href="/profile" className="mb-5 inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 transition-colors">
               <ArrowLeft className="h-3.5 w-3.5" /> Back to Settings
             </Link>
 

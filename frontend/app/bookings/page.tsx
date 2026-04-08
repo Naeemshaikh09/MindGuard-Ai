@@ -254,61 +254,74 @@ export default function BookingsPage() {
             ) : (
               <div className="space-y-3">
                 {bookings.map(b => (
-                  <div key={b._id} className="card p-5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1">
-                        <div className="mb-2 flex items-center gap-2 flex-wrap">
-                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{b.doctorId?.name || "Doctor"}</p>
-                          <span className="text-xs text-slate-400 capitalize">{b.doctorId?.category?.replace("_", " ")}</span>
-                          <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] capitalize ${STATUS_STYLE[b.status] || "bg-slate-50 text-slate-600 border-slate-200"}`} style={{ fontWeight: 600 }}>
-                            {STATUS_ICON[b.status]} {b.status.replace("_", " ")}
-                          </span>
+                  <div key={b._id} className="card overflow-hidden">
+                    {/* Status bar */}
+                    <div className={`h-1 w-full ${b.status === "upcoming" ? "bg-blue-400" : b.status === "completed" ? "bg-emerald-400" : b.status === "in_progress" ? "bg-amber-400" : "bg-slate-200"}`} />
+                    <div className="p-5">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-start gap-3 flex-1">
+                          {/* Doctor avatar */}
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg overflow-hidden">
+                            <span className="text-slate-400" style={{ fontWeight: 800 }}>{b.doctorId?.name?.charAt(0) || "D"}</span>
+                          </div>
+                          <div className="flex-1">
+                            <div className="mb-1 flex items-center gap-2 flex-wrap">
+                              <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{b.doctorId?.name || "Doctor"}</p>
+                              <span className="text-xs text-slate-400 capitalize">{b.doctorId?.category?.replace("_", " ")}</span>
+                              <span className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] capitalize ${STATUS_STYLE[b.status] || "bg-slate-50 text-slate-600 border-slate-200"}`} style={{ fontWeight: 600 }}>
+                                {STATUS_ICON[b.status]} {b.status.replace("_", " ")}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-3 text-xs text-slate-500">
+                              <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {b.date}</span>
+                              <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {b.time} · {b.duration}min</span>
+                              <span className="flex items-center gap-1 capitalize">{MODE_ICON[b.mode]} {b.mode}</span>
+                              <span className="text-slate-900" style={{ fontWeight: 700 }}>₹{b.amount}</span>
+                            </div>
+                          </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                          <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {b.date}</span>
-                          <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {b.time} · {b.duration}min</span>
-                          <span className="flex items-center gap-1 capitalize">{MODE_ICON[b.mode]} {b.mode}</span>
-                          <span className="text-slate-900" style={{ fontWeight: 700 }}>₹{b.amount}</span>
+                        <div className="flex flex-col gap-1.5 shrink-0">
+                          {b.status === "upcoming" && (
+                            <>
+                              <SessionJoinButton date={b.date} time={b.time} sessionLink={b.sessionLink} />
+                              <RescheduleButton bookingId={b._id} doctorId={b.doctorId?._id} onRescheduled={load} />
+                              <div className="flex gap-1.5">
+                                <Link href={`/bookings/${b._id}/intake`}>
+                                  <Button size="sm" variant="outline" className="h-7 rounded-lg px-2.5 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
+                                    Intake
+                                  </Button>
+                                </Link>
+                                <Link href={`/bookings/${b._id}/messages`}>
+                                  <Button size="sm" variant="outline" className="h-7 rounded-lg px-2.5 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
+                                    <MessageSquare className="h-3 w-3" />
+                                  </Button>
+                                </Link>
+                                <Button size="sm" variant="outline" onClick={() => handleCancel(b._id, b.date, b.time)} disabled={cancelling === b._id}
+                                  className="h-7 rounded-lg px-2.5 text-[10px] border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                                  {cancelling === b._id ? "..." : t("book.cancel")}
+                                </Button>
+                              </div>
+                            </>
+                          )}
+                          {b.status === "completed" && (
+                            <div className="flex flex-col gap-1.5">
+                              <Link href={`/bookings/${b._id}/summary`}>
+                                <Button size="sm" className="h-7 w-full rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Summary</Button>
+                              </Link>
+                              <div className="flex gap-1.5">
+                                <Link href={`/bookings/${b._id}/invoice`} className="flex-1">
+                                  <Button size="sm" variant="outline" className="h-7 w-full rounded-lg px-2 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Invoice</Button>
+                                </Link>
+                                <Button size="sm" variant="outline"
+                                  onClick={() => setReviewFor({ doctorId: b.doctorId?._id || "", doctorName: b.doctorId?.name || "Doctor" })}
+                                  className="h-7 flex-1 rounded-lg px-2 text-[10px] border-amber-200 text-amber-600 hover:bg-amber-50" style={{ fontWeight: 600 }}>
+                                  <Star className="h-3 w-3 mr-0.5" /> Rate
+                                </Button>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      </div>
-
-                      <div className="flex flex-col gap-2 shrink-0">
-                        {b.status === "upcoming" && (
-                          <>
-                            <SessionJoinButton date={b.date} time={b.time} sessionLink={b.sessionLink} />
-                            <RescheduleButton bookingId={b._id} doctorId={b.doctorId?._id} onRescheduled={load} />
-                            <Link href={`/bookings/${b._id}/intake`}>
-                              <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
-                                Intake
-                              </Button>
-                            </Link>
-                            <Link href={`/bookings/${b._id}/messages`}>
-                              <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
-                                <MessageSquare className="h-3 w-3 mr-1" /> Msg
-                              </Button>
-                            </Link>
-                            <Button size="sm" variant="outline" onClick={() => handleCancel(b._id, b.date, b.time)} disabled={cancelling === b._id}
-                              className="h-7 rounded-lg px-3 text-[10px] border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
-                              {cancelling === b._id ? t("common.loading") : t("book.cancel")}
-                            </Button>
-                          </>
-                        )}
-                        {b.status === "completed" && (
-                          <>
-                            <Link href={`/bookings/${b._id}/summary`}>
-                              <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 600 }}>Summary</Button>
-                            </Link>
-                            <Link href={`/bookings/${b._id}/invoice`}>
-                              <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Invoice</Button>
-                            </Link>
-                            <Button size="sm" variant="outline"
-                              onClick={() => setReviewFor({ doctorId: b.doctorId?._id || "", doctorName: b.doctorId?.name || "Doctor" })}
-                              className="h-7 rounded-lg px-3 text-[10px] border-amber-200 text-amber-600 hover:bg-amber-50" style={{ fontWeight: 600 }}>
-                              <Star className="h-3 w-3 mr-1" /> Rate
-                            </Button>
-                          </>
-                        )}
                       </div>
                     </div>
                   </div>
