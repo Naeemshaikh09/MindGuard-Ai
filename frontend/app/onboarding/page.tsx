@@ -383,6 +383,13 @@ export default function OnboardingPage() {
               <p className="text-center text-[10px] text-slate-400">
                 By creating an account, you agree to our Privacy Policy. Protected under DPDP Act 2023.
               </p>
+              <div className="flex items-center gap-2 text-[10px] text-slate-400 justify-center">
+                <span>🔒 AES-256 Encrypted</span>
+                <span>·</span>
+                <span>👤 Anonymous by default</span>
+                <span>·</span>
+                <span>🛡️ DPDP Act 2023</span>
+              </div>
             </div>
           )}
         </div>
