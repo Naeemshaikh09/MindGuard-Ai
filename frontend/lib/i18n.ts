@@ -129,6 +129,16 @@ const translations: Record<string, Record<Lang, string>> = {
   "vent.title":       { en: "Vent Space",        hi: "वेंट स्पेस",          mr: "व्हेंट स्पेस" },
   "vent.subtitle":    { en: "No advice. No judgment. Just say what's on your mind.", hi: "कोई सलाह नहीं। कोई निर्णय नहीं। बस मन की बात कहो।", mr: "कोणताही सल्ला नाही. कोणताही निर्णय नाही. मनातील गोष्ट सांगा." },
   "vent.placeholder": { en: "Just say it...",    hi: "बस कह दो...",         mr: "फक्त सांगा..." },
+
+  // Profile
+  "profile.title":    { en: "My Profile",        hi: "मेरी प्रोफ़ाइल",      mr: "माझी प्रोफाइल" },
+  "profile.save":     { en: "Save Profile",      hi: "प्रोफ़ाइल सहेजें",    mr: "प्रोफाइल जतन करा" },
+  "profile.avatar":   { en: "Choose Avatar",     hi: "अवतार चुनें",         mr: "अवतार निवडा" },
+
+  // Doctor
+  "doctor.dashboard": { en: "Doctor Dashboard",  hi: "डॉक्टर डैशबोर्ड",    mr: "डॉक्टर डॅशबोर्ड" },
+  "doctor.verified":  { en: "Verified",          hi: "सत्यापित",            mr: "सत्यापित" },
+  "doctor.pending":   { en: "Pending Review",    hi: "समीक्षा लंबित",       mr: "पुनरावलोकन प्रलंबित" },
 };
 
 export function t(key: string, lang: Lang = "en"): string {
