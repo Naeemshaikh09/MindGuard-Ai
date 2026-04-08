@@ -139,9 +139,14 @@ export default function AdminPage() {
         <Navbar />
         <PageContainer>
           <div className="py-6 space-y-5">
-            <div>
-              <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>Admin Dashboard</h1>
-              <p className="text-xs text-slate-500">Platform overview, moderation, and doctor approvals</p>
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>Admin Dashboard</h1>
+                <p className="text-xs text-slate-500">Platform overview, moderation, and doctor approvals</p>
+              </div>
+              <a href="/developer" className="flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs text-violet-700 hover:bg-violet-100 transition-colors" style={{ fontWeight: 600 }}>
+                📊 Developer Analytics
+              </a>
             </div>
 
             {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">{error}</div>}

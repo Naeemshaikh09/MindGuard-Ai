@@ -115,6 +115,7 @@ export default function DeveloperPage() {
               <p className="text-xs text-slate-500">
                 Last updated: {lastRefresh.toLocaleTimeString("en-IN")} · Platform-wide metrics
               </p>
+              <a href="/admin" className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>← Admin Panel</a>
             </div>
             <button onClick={loadStats}
               className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 transition-colors"
