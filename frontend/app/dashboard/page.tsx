@@ -210,13 +210,18 @@ export default function DashboardPage() {
                   {data?.user?.avatar || "🦋"} {data?.user?.displayName || "Anonymous"}
                 </h1>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className={`rounded-full border px-2.5 py-1 text-xs capitalize ${RISK_STYLE[risk]}`} style={{ fontWeight: 600 }}>
                   {risk} risk
                 </span>
                 <span className="flex items-center gap-1 rounded-full bg-orange-50 border border-orange-200 px-2.5 py-1 text-xs text-orange-600" style={{ fontWeight: 600 }}>
                   <Flame className="h-3 w-3" /> {streak}d streak
                 </span>
+                <Link href="/profile">
+                  <span className="flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer" style={{ fontWeight: 500 }}>
+                    ⚙️ Profile
+                  </span>
+                </Link>
               </div>
             </div>
 
