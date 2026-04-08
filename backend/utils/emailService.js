@@ -144,4 +144,27 @@ function verifyOTP(displayName, otp) {
   return { valid: true };
 }
 
-module.exports = { generateOTP, sendOTPEmail, sendBookingConfirmationEmail, sendSessionSummaryEmail, storeOTP, verifyOTP, isEmailConfigured };
+async function sendPhoneOTPEmail(toEmail, displayName, otp) {
+  if (!isEmailConfigured()) return { devMode: true, otp };
+  const transporter = createTransporter();
+  await transporter.sendMail({
+    from: `"MindGuard AI" <${process.env.ALERT_EMAIL}>`,
+    to: toEmail,
+    subject: 'MindGuard AI — Phone Login OTP',
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
+        <h2 style="color:#6366f1;margin-bottom:8px;">MindGuard AI 🧠</h2>
+        <p style="color:#475569;font-size:16px;">Hi <strong>${displayName}</strong>,</p>
+        <p style="color:#475569;">Your phone login OTP is:</p>
+        <div style="background:#fff;border:2px solid #e2e8f0;border-radius:12px;padding:24px;text-align:center;margin:24px 0;">
+          <span style="font-size:40px;font-weight:900;letter-spacing:12px;color:#6366f1;">${otp}</span>
+        </div>
+        <p style="color:#94a3b8;font-size:14px;">This OTP expires in <strong>10 minutes</strong>. Do not share it with anyone.</p>
+        <p style="color:#94a3b8;font-size:12px;margin-top:24px;">If you didn't request this, ignore this email.</p>
+      </div>
+    `,
+  });
+  return { devMode: false };
+}
+
+module.exports = { generateOTP, sendOTPEmail, sendPhoneOTPEmail, sendBookingConfirmationEmail, sendSessionSummaryEmail, storeOTP, verifyOTP, isEmailConfigured };

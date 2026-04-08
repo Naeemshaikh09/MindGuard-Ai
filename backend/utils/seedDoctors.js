@@ -122,7 +122,15 @@ async function seedDoctors() {
 
     const existing = await Doctor.countDocuments({ verificationStatus: 'approved' });
     if (existing >= 6) {
-      console.log(`${existing} approved doctors already exist. Skipping seed.`);
+      // Update photos for existing doctors
+      console.log(`${existing} doctors found. Updating photos...`);
+      for (const d of DEMO_DOCTORS) {
+        if (d.photo) {
+          await Doctor.findOneAndUpdate({ email: d.email }, { photo: d.photo });
+          console.log(`  Updated photo for ${d.name}`);
+        }
+      }
+      console.log('✅ Photos updated!');
       process.exit(0);
     }
 

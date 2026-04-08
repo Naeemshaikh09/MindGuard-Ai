@@ -458,6 +458,18 @@ async function sendPhoneOTP(req, res) {
       }
     }
 
+    // Email fallback — if user has an account with email, send OTP there
+    const { sendPhoneOTPEmail, isEmailConfigured } = require('../utils/emailService');
+    const existingUser = await User.findOne({ phone: cleanPhone }).select('email displayName');
+    if (existingUser?.email && isEmailConfigured()) {
+      try {
+        await sendPhoneOTPEmail(existingUser.email, existingUser.displayName, otp);
+        return res.json({ success: true, message: `OTP sent to your registered email (${existingUser.email.replace(/(.{2}).*(@.*)/, '$1***$2')}).` });
+      } catch (emailErr) {
+        logger.warn('Email OTP fallback failed: ' + emailErr.message);
+      }
+    }
+
     // Dev mode — return OTP in response
     logger.info(`DEV PHONE OTP for ${cleanPhone}: ${otp}`);
     return res.json({ success: true, message: 'OTP sent (dev mode)', devOTP: otp });

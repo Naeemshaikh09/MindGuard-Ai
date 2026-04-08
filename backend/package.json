@@ -9,6 +9,7 @@
     "dev:test": "node server.js",
     "seed:programs": "node utils/seedPrograms.js",
     "seed:demo-doctor": "node utils/seedDemoDoctor.js",
+    "seed:doctors": "node utils/seedDoctors.js",
     "test:server": "cross-env NODE_ENV=test node server.js",
     "test": "cross-env NODE_ENV=test jest --testPathPattern=tests/ --forceExit --detectOpenHandles",
     "test:phase1": "cross-env NODE_ENV=test jest tests/phase1_requirements.test.js --forceExit",
