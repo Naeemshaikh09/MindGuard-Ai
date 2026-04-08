@@ -175,13 +175,11 @@ export default function Navbar() {
           ) : hasToken ? (
             <div className="flex items-center gap-2">
               <Link href="/profile">
-                <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex" style={{ fontWeight: 600 }}>
-                  {user?.avatar ? (
-                    <span className="text-sm">{user.avatar}</span>
-                  ) : (
-                    <LayoutDashboard className="h-3.5 w-3.5" />
-                  )}
-                  {user?.displayName || "Dashboard"}
+                <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex items-center" style={{ fontWeight: 600 }}>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-sm">
+                    {user?.avatar || "🦋"}
+                  </span>
+                  <span className="max-w-[80px] truncate">{user?.displayName || "Profile"}</span>
                 </Button>
               </Link>
               <Link href="/notifications">

@@ -14,6 +14,7 @@ const NAV_ITEMS = [
 ];
 
 const MORE_ITEMS = [
+  { href: "/profile",    label: "My Profile",   emoji: "👤", desc: "Account & settings" },
   { href: "/care-path",  label: "Care Path",    emoji: "🧭", desc: "Your recommendation" },
   { href: "/programs",   label: "Programs",     emoji: "🌱", desc: "Recovery programs" },
   { href: "/progress",   label: "My Progress",  emoji: "📈", desc: "Charts & trends" },
