@@ -153,6 +153,9 @@ const login = async (req, res) => {
           settings: user.settings,
           isFirstLogin: user.isFirstLogin,
           role: user.role,
+          email: user.email,
+          phone: user.phone,
+          emailVerified: user.emailVerified,
         },
       },
     });
