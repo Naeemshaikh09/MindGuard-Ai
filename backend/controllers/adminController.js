@@ -151,7 +151,23 @@ const getCrisisAlerts = async (req, res) => {
   }
 };
 
-module.exports = { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, updateDoctorVerificationLayer, getDoctorVerificationDetail };
+module.exports = { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail };
+
+// ─── GET /api/admin/recent-activity ──────────────────────────────────────────
+async function getRecentActivity(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    const Booking = require('../models/Booking');
+    const [recentUsers, recentBookings, recentCrisis] = await Promise.all([
+      User.find().sort('-createdAt').limit(10).select('displayName avatar authMethod createdAt currentRiskLevel').lean(),
+      Booking.find().sort('-createdAt').limit(10).populate('userId', 'displayName').populate('doctorId', 'name').lean(),
+      ChatMessage.find({ crisisFlag: true }).sort('-createdAt').limit(5).populate('userId', 'displayName avatar').lean(),
+    ]);
+    return res.json({ success: true, data: { recentUsers, recentBookings, recentCrisis } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
 
 // ─── GET /api/admin/doctors/:id/verification ─────────────────────────────────
 // Returns full doctor detail for admin review including all 3 layers

@@ -51,9 +51,12 @@ export default function DeveloperPage() {
   const loadStats = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/admin/stats");
-      setStats(res.data.data);
-      setLastRefresh(new Date());
+      const [statsRes, activityRes] = await Promise.allSettled([
+        api.get("/admin/stats"),
+        api.get("/admin/recent-activity"),
+      ]);
+      if (statsRes.status === "fulfilled") { setStats(statsRes.value.data.data); setLastRefresh(new Date()); }
+      if (activityRes.status === "fulfilled") setRecentActivity(activityRes.value.data.data);
     } catch (e: any) {
       setError(e?.response?.data?.message || "Failed to load stats");
     } finally { setLoading(false); }
@@ -89,6 +92,7 @@ export default function DeveloperPage() {
   const riskData = stats?.riskDistribution || [];
   const signupData = stats?.weeklySignups || [];
   const loginMethods = (stats as any)?.loginMethods || {};
+  const [recentActivity, setRecentActivity] = useState<any>(null);
 
   // Revenue calculation (20% commission on completed sessions)
   const estimatedRevenue = o?.totalRevenue || 0;
@@ -332,6 +336,58 @@ export default function DeveloperPage() {
                     </span>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Recent activity feed */}
+          {recentActivity && (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {/* Recent signups */}
+              <div className="card p-5">
+                <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Recent Signups</p>
+                <div className="space-y-2">
+                  {(recentActivity.recentUsers || []).slice(0, 8).map((u: any) => (
+                    <div key={u._id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">{u.avatar || "🦋"}</span>
+                        <div>
+                          <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{u.displayName}</p>
+                          <p className="text-[10px] text-slate-400 capitalize">{u.authMethod || "email"}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {(u.currentRiskLevel === "high" || u.currentRiskLevel === "critical") && (
+                          <span className="rounded-full bg-red-100 border border-red-200 px-1.5 py-0.5 text-[9px] text-red-700 capitalize" style={{ fontWeight: 600 }}>{u.currentRiskLevel}</span>
+                        )}
+                        <span className="text-[10px] text-slate-400">{new Date(u.createdAt).toLocaleDateString("en-IN")}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Recent bookings */}
+              <div className="card p-5">
+                <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Recent Bookings</p>
+                <div className="space-y-2">
+                  {(recentActivity.recentBookings || []).slice(0, 8).map((b: any) => (
+                    <div key={b._id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+                      <div>
+                        <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{b.userId?.displayName || "User"}</p>
+                        <p className="text-[10px] text-slate-400">{b.doctorId?.name || "Doctor"} · {b.date}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`rounded-full border px-2 py-0.5 text-[9px] capitalize ${
+                          b.status === "completed" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
+                          b.status === "upcoming" ? "bg-blue-50 border-blue-200 text-blue-700" :
+                          "bg-slate-100 border-slate-200 text-slate-500"
+                        }`} style={{ fontWeight: 600 }}>{b.status}</span>
+                        <span className="text-xs text-slate-700" style={{ fontWeight: 700 }}>₹{b.amount}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}
