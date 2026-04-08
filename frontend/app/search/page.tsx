@@ -100,6 +100,13 @@ function SearchContent() {
               />
             </form>
 
+            {/* Search tips */}
+            {!query && (
+              <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+                <p className="text-xs text-slate-500">Try searching for: <span className="text-primary cursor-pointer hover:underline" onClick={() => setQuery("anxiety")} style={{ fontWeight: 600 }}>anxiety</span>, <span className="text-primary cursor-pointer hover:underline" onClick={() => setQuery("Dr. Priya")} style={{ fontWeight: 600 }}>Dr. Priya</span>, or <span className="text-primary cursor-pointer hover:underline" onClick={() => setQuery("stress")} style={{ fontWeight: 600 }}>stress</span></p>
+              </div>
+            )}
+
             {loading ? (
               <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-16 skeleton" />)}</div>
             ) : query.length >= 2 && results.length === 0 ? (

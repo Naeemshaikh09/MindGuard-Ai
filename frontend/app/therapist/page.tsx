@@ -92,6 +92,17 @@ export default function TherapistPage() {
               </div>
             </div>
           </div>
+
+          {/* Book a therapist CTA */}
+          <div className="rounded-xl border border-primary/20 bg-primary/5 p-5 text-center">
+            <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>Want professional support?</p>
+            <p className="text-xs text-slate-500 mb-3">Book a session with a verified, RCI-registered therapist on MindGuard.</p>
+            <a href="/doctors">
+              <button className="rounded-xl gradient-brand px-6 py-2 text-xs text-white" style={{ fontWeight: 700 }}>
+                Find a Verified Therapist →
+              </button>
+            </a>
+          </div>
         </div>
       </PageContainer>
     </main>

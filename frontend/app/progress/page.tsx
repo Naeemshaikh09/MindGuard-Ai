@@ -97,11 +97,18 @@ export default function ProgressPage() {
                 <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>My Journey</h1>
                 <p className="text-xs text-slate-500">Progress across assessments, sessions, and mood</p>
               </div>
-              <Link href="/doctors">
-                <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
-                  Book Follow-up
-                </Button>
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link href="/assessment">
+                  <Button size="sm" variant="outline" className="h-8 rounded-xl px-3 text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                    New Assessment
+                  </Button>
+                </Link>
+                <Link href="/doctors">
+                  <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                    Book Follow-up
+                  </Button>
+                </Link>
+              </div>
             </div>
 
             {/* Tabs */}
