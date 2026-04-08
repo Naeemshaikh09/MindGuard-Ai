@@ -1,429 +1,484 @@
-"use client";
-
-import { useEffect, useState } from "react";
+﻿"use client";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
-import PageContainer from "@/components/layout/PageContainer";
 import api from "@/lib/api";
-import { getStoredUser } from "@/lib/storage";
-import {
-  Users, MessageSquare, IndianRupee, TrendingUp, Activity,
-  AlertTriangle, CheckCircle2, Clock, BarChart2, Shield,
-  Stethoscope, BookOpen, Heart, RefreshCw, Eye
-} from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from "recharts";
+import { getStoredUser, clearStorage } from "@/lib/storage";
 
-const DEV_EMAILS = ["naeemshaikh09sss@gmail.com"];
-const DEV_USERNAMES = ["mindguard_admin_2026", process.env.NEXT_PUBLIC_ADMIN_USERNAME].filter(Boolean);
-
-type PlatformStats = {
+// ─── Types ────────────────────────────────────────────────────────────────────
+type Stats = {
   overview: {
     totalUsers: number; activeToday: number; activeThisWeek: number;
-    totalDoctors: number; verifiedDoctors: number; pendingDoctors: number;
-    totalBookings: number; completedSessions: number; totalRevenue: number;
-    totalChats: number; totalJournals: number; totalMoodLogs: number;
-    crisisMessages: number; highRiskUsers: number;
+    newSignupsToday: number; highRiskUsers: number;
+    totalDoctors: number; verifiedDoctors: number; pendingDoctors: number; rejectedDoctors: number;
+    totalBookings: number; completedSessions: number; cancelledBookings: number;
+    totalRevenue: number; totalChats: number; totalJournals: number;
+    totalMoodLogs: number; crisisMessages: number;
   };
   riskDistribution: { _id: string; count: number }[];
   weeklySignups: { _id: string; count: number }[];
   recentPosts: any[];
+  loginMethods: Record<string, number>;
 };
 
-const COLORS = ["#6c63ff", "#10b981", "#f59e0b", "#ef4444", "#3b82f6"];
+type RecentActivity = {
+  recentUsers: any[];
+  recentBookings: any[];
+  recentCrisis: any[];
+};
 
-export default function DeveloperPage() {
+// ─── Stat Card ────────────────────────────────────────────────────────────────
+function StatCard({ label, value, sub, color = "bg-slate-800", accent = "text-white" }: {
+  label: string; value: string | number; sub?: string; color?: string; accent?: string;
+}) {
+  return (
+    <div className={`rounded-xl p-4 ${color}`}>
+      <p className="text-[10px] uppercase tracking-widest text-slate-400 mb-1">{label}</p>
+      <p className={`text-2xl font-black ${accent}`}>{value}</p>
+      {sub && <p className="text-[10px] text-slate-500 mt-0.5">{sub}</p>}
+    </div>
+  );
+}
+
+// ─── Section ──────────────────────────────────────────────────────────────────
+function Section({ title, icon, children }: { title: string; icon: string; children: React.ReactNode }) {
+  return (
+    <div className="mb-8">
+      <div className="flex items-center gap-2 mb-4 pb-2 border-b border-slate-800">
+        <span className="text-lg">{icon}</span>
+        <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider">{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+export default function DeveloperConsolePage() {
   const router = useRouter();
-  const [stats, setStats] = useState<PlatformStats | null>(null);
+  const [authed, setAuthed] = useState(false);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [activity, setActivity] = useState<RecentActivity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastRefresh, setLastRefresh] = useState(new Date());
+  const [tab, setTab] = useState<"overview" | "users" | "doctors" | "revenue" | "ai" | "moderation" | "activity">("overview");
 
   useEffect(() => {
     const user = getStoredUser();
-    const adminName = process.env.NEXT_PUBLIC_ADMIN_USERNAME || "mindguard_admin_2026";
-    // Only developer role OR the specific admin username can access
-    const isDeveloper = user?.role === "developer" || user?.role === "admin" || user?.displayName === adminName;
-    if (!user || !isDeveloper) {
-      router.push("/");
+    const devName = process.env.NEXT_PUBLIC_ADMIN_USERNAME || "mindguard_admin_2026";
+    const isDev = user?.role === "developer" || user?.role === "admin" || user?.displayName === devName;
+    if (!user || !isDev) {
+      router.replace("/login");
       return;
     }
-    loadStats();
+    setAuthed(true);
+    loadAll();
   }, []);
 
-  const loadStats = async () => {
+  const loadAll = useCallback(async () => {
     setLoading(true);
+    setError("");
     try {
       const [statsRes, activityRes] = await Promise.allSettled([
         api.get("/admin/stats"),
         api.get("/admin/recent-activity"),
       ]);
       if (statsRes.status === "fulfilled") { setStats(statsRes.value.data.data); setLastRefresh(new Date()); }
-      if (activityRes.status === "fulfilled") setRecentActivity(activityRes.value.data.data);
-    } catch (e: any) {
-      setError(e?.response?.data?.message || "Failed to load stats");
-    } finally { setLoading(false); }
-  };
+      else setError("Failed to load stats. Check admin credentials.");
+      if (activityRes.status === "fulfilled") setActivity(activityRes.value.data.data);
+    } catch (e: any) { setError(e?.response?.data?.message || "Access denied"); }
+    finally { setLoading(false); }
+  }, []);
 
-  if (loading) return (
-    <main className="min-h-screen bg-slate-50/50">
-      <Navbar />
-      <PageContainer>
-        <div className="flex h-96 items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-            <p className="text-sm text-slate-500">Loading platform analytics...</p>
-          </div>
-        </div>
-      </PageContainer>
-    </main>
-  );
+  const handleLogout = () => { clearStorage(); router.replace("/login"); };
 
-  if (error) return (
-    <main className="min-h-screen bg-slate-50/50">
-      <Navbar />
-      <PageContainer>
-        <div className="py-16 text-center">
-          <p className="text-sm text-red-500 mb-4">{error}</p>
-          <button onClick={loadStats} className="text-xs text-primary hover:underline">Retry</button>
-        </div>
-      </PageContainer>
-    </main>
-  );
+  if (!authed) return null;
 
   const o = stats?.overview;
-  const riskData = stats?.riskDistribution || [];
-  const signupData = stats?.weeklySignups || [];
-  const loginMethods = (stats as any)?.loginMethods || {};
-  const [recentActivity, setRecentActivity] = useState<any>(null);
 
-  // Revenue calculation (20% commission on completed sessions)
-  const estimatedRevenue = o?.totalRevenue || 0;
+  const TABS = [
+    { id: "overview", label: "Overview", icon: "📊" },
+    { id: "users", label: "Users", icon: "👥" },
+    { id: "doctors", label: "Doctors", icon: "🩺" },
+    { id: "revenue", label: "Revenue", icon: "💰" },
+    { id: "ai", label: "AI Usage", icon: "🧠" },
+    { id: "moderation", label: "Moderation", icon: "🛡️" },
+    { id: "activity", label: "Activity", icon: "📋" },
+  ] as const;
 
   return (
-    <main className="min-h-screen bg-slate-50/50 pb-16">
-      <Navbar />
-      <PageContainer>
-        <div className="py-6 space-y-6">
-          {/* Header */}
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl gradient-brand">
-                  <BarChart2 className="h-4 w-4 text-white" />
-                </div>
-                <h1 className="text-xl text-slate-900" style={{ fontWeight: 900 }}>Developer Analytics</h1>
-                <span className="rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] text-red-700" style={{ fontWeight: 700 }}>PRIVATE</span>
-              </div>
-              <p className="text-xs text-slate-500">
-                Last updated: {lastRefresh.toLocaleTimeString("en-IN")} · Platform-wide metrics
-              </p>
-              <a href="/admin" className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>← Admin Panel</a>
-            </div>
-            <button onClick={loadStats}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 transition-colors"
-              style={{ fontWeight: 600 }}>
-              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+    <div className="min-h-screen bg-[#0a0a0f] text-slate-100 font-mono">
+      {/* Top bar */}
+      <div className="sticky top-0 z-50 border-b border-slate-800 bg-[#0a0a0f]/95 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto px-4 h-12 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-6 w-6 items-center justify-center rounded bg-violet-600 text-xs font-black">M</div>
+            <span className="text-xs font-bold text-slate-300">MindGuard Developer Console</span>
+            <span className="rounded bg-red-900/60 border border-red-700 px-1.5 py-0.5 text-[9px] text-red-400 font-bold">RESTRICTED</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-[10px] text-slate-500">
+              {lastRefresh.toLocaleTimeString("en-IN")}
+            </span>
+            <button onClick={loadAll} disabled={loading}
+              className="text-[10px] text-violet-400 hover:text-violet-300 transition-colors disabled:opacity-40">
+              {loading ? "↻ Loading..." : "↻ Refresh"}
+            </button>
+            <button onClick={handleLogout}
+              className="text-[10px] text-red-400 hover:text-red-300 transition-colors">
+              Sign Out
             </button>
           </div>
+        </div>
+      </div>
 
-          {/* Key metrics grid */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { label: "Total Users", value: o?.totalUsers || 0, icon: Users, color: "bg-violet-50 text-violet-600", sub: `${o?.activeToday || 0} active today` },
-              { label: "Verified Doctors", value: o?.verifiedDoctors || 0, icon: Stethoscope, color: "bg-emerald-50 text-emerald-600", sub: `${o?.pendingDoctors || 0} pending review` },
-              { label: "Total Sessions", value: o?.completedSessions || 0, icon: CheckCircle2, color: "bg-blue-50 text-blue-600", sub: `${o?.totalBookings || 0} total bookings` },
-              { label: "Platform Revenue", value: `₹${(estimatedRevenue).toLocaleString()}`, icon: IndianRupee, color: "bg-amber-50 text-amber-600", sub: "20% commission earned" },
-            ].map((s, i) => {
-              const Icon = s.icon;
-              return (
-                <div key={i} className="card p-5">
-                  <div className={`mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl ${s.color}`}>
-                    <Icon className="h-4.5 w-4.5" />
+      <div className="max-w-7xl mx-auto px-4 py-6">
+        {error && (
+          <div className="mb-6 rounded-xl border border-red-800 bg-red-900/20 px-4 py-3 text-xs text-red-400">
+            ⚠️ {error}
+          </div>
+        )}
+
+        {/* Tab nav */}
+        <div className="flex gap-1 mb-6 overflow-x-auto pb-1">
+          {TABS.map(t => (
+            <button key={t.id} onClick={() => setTab(t.id as any)}
+              className={`shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] transition-all ${
+                tab === t.id
+                  ? "bg-violet-600 text-white font-bold"
+                  : "bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+              }`}>
+              <span>{t.icon}</span> {t.label}
+            </button>
+          ))}
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center h-64">
+            <div className="text-slate-500 text-sm">Loading platform data...</div>
+          </div>
+        ) : (
+          <>
+            {/* ── OVERVIEW ── */}
+            {tab === "overview" && o && (
+              <div className="space-y-6">
+                <Section title="Platform Summary" icon="📊">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <StatCard label="Total Users" value={o.totalUsers} sub={`+${o.newSignupsToday} today`} color="bg-violet-900/40" accent="text-violet-300" />
+                    <StatCard label="Active Today" value={o.activeToday} sub={`${o.activeThisWeek} this week`} color="bg-blue-900/40" accent="text-blue-300" />
+                    <StatCard label="Total Doctors" value={o.totalDoctors} sub={`${o.verifiedDoctors} verified`} color="bg-emerald-900/40" accent="text-emerald-300" />
+                    <StatCard label="Platform Revenue" value={`₹${(o.totalRevenue || 0).toLocaleString()}`} sub="20% commission" color="bg-amber-900/40" accent="text-amber-300" />
                   </div>
-                  <p className="text-xs text-slate-400 mb-0.5" style={{ fontWeight: 500 }}>{s.label}</p>
-                  <p className="text-2xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">{s.sub}</p>
-                </div>
-              );
-            })}
-          </div>
+                </Section>
 
-          {/* Secondary metrics */}
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {[
-              { label: "AI Chats", value: o?.totalChats || 0, icon: MessageSquare, color: "text-violet-600" },
-              { label: "Journals", value: o?.totalJournals || 0, icon: BookOpen, color: "text-indigo-600" },
-              { label: "Mood Logs", value: o?.totalMoodLogs || 0, icon: Heart, color: "text-rose-600" },
-              { label: "Crisis Msgs", value: o?.crisisMessages || 0, icon: AlertTriangle, color: "text-red-600" },
-              { label: "High Risk", value: o?.highRiskUsers || 0, icon: Shield, color: "text-orange-600" },
-              { label: "Active Week", value: o?.activeThisWeek || 0, icon: Activity, color: "text-emerald-600" },
-            ].map((s, i) => {
-              const Icon = s.icon;
-              return (
-                <div key={i} className="card p-4 text-center">
-                  <Icon className={`h-5 w-5 mx-auto mb-2 ${s.color}`} />
-                  <p className="text-xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
-                  <p className="text-[10px] text-slate-400" style={{ fontWeight: 500 }}>{s.label}</p>
-                </div>
-              );
-            })}
-          </div>
+                <Section title="Bookings & Sessions" icon="📅">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <StatCard label="Total Bookings" value={o.totalBookings} color="bg-slate-800" />
+                    <StatCard label="Completed Sessions" value={o.completedSessions} color="bg-slate-800" accent="text-emerald-400" />
+                    <StatCard label="Cancelled" value={o.cancelledBookings} color="bg-slate-800" accent="text-red-400" />
+                  </div>
+                </Section>
 
-          {/* Charts row */}
-          <div className="grid gap-5 lg:grid-cols-2">
-            {/* Weekly signups */}
-            <div className="card p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <TrendingUp className="h-4 w-4 text-primary" />
-                <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>New Users — Last 7 Days</p>
-              </div>
-              {signupData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={180}>
-                  <BarChart data={signupData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="_id" tickFormatter={d => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid #e2e8f0" }} />
-                    <Bar dataKey="count" fill="#6c63ff" radius={[4, 4, 0, 0]} name="New Users" />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-44 items-center justify-center">
-                  <p className="text-xs text-slate-400">No signup data yet</p>
-                </div>
-              )}
-            </div>
+                <Section title="Risk & Safety" icon="🚨">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <StatCard label="High Risk Users" value={o.highRiskUsers} color="bg-red-900/30" accent="text-red-400" />
+                    <StatCard label="Crisis Messages" value={o.crisisMessages} color="bg-orange-900/30" accent="text-orange-400" />
+                    <StatCard label="Risk Distribution" value={stats?.riskDistribution?.length || 0} sub="risk levels tracked" color="bg-slate-800" />
+                  </div>
+                  {stats?.riskDistribution && stats.riskDistribution.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {stats.riskDistribution.map(r => (
+                        <div key={r._id} className="rounded-lg bg-slate-800 px-3 py-2 text-center">
+                          <p className="text-[10px] text-slate-400 capitalize">{r._id || "unknown"}</p>
+                          <p className="text-lg font-black text-slate-200">{r.count}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Section>
 
-            {/* Risk distribution */}
-            <div className="card p-5">
-              <div className="flex items-center gap-2 mb-4">
-                <Shield className="h-4 w-4 text-primary" />
-                <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>User Risk Distribution</p>
-              </div>
-              {riskData.length > 0 ? (
-                <div className="flex items-center gap-6">
-                  <ResponsiveContainer width="50%" height={160}>
-                    <PieChart>
-                      <Pie data={riskData} dataKey="count" nameKey="_id" cx="50%" cy="50%" outerRadius={65} innerRadius={35}>
-                        {riskData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-                      </Pie>
-                      <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8 }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="space-y-2">
-                    {riskData.map((r, i) => (
-                      <div key={r._id} className="flex items-center gap-2">
-                        <div className="h-3 w-3 rounded-full shrink-0" style={{ background: COLORS[i % COLORS.length] }} />
-                        <span className="text-xs text-slate-600 capitalize" style={{ fontWeight: 600 }}>{r._id}</span>
-                        <span className="text-xs text-slate-400">{r.count}</span>
+                <Section title="Login Methods" icon="🔐">
+                  <div className="flex flex-wrap gap-3">
+                    {Object.entries(stats?.loginMethods || {}).map(([method, count]) => (
+                      <div key={method} className="rounded-lg bg-slate-800 px-4 py-3">
+                        <p className="text-[10px] text-slate-400 capitalize">{method || "email"}</p>
+                        <p className="text-xl font-black text-violet-300">{count as number}</p>
                       </div>
                     ))}
                   </div>
-                </div>
-              ) : (
-                <div className="flex h-44 items-center justify-center">
-                  <p className="text-xs text-slate-400">No risk data yet</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Detailed breakdown */}
-          <div className="grid gap-5 lg:grid-cols-3">
-            {/* Today's activity */}
-            <div className="card p-5">
-              <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Today's Activity</p>
-              <div className="space-y-3">
-                {[
-                  { label: "New Signups", value: (o as any)?.newSignupsToday || 0, color: "text-violet-600" },
-                  { label: "Active Users", value: o?.activeToday || 0, color: "text-emerald-600" },
-                  { label: "AI Chats Today", value: "—", color: "text-blue-600" },
-                  { label: "Crisis Flags", value: o?.crisisMessages || 0, color: "text-red-600" },
-                ].map(item => (
-                  <div key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                    <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.label}</span>
-                    <span className={`text-sm ${item.color}`} style={{ fontWeight: 800 }}>{item.value}</span>
-                  </div>
-                ))}
+                </Section>
               </div>
-            </div>
+            )}
 
-            {/* Doctor pipeline */}
-            <div className="card p-5">
-              <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Doctor Pipeline</p>
-              <div className="space-y-3">
-                {[
-                  { label: "Total Registered", value: o?.totalDoctors || 0, color: "text-slate-700" },
-                  { label: "Verified & Active", value: o?.verifiedDoctors || 0, color: "text-emerald-600" },
-                  { label: "Pending Review", value: o?.pendingDoctors || 0, color: "text-amber-600" },
-                  { label: "Rejected", value: (o as any)?.rejectedDoctors || 0, color: "text-red-600" },
-                ].map(item => (
-                  <div key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                    <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.label}</span>
-                    <span className={`text-sm ${item.color}`} style={{ fontWeight: 800 }}>{item.value}</span>
+            {/* ── USERS ── */}
+            {tab === "users" && o && (
+              <div className="space-y-6">
+                <Section title="User Metrics" icon="👥">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <StatCard label="Total Users" value={o.totalUsers} color="bg-slate-800" accent="text-violet-300" />
+                    <StatCard label="Active Today" value={o.activeToday} color="bg-slate-800" accent="text-emerald-300" />
+                    <StatCard label="Active This Week" value={o.activeThisWeek} color="bg-slate-800" accent="text-blue-300" />
+                    <StatCard label="New Today" value={o.newSignupsToday} color="bg-slate-800" accent="text-amber-300" />
                   </div>
-                ))}
-              </div>
-            </div>
+                </Section>
 
-            {/* Login method split */}
-            <div className="card p-5">
-              <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Login Method Split</p>
-              <div className="space-y-3">
-                {[
-                  { label: "Email / Password", key: "email", emoji: "📧" },
-                  { label: "Google OAuth", key: "google", emoji: "🔵" },
-                  { label: "Phone OTP", key: "phone", emoji: "📱" },
-                ].map(item => {
-                  const count = loginMethods[item.key] || 0;
-                  const total = Object.values(loginMethods).reduce((a: any, b: any) => a + b, 0) as number;
-                  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-                  return (
-                    <div key={item.key} className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.emoji} {item.label}</span>
-                        <span className="text-xs text-slate-700" style={{ fontWeight: 700 }}>{count} ({pct}%)</span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-slate-100">
-                        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+                <Section title="Weekly Signups" icon="📈">
+                  {stats?.weeklySignups && stats.weeklySignups.length > 0 ? (
+                    <div className="rounded-xl bg-slate-800/50 p-4">
+                      <div className="flex items-end gap-2 h-24">
+                        {stats.weeklySignups.map((d, i) => {
+                          const max = Math.max(...stats.weeklySignups.map(x => x.count), 1);
+                          const h = Math.round((d.count / max) * 100);
+                          return (
+                            <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                              <span className="text-[9px] text-slate-400">{d.count}</span>
+                              <div className="w-full rounded-t bg-violet-600" style={{ height: `${h}%`, minHeight: "4px" }} />
+                              <span className="text-[8px] text-slate-500">{d._id?.slice(5)}</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">No signup data yet.</p>
+                  )}
+                </Section>
 
-          {/* Platform health */}
-          <div className="card p-5">
-            <div className="flex items-center gap-2 mb-4">
-              <Activity className="h-4 w-4 text-primary" />
-              <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Platform Health</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { label: "Doctor Approval Rate", value: o?.totalDoctors ? `${Math.round(((o.verifiedDoctors || 0) / o.totalDoctors) * 100)}%` : "—", status: "good" },
-                { label: "Session Completion Rate", value: o?.totalBookings ? `${Math.round(((o.completedSessions || 0) / o.totalBookings) * 100)}%` : "—", status: "good" },
-                { label: "Crisis Detection Rate", value: o?.totalChats ? `${((o.crisisMessages || 0) / o.totalChats * 100).toFixed(1)}%` : "—", status: "info" },
-                { label: "High Risk Users", value: o?.totalUsers ? `${((o.highRiskUsers || 0) / o.totalUsers * 100).toFixed(1)}%` : "—", status: o?.highRiskUsers && o.highRiskUsers > 10 ? "warn" : "good" },
-              ].map((m, i) => (
-                <div key={i} className={`rounded-xl border p-4 ${
-                  m.status === "good" ? "border-emerald-200 bg-emerald-50" :
-                  m.status === "warn" ? "border-amber-200 bg-amber-50" :
-                  "border-blue-200 bg-blue-50"
-                }`}>
-                  <p className="text-xs text-slate-500 mb-1" style={{ fontWeight: 500 }}>{m.label}</p>
-                  <p className={`text-xl ${m.status === "good" ? "text-emerald-700" : m.status === "warn" ? "text-amber-700" : "text-blue-700"}`} style={{ fontWeight: 900 }}>{m.value}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Recent forum posts — moderation feed */}
-          {stats?.recentPosts && stats.recentPosts.length > 0 && (
-            <div className="card p-5">
-              <div className="flex items-center justify-between mb-4">
-                <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Recent Community Posts</p>
-                <a href="/admin?tab=overview" className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>View all →</a>
-              </div>
-              <div className="space-y-2">
-                {stats.recentPosts.slice(0, 5).map((post: any) => (
-                  <div key={post._id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{post.authorName}</p>
-                      <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{post.content}</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">{new Date(post.createdAt).toLocaleString("en-IN")}</p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] text-slate-500 capitalize" style={{ fontWeight: 500 }}>
-                      {post.category || "general"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Recent activity feed */}
-          {recentActivity && (
-            <div className="grid gap-5 lg:grid-cols-2">
-              {/* Recent signups */}
-              <div className="card p-5">
-                <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Recent Signups</p>
-                <div className="space-y-2">
-                  {(recentActivity.recentUsers || []).slice(0, 8).map((u: any) => (
-                    <div key={u._id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base">{u.avatar || "🦋"}</span>
-                        <div>
-                          <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{u.displayName}</p>
-                          <p className="text-[10px] text-slate-400 capitalize">{u.authMethod || "email"}</p>
+                <Section title="Recent Signups" icon="🆕">
+                  <div className="space-y-1.5">
+                    {(activity?.recentUsers || []).slice(0, 10).map((u: any) => (
+                      <div key={u._id} className="flex items-center justify-between rounded-lg bg-slate-800/50 px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base">{u.avatar || "🦋"}</span>
+                          <div>
+                            <p className="text-xs text-slate-200 font-semibold">{u.displayName}</p>
+                            <p className="text-[10px] text-slate-500">{u.email || "no email"} · {u.authMethod || "email"}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {(u.currentRiskLevel === "high" || u.currentRiskLevel === "critical") && (
+                            <span className="rounded bg-red-900/60 px-1.5 py-0.5 text-[9px] text-red-400 font-bold capitalize">{u.currentRiskLevel}</span>
+                          )}
+                          <span className="text-[10px] text-slate-500">{new Date(u.createdAt).toLocaleDateString("en-IN")}</span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {(u.currentRiskLevel === "high" || u.currentRiskLevel === "critical") && (
-                          <span className="rounded-full bg-red-100 border border-red-200 px-1.5 py-0.5 text-[9px] text-red-700 capitalize" style={{ fontWeight: 600 }}>{u.currentRiskLevel}</span>
-                        )}
-                        <span className="text-[10px] text-slate-400">{new Date(u.createdAt).toLocaleDateString("en-IN")}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </Section>
               </div>
+            )}
 
-              {/* Recent bookings */}
-              <div className="card p-5">
-                <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Recent Bookings</p>
-                <div className="space-y-2">
-                  {(recentActivity.recentBookings || []).slice(0, 8).map((b: any) => (
-                    <div key={b._id} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
-                      <div>
-                        <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{b.userId?.displayName || "User"}</p>
-                        <p className="text-[10px] text-slate-400">{b.doctorId?.name || "Doctor"} · {b.date}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`rounded-full border px-2 py-0.5 text-[9px] capitalize ${
-                          b.status === "completed" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
-                          b.status === "upcoming" ? "bg-blue-50 border-blue-200 text-blue-700" :
-                          "bg-slate-100 border-slate-200 text-slate-500"
-                        }`} style={{ fontWeight: 600 }}>{b.status}</span>
-                        <span className="text-xs text-slate-700" style={{ fontWeight: 700 }}>₹{b.amount}</span>
-                      </div>
+            {/* ── DOCTORS ── */}
+            {tab === "doctors" && o && (
+              <div className="space-y-6">
+                <Section title="Doctor Pipeline" icon="🩺">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <StatCard label="Total Registered" value={o.totalDoctors} color="bg-slate-800" />
+                    <StatCard label="Verified & Active" value={o.verifiedDoctors} color="bg-emerald-900/40" accent="text-emerald-300" />
+                    <StatCard label="Pending Review" value={o.pendingDoctors} color="bg-amber-900/40" accent="text-amber-300" />
+                    <StatCard label="Rejected" value={o.rejectedDoctors} color="bg-red-900/40" accent="text-red-400" />
+                  </div>
+                </Section>
+
+                <Section title="Verification Rate" icon="✅">
+                  <div className="rounded-xl bg-slate-800/50 p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs text-slate-400">Approval Rate</span>
+                      <span className="text-sm font-black text-emerald-400">
+                        {o.totalDoctors ? Math.round((o.verifiedDoctors / o.totalDoctors) * 100) : 0}%
+                      </span>
                     </div>
-                  ))}
-                </div>
+                    <div className="h-2 w-full rounded-full bg-slate-700">
+                      <div className="h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: `${o.totalDoctors ? Math.round((o.verifiedDoctors / o.totalDoctors) * 100) : 0}%` }} />
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[10px] text-slate-400">
+                      <div><span className="text-emerald-400 font-bold">{o.verifiedDoctors}</span> verified</div>
+                      <div><span className="text-amber-400 font-bold">{o.pendingDoctors}</span> pending</div>
+                      <div><span className="text-red-400 font-bold">{o.rejectedDoctors}</span> rejected</div>
+                    </div>
+                  </div>
+                </Section>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Quick actions */}
-          <div className="card p-5">
-            <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Quick Actions</p>
-            <div className="flex flex-wrap gap-3">
-              {[
-                { label: "Admin Panel", href: "/admin", icon: Shield },
-                { label: "View All Users", href: "/admin?tab=users", icon: Users },
-                { label: "Doctor Approvals", href: "/admin?tab=doctors", icon: Stethoscope },
-                { label: "Crisis Alerts", href: "/admin?tab=crisis", icon: AlertTriangle },
-                { label: "Manage Coupons", href: "/admin?tab=coupons", icon: IndianRupee },
-              ].map(a => {
-                const Icon = a.icon;
-                return (
-                  <a key={a.label} href={a.href}
-                    className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-700 hover:border-primary/30 hover:bg-primary/5 transition-all"
-                    style={{ fontWeight: 600 }}>
-                    <Icon className="h-3.5 w-3.5 text-primary" />
-                    {a.label}
-                  </a>
-                );
-              })}
-            </div>
-          </div>
+            {/* ── REVENUE ── */}
+            {tab === "revenue" && o && (
+              <div className="space-y-6">
+                <Section title="Revenue & Bookings" icon="💰">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <StatCard label="Platform Revenue" value={`₹${(o.totalRevenue || 0).toLocaleString()}`} sub="20% of gross" color="bg-amber-900/40" accent="text-amber-300" />
+                    <StatCard label="Total Bookings" value={o.totalBookings} color="bg-slate-800" />
+                    <StatCard label="Completed Sessions" value={o.completedSessions} color="bg-emerald-900/40" accent="text-emerald-300" />
+                  </div>
+                </Section>
 
-          <p className="text-center text-[10px] text-slate-400">
-            🔒 This page is only accessible to platform administrators. All data is encrypted and DPDP Act 2023 compliant.
+                <Section title="Session Completion Rate" icon="📈">
+                  <div className="rounded-xl bg-slate-800/50 p-4">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs text-slate-400">Completion Rate</span>
+                      <span className="text-sm font-black text-emerald-400">
+                        {o.totalBookings ? Math.round((o.completedSessions / o.totalBookings) * 100) : 0}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-slate-700">
+                      <div className="h-full rounded-full bg-emerald-500"
+                        style={{ width: `${o.totalBookings ? Math.round((o.completedSessions / o.totalBookings) * 100) : 0}%` }} />
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[10px] text-slate-400">
+                      <div><span className="text-emerald-400 font-bold">{o.completedSessions}</span> completed</div>
+                      <div><span className="text-red-400 font-bold">{o.cancelledBookings}</span> cancelled</div>
+                      <div><span className="text-slate-300 font-bold">{o.totalBookings - o.completedSessions - o.cancelledBookings}</span> other</div>
+                    </div>
+                  </div>
+                </Section>
+
+                <Section title="Recent Bookings" icon="📋">
+                  <div className="space-y-1.5">
+                    {(activity?.recentBookings || []).slice(0, 10).map((b: any) => (
+                      <div key={b._id} className="flex items-center justify-between rounded-lg bg-slate-800/50 px-3 py-2">
+                        <div>
+                          <p className="text-xs text-slate-200 font-semibold">{b.userId?.displayName || "User"}</p>
+                          <p className="text-[10px] text-slate-500">{b.doctorId?.name || "Doctor"} · {b.date}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold capitalize ${
+                            b.status === "completed" ? "bg-emerald-900/60 text-emerald-400" :
+                            b.status === "upcoming" ? "bg-blue-900/60 text-blue-400" :
+                            "bg-slate-700 text-slate-400"
+                          }`}>{b.status}</span>
+                          <span className="text-xs text-amber-400 font-bold">₹{b.amount}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              </div>
+            )}
+
+            {/* ── AI USAGE ── */}
+            {tab === "ai" && o && (
+              <div className="space-y-6">
+                <Section title="AI & Content Metrics" icon="🧠">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <StatCard label="Total AI Chats" value={o.totalChats} color="bg-violet-900/40" accent="text-violet-300" />
+                    <StatCard label="Journal Entries" value={o.totalJournals} color="bg-indigo-900/40" accent="text-indigo-300" />
+                    <StatCard label="Mood Logs" value={o.totalMoodLogs} color="bg-sky-900/40" accent="text-sky-300" />
+                  </div>
+                </Section>
+
+                <Section title="Crisis Detection" icon="🚨">
+                  <div className="grid grid-cols-2 gap-3">
+                    <StatCard label="Crisis Messages Flagged" value={o.crisisMessages} color="bg-red-900/40" accent="text-red-400" />
+                    <StatCard label="High Risk Users" value={o.highRiskUsers} color="bg-orange-900/40" accent="text-orange-400" />
+                  </div>
+                  <div className="mt-3 rounded-xl bg-slate-800/50 p-4">
+                    <p className="text-[10px] text-slate-400 mb-2">Crisis Detection Rate</p>
+                    <p className="text-xs text-slate-300">
+                      {o.totalChats ? ((o.crisisMessages / o.totalChats) * 100).toFixed(2) : 0}% of all AI messages flagged as crisis
+                    </p>
+                  </div>
+                </Section>
+              </div>
+            )}
+
+            {/* ── MODERATION ── */}
+            {tab === "moderation" && (
+              <div className="space-y-6">
+                <Section title="Flagged Content" icon="🛡️">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <StatCard label="Crisis Messages" value={o?.crisisMessages || 0} color="bg-red-900/40" accent="text-red-400" />
+                    <StatCard label="High Risk Users" value={o?.highRiskUsers || 0} color="bg-orange-900/40" accent="text-orange-400" />
+                    <StatCard label="Recent Forum Posts" value={stats?.recentPosts?.length || 0} sub="last 10 posts" color="bg-slate-800" />
+                  </div>
+                </Section>
+
+                <Section title="Recent Crisis Alerts" icon="🚨">
+                  {(activity?.recentCrisis || []).length === 0 ? (
+                    <p className="text-xs text-slate-500">No recent crisis alerts.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {(activity?.recentCrisis || []).map((c: any) => (
+                        <div key={c._id} className="rounded-lg border border-red-800/50 bg-red-900/20 px-3 py-2">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs text-red-300 font-bold">{c.userId?.displayName || "Anonymous"}</span>
+                            <span className="text-[10px] text-slate-500">{new Date(c.createdAt).toLocaleString("en-IN")}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 line-clamp-2">{c.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Section>
+
+                <Section title="Recent Forum Posts" icon="💬">
+                  <div className="space-y-1.5">
+                    {(stats?.recentPosts || []).slice(0, 8).map((p: any) => (
+                      <div key={p._id} className="flex items-start justify-between rounded-lg bg-slate-800/50 px-3 py-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[11px] text-slate-300 font-semibold">{p.authorName}</p>
+                          <p className="text-[10px] text-slate-500 line-clamp-1">{p.content}</p>
+                        </div>
+                        <span className="shrink-0 ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-[9px] text-slate-400 capitalize">{p.category || "general"}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              </div>
+            )}
+
+            {/* ── ACTIVITY ── */}
+            {tab === "activity" && (
+              <div className="space-y-6">
+                <Section title="Recent User Signups" icon="🆕">
+                  <div className="space-y-1.5">
+                    {(activity?.recentUsers || []).map((u: any) => (
+                      <div key={u._id} className="flex items-center justify-between rounded-lg bg-slate-800/50 px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span>{u.avatar || "🦋"}</span>
+                          <div>
+                            <p className="text-xs text-slate-200 font-semibold">{u.displayName}</p>
+                            <p className="text-[10px] text-slate-500">{u.authMethod || "email"} · W:{u.wellnessScore || 50}</p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-slate-500">{new Date(u.createdAt).toLocaleDateString("en-IN")}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+
+                <Section title="Recent Bookings" icon="📅">
+                  <div className="space-y-1.5">
+                    {(activity?.recentBookings || []).map((b: any) => (
+                      <div key={b._id} className="flex items-center justify-between rounded-lg bg-slate-800/50 px-3 py-2">
+                        <div>
+                          <p className="text-xs text-slate-200 font-semibold">{b.userId?.displayName || "User"} → {b.doctorId?.name || "Doctor"}</p>
+                          <p className="text-[10px] text-slate-500">{b.date} · {b.mode} · {b.duration}min</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold capitalize ${
+                            b.status === "completed" ? "bg-emerald-900/60 text-emerald-400" :
+                            b.status === "upcoming" ? "bg-blue-900/60 text-blue-400" :
+                            "bg-slate-700 text-slate-400"
+                          }`}>{b.status}</span>
+                          <span className="text-xs text-amber-400 font-bold">₹{b.amount}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Footer */}
+        <div className="mt-12 pt-4 border-t border-slate-800 text-center">
+          <p className="text-[10px] text-slate-600">
+            🔒 MindGuard Developer Console · Restricted Access · DPDP Act 2023 Compliant
           </p>
         </div>
-      </PageContainer>
-    </main>
+      </div>
+    </div>
   );
 }
