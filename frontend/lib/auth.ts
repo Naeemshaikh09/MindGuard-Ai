@@ -8,6 +8,7 @@ export async function registerUser(payload: {
   gender: string;
   password: string;
   email?: string;
+  phone?: string;
 }) {
   const response = await api.post("/auth/register", payload);
   const { token, refreshToken, user } = response.data.data;

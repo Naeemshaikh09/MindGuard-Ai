@@ -22,7 +22,7 @@ const generateRefreshToken = (id) => {
 const register = async (req, res) => {
   try {
     const body = req.body || {};
-    let { displayName, avatar, ageGroup, gender, password, email } = body;
+    let { displayName, avatar, ageGroup, gender, password, email, phone } = body;
 
     if (!displayName || !password) {
       return res.status(400).json({
@@ -56,6 +56,7 @@ const register = async (req, res) => {
       gender: gender || 'prefer_not_to_say',
       password,
       email: email?.trim().toLowerCase() || undefined,
+      phone: phone?.trim() || undefined,
       badges: ['first_step'],
     });
 
@@ -183,7 +184,7 @@ const getMe = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const body = req.body || {};
-    const { displayName, avatar, settings, emergencyContact } = body;
+    const { displayName, avatar, settings, emergencyContact, phone } = body;
 
     const updateData = {};
 
@@ -208,6 +209,7 @@ const updateProfile = async (req, res) => {
     if (avatar) updateData.avatar = avatar;
     if (settings) updateData.settings = { ...req.user.settings, ...settings };
     if (emergencyContact) updateData.emergencyContact = emergencyContact;
+    if (phone !== undefined) updateData.phone = phone?.trim() || undefined;
 
     const user = await User.findByIdAndUpdate(req.user._id, updateData, {
       returnDocument: 'after',

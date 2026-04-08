@@ -48,6 +48,7 @@ export default function OnboardingPage() {
   const [mounted, setMounted] = useState(false);
   const [avatarId, setAvatarId] = useState("owl");
   const [displayName, setDisplayName] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -110,6 +111,7 @@ export default function OnboardingPage() {
         displayName: displayName.trim() || `user_${Date.now().toString().slice(-6)}`,
         avatar: selectedAvatar.emoji, ageGroup, gender: "prefer_not_to_say", password,
         email: email.trim() || undefined,
+        phone: phone.trim() || undefined,
       });
       localStorage.removeItem(STORAGE_KEY);
       router.push("/dashboard");
@@ -271,6 +273,14 @@ export default function OnboardingPage() {
                 </label>
                 <Input type="email" value={email} onChange={e => setEmail(e.target.value)}
                   placeholder="your@email.com"
+                  className="h-12 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm text-slate-700" style={{ fontWeight: 600 }}>
+                  Mobile Number <span className="text-slate-400 text-xs">(optional — for OTP login)</span>
+                </label>
+                <Input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+                  placeholder="+91 98765 43210"
                   className="h-12 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
               </div>
               <div>

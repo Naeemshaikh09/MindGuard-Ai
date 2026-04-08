@@ -49,6 +49,7 @@ export default function ProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [avatar, setAvatar] = useState("🦋");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [emailVerified, setEmailVerified] = useState(false);
   const [verifyOtp, setVerifyOtp] = useState("");
   const [showOtpInput, setShowOtpInput] = useState(false);
@@ -94,6 +95,7 @@ export default function ProfilePage() {
           setDisplayName(u.displayName || "");
           setAvatar(u.avatar || "🦋");
           setEmail(u.email || "");
+          if (u.phone) setPhone(u.phone);
           setEmailVerified(u.emailVerified || false);
           if (u.settings) setNotifPrefs({ notifications: u.settings.notifications ?? true, weeklyReport: u.settings.weeklyReport ?? true });
           if (u.emergencyContact) setEmergencyContact({ name: u.emergencyContact.name || "", phone: u.emergencyContact.phone || "" });
@@ -110,7 +112,7 @@ export default function ProfilePage() {
   const saveProfile = async () => {
     setSavingProfile(true);
     try {
-      await api.put("/auth/profile", { displayName: displayName.trim(), avatar, emergencyContact });
+      await api.put("/auth/profile", { displayName: displayName.trim(), avatar, emergencyContact, phone: phone.trim() || undefined });
       toast.success("Profile updated.");
       setMsg("Profile saved.");
     } catch { toast.error("Failed to save profile."); }
@@ -294,6 +296,14 @@ export default function ProfilePage() {
                           {emailVerified ? "Update Email" : "Verify Email"}
                         </Button>
                       )}
+                    </div>
+
+                    {/* Phone */}
+                    <div className="card p-5">
+                      <p className="mb-1 text-sm text-slate-900" style={{ fontWeight: 700 }}>Mobile Number</p>
+                      <p className="text-xs text-slate-500 mb-3">Used for OTP login and session reminders.</p>
+                      <Input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
+                        placeholder="+91 98765 43210" className="h-10 rounded-xl border-slate-200 bg-slate-50 text-sm" />
                     </div>
 
                     {/* Emergency contact */}
