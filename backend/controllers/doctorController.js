@@ -335,8 +335,9 @@ async function getDoctorCompleteness(req, res) {
 
     const completed = checks.filter(c => c.done).length;
     const score = Math.round((completed / checks.length) * 100);
+    const missing = checks.filter(c => !c.done).map(c => c.label);
 
-    return res.json({ success: true, data: { score, completed, total: checks.length, checks } });
+    return res.json({ success: true, data: { score, completed, total: checks.length, checks, missing } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

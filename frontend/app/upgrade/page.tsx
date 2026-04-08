@@ -217,6 +217,35 @@ export default function UpgradePage() {
               })}
             </div>
 
+            {/* Feature comparison */}
+            <div className="card p-5 mb-4">
+              <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>What's included</p>
+              <div className="space-y-2">
+                {[
+                  { feature: "AI Chat", free: "20/day", plus: "Unlimited", care: "Unlimited" },
+                  { feature: "Mood Tracking", free: "✓", plus: "✓ Advanced", care: "✓ Advanced" },
+                  { feature: "Journal Entries", free: "5", plus: "Unlimited", care: "Unlimited" },
+                  { feature: "Assessments", free: "✓", plus: "✓", care: "✓" },
+                  { feature: "Therapy Sessions", free: "—", plus: "Book separately", care: "1 included/mo" },
+                  { feature: "Session AI Summaries", free: "—", plus: "—", care: "✓" },
+                  { feature: "Crisis Support", free: "Resources only", plus: "Resources only", care: "24/7" },
+                ].map(row => (
+                  <div key={row.feature} className="grid grid-cols-4 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                    <span className="text-slate-700" style={{ fontWeight: 600 }}>{row.feature}</span>
+                    <span className="text-center text-slate-400">{row.free}</span>
+                    <span className="text-center text-violet-600" style={{ fontWeight: 600 }}>{row.plus}</span>
+                    <span className="text-center text-sky-600" style={{ fontWeight: 600 }}>{row.care}</span>
+                  </div>
+                ))}
+                <div className="grid grid-cols-4 gap-2 px-3 py-1 text-[10px] text-slate-400">
+                  <span></span>
+                  <span className="text-center">Free</span>
+                  <span className="text-center text-violet-500" style={{ fontWeight: 600 }}>Plus</span>
+                  <span className="text-center text-sky-500" style={{ fontWeight: 600 }}>Care</span>
+                </div>
+              </div>
+            </div>
+
             {/* CTA */}
             <Button
               onClick={handleUpgrade}

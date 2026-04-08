@@ -154,7 +154,7 @@ export default function DoctorDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [sessionFilter, setSessionFilter] = useState("upcoming");
   const [notesFor, setNotesFor] = useState<string | null>(null);
-  const [completeness, setCompleteness] = useState<{ score: number; missing: string[] } | null>(null);
+  const [completeness, setCompleteness] = useState<{ score: number; missing: string[]; completed?: number; total?: number } | null>(null);
   const [twoFAEnabled, setTwoFAEnabled] = useState(false);
 
   useEffect(() => {
@@ -167,7 +167,13 @@ export default function DoctorDashboardPage() {
         const doctorId = res.data.data?.doctor?._id;
         if (doctorId) {
           api.get(`/doctors/${doctorId}/completeness`)
-            .then(r => setCompleteness(r.data.data))
+            .then(r => {
+              const data = r.data.data;
+              setCompleteness({
+                score: data.score ?? 0,
+                missing: data.missing ?? (data.checks?.filter((c: any) => !c.done).map((c: any) => c.label) ?? []),
+              });
+            })
             .catch(() => {});
         }
         // Load 2FA status
@@ -347,7 +353,7 @@ export default function DoctorDashboardPage() {
                   </div>
 
                   {/* Profile completeness */}
-                  {completeness && completeness.score < 100 && (
+                  {completeness && (completeness.score ?? 100) < 100 && (
                     <div className="card p-5">
                       <div className="mb-2 flex items-center justify-between">
                         <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Profile Completeness</p>
@@ -359,9 +365,9 @@ export default function DoctorDashboardPage() {
                         <div className={`h-full rounded-full transition-all duration-700 ${completeness.score >= 80 ? "bg-emerald-500" : completeness.score >= 50 ? "bg-amber-400" : "bg-red-400"}`}
                           style={{ width: `${completeness.score}%` }} />
                       </div>
-                      {completeness.missing.length > 0 && (
+                      {(completeness.missing?.length ?? 0) > 0 && (
                         <div className="flex flex-wrap gap-1.5">
-                          {completeness.missing.map(m => (
+                          {(completeness.missing || []).map(m => (
                             <span key={m} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>
                               Missing: {m}
                             </span>
@@ -731,8 +737,26 @@ export default function DoctorDashboardPage() {
                 <div className="space-y-4 max-w-lg">
                   <div>
                     <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>Account Security</p>
-                    <p className="text-xs text-slate-500">Protect your doctor account with two-factor authentication.</p>
+                    <p className="text-xs text-slate-500">Protect your doctor account and patient data.</p>
                   </div>
+
+                  {/* Account info */}
+                  <div className="card p-5">
+                    <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>Account Status</p>
+                    <div className="space-y-2">
+                      {[
+                        { label: "Verification", status: doctor?.isVerified ? "Verified ✓" : "Pending", color: doctor?.isVerified ? "text-emerald-600" : "text-amber-600" },
+                        { label: "2FA", status: twoFAEnabled ? "Enabled ✓" : "Disabled", color: twoFAEnabled ? "text-emerald-600" : "text-slate-400" },
+                        { label: "Account Type", status: "Doctor / Therapist", color: "text-slate-600" },
+                      ].map(item => (
+                        <div key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+                          <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.label}</span>
+                          <span className={`text-xs ${item.color}`} style={{ fontWeight: 600 }}>{item.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
                   <TwoFactorSetup
                     enabled={twoFAEnabled}
                     required={false}
@@ -741,7 +765,7 @@ export default function DoctorDashboardPage() {
                   <div className="card p-5">
                     <div className="flex items-center gap-2 mb-3">
                       <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                      <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Security Tips</p>
+                      <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Security Best Practices</p>
                     </div>
                     <ul className="space-y-2 text-xs text-slate-500">
                       {[
@@ -750,6 +774,7 @@ export default function DoctorDashboardPage() {
                         "Log out from shared devices",
                         "Use a strong, unique password",
                         "Report suspicious activity immediately",
+                        "Keep your profile information up to date",
                       ].map(tip => (
                         <li key={tip} className="flex items-start gap-2">
                           <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
