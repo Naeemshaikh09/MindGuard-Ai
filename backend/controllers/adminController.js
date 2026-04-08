@@ -8,7 +8,7 @@ const Doctor = require('../models/Doctor');
 const { logAdminAction } = require('../middleware/securityLogger');
 
 // Admin check — uses role field (preferred) with displayName fallback
-const isAdmin = (req) => req.user?.role === 'admin' || req.user?.displayName === (process.env.ADMIN_USERNAME || 'admin');
+const isAdmin = (req) => req.user?.role === 'admin' || req.user?.role === 'developer' || req.user?.displayName === (process.env.ADMIN_USERNAME || 'admin');
 
 // @route GET /api/admin/stats
 const getAdminStats = async (req, res) => {

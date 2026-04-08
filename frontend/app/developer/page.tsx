@@ -41,8 +41,10 @@ export default function DeveloperPage() {
   useEffect(() => {
     const user = getStoredUser();
     const adminName = process.env.NEXT_PUBLIC_ADMIN_USERNAME || "mindguard_admin_2026";
-    if (!user || (user.role !== "admin" && user.displayName !== adminName)) {
-      router.push("/dashboard");
+    // Only developer role OR the specific admin username can access
+    const isDeveloper = user?.role === "developer" || user?.role === "admin" || user?.displayName === adminName;
+    if (!user || !isDeveloper) {
+      router.push("/");
       return;
     }
     loadStats();

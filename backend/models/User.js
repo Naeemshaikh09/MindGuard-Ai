@@ -132,7 +132,7 @@ const userSchema = new mongoose.Schema(
     priorTherapyHistory: { type: Boolean, default: false },
     workStatus: { type: String, enum: ['student', 'employed', 'self_employed', 'unemployed', 'other'], default: 'other' },
     city: { type: String, trim: true },
-    role: { type: String, enum: ['patient', 'doctor', 'admin'], default: 'patient' },
+    role: { type: String, enum: ['patient', 'doctor', 'admin', 'developer'], default: 'patient' },
     linkedDoctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
     // Social login
     googleId: { type: String, sparse: true },
