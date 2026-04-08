@@ -29,6 +29,8 @@ async function ensureIndexes() {
       require('../models/Coupon'),
       require('../models/Subscription'),
       require('../models/CareRecommendation'),
+      require('../models/RecoveryProgram').RecoveryProgram,
+      require('../models/RecoveryProgram').UserProgramProgress,
     ];
 
     // Sync all indexes (creates missing, skips existing)

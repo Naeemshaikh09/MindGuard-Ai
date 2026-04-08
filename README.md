@@ -7,15 +7,21 @@ India's first AI-powered multilingual mental wellness platform. Chat in Hindi, M
 ### For Users
 - **AI Chat** — Gemini-powered, multilingual (Hindi/Marathi/Hinglish/English + 5 more), crisis detection
 - **Assessments** — PHQ-9, GAD-7, Stress, Sleep, Burnout (5-stage, 28 questions)
+- **Smart Care Path Engine** — AI-powered triage: recommends AI self-help / counselor / psychologist / urgent support based on scores
+- **Guided Recovery Programs** — 5 structured 7-day programs (exam stress, sleep, anxiety, burnout, daily calm)
 - **Doctor Booking** — Verified therapists, 4-step booking, Razorpay payments (UPI/PhonePe/Paytm/Card)
 - **Video Sessions** — Daily.co iframe embed, SOAP notes, live transcript, AI summaries
-- **Progress Tracking** — PHQ-9/GAD-7 trends, mood charts, therapy adherence
+- **Progress Tracking** — PHQ-9/GAD-7 trends, mood charts, therapy adherence, relapse detection
 - **Journal & Forum** — Private journal, community forum, peer support groups
+- **Voice Companion** — Browser-native STT, Hindi/Hinglish/English, TTS responses
+- **Consent Dashboard** — 5 granular privacy toggles (AI analysis, transcripts, WhatsApp, report sharing, trusted contact)
+- **Phone OTP Login** — SMS OTP via Twilio (dev mode returns OTP in response)
 - **PWA** — Offline support, push notifications, installable on mobile
 - **Multi-language UI** — 100+ i18n keys, EN/HI/MR
 
 ### For Doctors
 - **3-Layer Verification** — Identity (Aadhaar/PAN/selfie) + Credentials (degree/registration) + Platform approval
+- **AI Intake Handoff** — Gemini-generated patient context summary before each session
 - **Doctor Dashboard** — Sessions, patients, earnings ledger, availability manager, SOAP notes
 - **Payout Ledger** — Total earned, pending payout, completed payout, platform commission (20%), monthly statement
 - **Verified Badge** — Only approved doctors visible in public listing
@@ -29,16 +35,18 @@ India's first AI-powered multilingual mental wellness platform. Chat in Hindi, M
 ### Auth
 - **Email + Password** — Anonymous display name, bcrypt (12 rounds)
 - **Google OAuth** — Server-side token verification, JWT issued
+- **Phone OTP** — Twilio SMS (dev mode: OTP in response)
 - **2FA TOTP** — speakeasy, QR code setup, required for admin
 
 ### Security
 - WAF (custom), Helmet, mongo-sanitize, rate limiting, AES-256-GCM encryption
 - JWT + refresh tokens (7d/30d), DPDP Act 2023 compliant
+- Consent logging, relapse detection cron, audit logs
 
 ## Tech Stack
 
 **Frontend:** Next.js 16, TypeScript, Tailwind CSS v4, Socket.io, Sonner, Recharts  
-**Backend:** Node.js, Express, MongoDB Atlas, Gemini AI (gemini-2.5-flash-lite), Winston  
+**Backend:** Node.js, Express, MongoDB Atlas, Gemini AI (gemini-1.5-flash fallback chain), Winston  
 **Security:** Helmet, mongo-sanitize, bcrypt, speakeasy (TOTP), AES-256-GCM, google-auth-library
 
 ## Quick Start
