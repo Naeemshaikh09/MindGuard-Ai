@@ -1,139 +1,177 @@
-# MindGuard AI 🧠💙
+# MindGuard AI — India's Mental Wellness Platform
 
-India's first AI-powered multilingual mental wellness platform. Chat in Hindi, Marathi, English or Hinglish. PHQ-9/GAD-7 assessments, crisis detection, verified therapist booking, and a full doctor verification + payout system.
+A production-grade, full-stack mental health platform built for India. AI-powered support, verified therapist booking, multilingual (Hindi/Marathi/English/Hinglish), DPDP Act 2023 compliant.
 
-## Features
+**GitHub:** https://github.com/Naeemshaikh09/MindGuard-Ai
 
-### For Users
-- **AI Chat** — Gemini-powered, multilingual (Hindi/Marathi/Hinglish/English + 5 more), crisis detection
-- **Assessments** — PHQ-9, GAD-7, Stress, Sleep, Burnout (5-stage, 28 questions)
-- **Smart Care Path Engine** — AI-powered triage: recommends AI self-help / counselor / psychologist / urgent support based on scores
-- **Guided Recovery Programs** — 5 structured 7-day programs (exam stress, sleep, anxiety, burnout, daily calm)
-- **Doctor Booking** — Verified therapists, 4-step booking, Razorpay payments (UPI/PhonePe/Paytm/Card)
-- **Video Sessions** — Daily.co iframe embed, SOAP notes, live transcript, AI summaries
-- **Progress Tracking** — PHQ-9/GAD-7 trends, mood charts, therapy adherence, relapse detection
-- **Journal & Forum** — Private journal, community forum, peer support groups
-- **Voice Companion** — Browser-native STT, Hindi/Hinglish/English, TTS responses
-- **Consent Dashboard** — 5 granular privacy toggles (AI analysis, transcripts, WhatsApp, report sharing, trusted contact)
-- **Phone OTP Login** — SMS OTP via Twilio (dev mode returns OTP in response)
-- **PWA** — Offline support, push notifications, installable on mobile
-- **Multi-language UI** — 100+ i18n keys, EN/HI/MR
-
-### For Doctors
-- **3-Layer Verification** — Identity (Aadhaar/PAN/selfie) + Credentials (degree/registration) + Platform approval
-- **AI Intake Handoff** — Gemini-generated patient context summary before each session
-- **Doctor Dashboard** — Sessions, patients, earnings ledger, availability manager, SOAP notes
-- **Payout Ledger** — Total earned, pending payout, completed payout, platform commission (20%), monthly statement
-- **Verified Badge** — Only approved doctors visible in public listing
-
-### For Admins
-- **3-Layer Review Panel** — Verify each layer independently, view uploaded documents
-- **Crisis Alerts** — Real-time high/critical risk user monitoring
-- **Coupon System** — Create/manage discount coupons
-- **User Management** — Risk distribution, weekly signups chart
-
-### Auth
-- **Email + Password** — Anonymous display name, bcrypt (12 rounds)
-- **Google OAuth** — Server-side token verification, JWT issued
-- **Phone OTP** — Twilio SMS (dev mode: OTP in response)
-- **2FA TOTP** — speakeasy, QR code setup, required for admin
-
-### Security
-- WAF (custom), Helmet, mongo-sanitize, rate limiting, AES-256-GCM encryption
-- JWT + refresh tokens (7d/30d), DPDP Act 2023 compliant
-- Consent logging, relapse detection cron, audit logs
+---
 
 ## Tech Stack
 
-**Frontend:** Next.js 16, TypeScript, Tailwind CSS v4, Socket.io, Sonner, Recharts  
-**Backend:** Node.js, Express, MongoDB Atlas, Gemini AI (gemini-1.5-flash fallback chain), Winston  
-**Security:** Helmet, mongo-sanitize, bcrypt, speakeasy (TOTP), AES-256-GCM, google-auth-library
+- **Frontend:** Next.js 16 (Turbopack), React 19, TypeScript, Tailwind CSS v4, Sonner, Recharts
+- **Backend:** Node.js, Express 5, MongoDB Atlas, Mongoose, Socket.io
+- **AI:** Google Gemini (gemini-2.5-flash-lite → gemini-1.5-flash → gemini-1.5-flash-8b fallback)
+- **Auth:** JWT + refresh tokens, Google OAuth, Phone OTP (Twilio), bcrypt (12 rounds)
+- **Payments:** Razorpay (mock/real)
+- **Video:** Daily.co (native iframe embed)
+- **Email:** Nodemailer + Gmail App Password
+
+---
 
 ## Quick Start
 
-### 1. Clone
-```bash
-git clone https://github.com/Naeemshaikh09/MindGuard-Ai.git
-cd MindGuard-Ai
-```
-
-### 2. Backend
+### Backend
 ```bash
 cd backend
 npm install
-cp .env.example .env
-# Fill in your API keys in .env (MONGODB_URI and GEMINI_API_KEY are required)
-node server.js
+cp .env.example .env   # fill in your keys
+npm run dev            # port 5000
 ```
 
-### 3. Frontend
+### Frontend
 ```bash
 cd frontend
-npm install --legacy-peer-deps
-cp .env.local.example .env.local
-# Fill in your values in .env.local
-npm run dev
+npm install
+cp .env.local.example .env.local   # fill in your keys
+npm run dev            # port 3000
 ```
 
-### 4. Seed Demo Doctors
+### Seed Demo Data
 ```bash
 cd backend
-node utils/seedDoctors.js
+npm run seed:doctors        # 6 verified demo doctors with photos
+npm run seed:demo-doctor    # demo.doctor@mindguard.care / Demo@1234
+npm run seed:programs       # 5 recovery programs
 ```
 
-### 5. Environment Variables
+---
 
-**Required:**
-- `MONGODB_URI` — MongoDB Atlas connection string
-- `GEMINI_API_KEY` — Google AI Studio (free at aistudio.google.com)
-- `JWT_SECRET` — Random 64-char string
+## Environment Variables
 
-**Optional (for full features):**
-- `ALERT_EMAIL` + `ALERT_EMAIL_PASSWORD` — Gmail App Password (booking emails)
-- `GOOGLE_CLIENT_ID` — Google OAuth (enables "Continue with Google")
-- `DAILY_API_KEY` — Video calls (daily.co, free 10k min/month)
-- `RAZORPAY_KEY_ID/SECRET` — Payments (test mode)
-- `CLOUDINARY_*` — File uploads for doctor documents (free 25GB)
-- `ENCRYPTION_KEY` — AES-256 for bank details encryption
+### Backend `.env`
+```
+MONGODB_URI=mongodb+srv://...
+JWT_SECRET=...
+JWT_REFRESH_SECRET=...
+GEMINI_API_KEY=...
+ALERT_EMAIL=your@gmail.com
+ALERT_EMAIL_PASSWORD=your_app_password
+ADMIN_USERNAME=mindguard_admin_2026
+FRONTEND_URL=http://localhost:3000
+GOOGLE_CLIENT_ID=...
+TWILIO_ACCOUNT_SID=...   # optional — dev mode shows OTP in response
+TWILIO_AUTH_TOKEN=...
+TWILIO_PHONE_NUMBER=...
+RAZORPAY_KEY_ID=...       # optional — mock mode works without
+RAZORPAY_KEY_SECRET=...
+DAILY_API_KEY=...         # optional — for video sessions
+```
 
-## Testing
+### Frontend `.env.local`
+```
+NEXT_PUBLIC_API_URL=http://localhost:5000/api
+NEXT_PUBLIC_SOCKET_URL=http://localhost:5000
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=...
+NEXT_PUBLIC_ADMIN_USERNAME=mindguard_admin_2026
+```
 
+---
+
+## Features
+
+### User Side
+- AI chat (Gemini, multilingual, crisis detection, 20/day free)
+- PHQ-9 + GAD-7 + Stress + Sleep + Burnout assessment (28 questions)
+- Smart Care Path — AI-driven triage recommendation
+- Mood tracking with offline support (IndexedDB + background sync)
+- Journal with AI emotion analysis
+- Guided Recovery Programs (5 programs × 7 days)
+- Vent Space, Student Mode, Meditation (Pranayama/Yoga Nidra/Om)
+- Anonymous peer support groups (Socket.io real-time)
+- Community forum with AI moderation
+- Session booking (4-step, Razorpay, 24hr cancellation)
+- Video sessions (Daily.co iframe)
+- Session summaries (AI-generated SOAP notes)
+- Progress tracking (PHQ-9/GAD-7 trends, mood charts)
+- Notifications (real-time Socket.io + email)
+- Profile page with tabbed settings (Privacy, Notifications, Security, Data)
+- Consent dashboard (5 toggles, DPDP Act 2023 logged)
+- Data export (JSON), account deletion
+- PWA with service worker, offline support
+- Multi-language UI (EN/HI/MR, 100+ keys)
+
+### Doctor Side
+- 3-layer verification (Identity → Credentials → Platform Approval)
+- Professional registration (5-step, file upload from device, max 5MB)
+- Doctor dashboard (6 tabs: Overview, Sessions, Patients, Earnings, Availability, Security)
+- AI intake summaries before sessions
+- SOAP notes editor
+- Payout ledger + bank/UPI details (AES-256 encrypted)
+- Availability calendar management
+- Patient history + risk flags
+
+### Admin / Developer
+- Admin panel (doctor approvals, reports, crisis alerts, coupons)
+- Developer analytics console (users, doctors, sessions, revenue, login methods, moderation)
+- 2FA mandatory for admin accounts
+
+---
+
+## Architecture
+
+```
+mindguard-ai/
+├── backend/
+│   ├── controllers/     # 25 controllers
+│   ├── models/          # 22 Mongoose models
+│   ├── routes/          # 26 route files
+│   ├── middleware/       # WAF, auth, sanitize, security logger
+│   ├── utils/           # email, socket, cron, PDF, backup
+│   └── tests/           # 156 passing tests
+└── frontend/
+    ├── app/             # 35+ pages (Next.js App Router)
+    ├── components/      # Reusable components
+    ├── context/         # Language, Socket, Theme
+    └── lib/             # API, auth, storage, i18n
+```
+
+---
+
+## Test Accounts
+
+| Role | Email | Password |
+|------|-------|----------|
+| Demo Doctor | demo.doctor@mindguard.care | Demo@1234 |
+| Admin | Set `ADMIN_USERNAME` in `.env` | — |
+
+---
+
+## Security
+
+- WAF middleware (DDoS, path traversal, scanner detection)
+- Rate limiting (300 req/15min prod, 2000 dev)
+- Helmet CSP, HSTS, XSS protection
+- NoSQL injection prevention (mongo-sanitize)
+- Prompt injection detection for AI chat
+- AES-256 encryption for bank details
+- DPDP Act 2023 compliant (consent logs, data export, deletion)
+
+---
+
+## ChunkLoadError Fix
+
+If you see `ChunkLoadError` in the browser, clear the Next.js cache:
 ```bash
-# Backend unit tests (156 tests)
-cd backend
-npm run test:all
-
-# E2E tests (Playwright)
-cd frontend
-npm run test:e2e:chrome
-
-# Load tests (k6)
-cd backend
-k6 run tests/load/k6-smoke.js
+# Windows
+Remove-Item -Recurse -Force frontend/.next
+# Then restart: npm run dev
 ```
 
-## Deployment
+Or use webpack instead of Turbopack:
+```bash
+npm run dev:webpack
+```
 
-### Railway / Render (Backend)
-1. Connect GitHub repo
-2. Set root directory to `backend`
-3. Add all env vars from `.env.example`
-4. Deploy
+---
 
-### Vercel (Frontend)
-1. Connect GitHub repo
-2. Set root directory to `frontend`
-3. Add all env vars from `.env.local.example`
-4. Deploy
-
-## Security Notes
-
-- Never commit `.env` files (already in `.gitignore`)
-- Set `NODE_ENV=production` in production (activates HSTS, CSP, file logging)
-- Run `node utils/atlasSetup.js` to verify Atlas security settings
-- Register with `ADMIN_USERNAME` value to get admin access
-- Admin accounts require 2FA to be enabled
-
-## License
-
-MIT
+© 2026 MindGuard AI · DPDP Act 2023 Compliant
