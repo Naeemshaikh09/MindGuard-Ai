@@ -492,6 +492,35 @@ export default function DoctorDashboardPage() {
               {/* PATIENTS TAB */}
               {tab === "patients" && (
                 <div className="space-y-4">
+                  {/* Risk-flagged patients */}
+                  {patients.filter(p => p.user.currentRiskLevel === "high" || p.user.currentRiskLevel === "critical").length > 0 && (
+                    <div className="rounded-2xl border border-red-200 bg-red-50/40 p-5">
+                      <div className="flex items-center gap-2 mb-3">
+                        <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Risk-Flagged Patients</p>
+                        <span className="rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] text-red-700" style={{ fontWeight: 600 }}>
+                          {patients.filter(p => p.user.currentRiskLevel === "high" || p.user.currentRiskLevel === "critical").length} flagged
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {patients.filter(p => p.user.currentRiskLevel === "high" || p.user.currentRiskLevel === "critical").map((p, i) => (
+                          <div key={i} className="flex items-center justify-between rounded-xl bg-white border border-red-100 p-3">
+                            <div className="flex items-center gap-2">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-sm">{p.user.avatar}</div>
+                              <div>
+                                <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{p.user.displayName}</p>
+                                <span className={`rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[p.user.currentRiskLevel] || RISK_COLOR.high}`} style={{ fontWeight: 600 }}>
+                                  {p.user.currentRiskLevel} risk
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-[10px] text-slate-400">Last: {p.lastSession}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* AI Intake Handoff — Feature 4 (PDF) */}
                   {sessions.filter(s => s.status === "upcoming").length > 0 && (
                     <div className="card p-5 border-violet-200 bg-violet-50/40">
