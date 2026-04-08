@@ -37,7 +37,7 @@ const RISK_COLOR: Record<string, string> = {
   critical: "bg-red-50 text-red-700", high: "bg-orange-50 text-orange-700",
   moderate: "bg-amber-50 text-amber-700", low: "bg-emerald-50 text-emerald-700",
 };
-const TABS = ["overview", "doctors", "reports", "crisis", "coupons"] as const;
+const TABS = ["overview", "doctors", "reports", "crisis", "coupons", "users"] as const;
 type Tab = typeof TABS[number];
 
 export default function AdminPage() {
@@ -48,6 +48,9 @@ export default function AdminPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [crisisAlerts, setCrisisAlerts] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [userSearch, setUserSearch] = useState("");
+  const [userRisk, setUserRisk] = useState("");
   const [newCoupon, setNewCoupon] = useState({ code: "", discountType: "percent", discountValue: "10", maxUses: "100", description: "", expiresAt: "" });
   const [savingCoupon, setSavingCoupon] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -65,6 +68,12 @@ export default function AdminPage() {
     if (tab === "reports") loadReports();
     if (tab === "crisis") loadCrisisAlerts();
     if (tab === "coupons") api.get("/coupons").then(r => setCoupons(r.data.data.coupons || [])).catch(() => {});
+    if (tab === "users") {
+      const params = new URLSearchParams();
+      if (userSearch) params.set("search", userSearch);
+      if (userRisk) params.set("risk", userRisk);
+      api.get(`/admin/users?${params}`).then(r => setUsers(r.data.data.users || [])).catch(() => {});
+    }
   }, [tab]);
 
   const loadStats = async () => {
@@ -420,6 +429,65 @@ export default function AdminPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* USERS TAB */}
+            {tab === "users" && (
+              <div className="space-y-4">
+                <div className="flex gap-2">
+                  <input value={userSearch} onChange={e => setUserSearch(e.target.value)}
+                    placeholder="Search by username..."
+                    className="flex-1 h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary" />
+                  <select value={userRisk} onChange={e => setUserRisk(e.target.value)}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    <option value="">All Risk Levels</option>
+                    <option value="low">Low</option>
+                    <option value="moderate">Moderate</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                  </select>
+                  <Button size="sm" onClick={() => {
+                    const params = new URLSearchParams();
+                    if (userSearch) params.set("search", userSearch);
+                    if (userRisk) params.set("risk", userRisk);
+                    api.get(`/admin/users?${params}`).then(r => setUsers(r.data.data.users || [])).catch(() => {});
+                  }} className="h-9 rounded-xl px-4 text-xs gradient-brand border-0" style={{ fontWeight: 700 }}>
+                    Search
+                  </Button>
+                </div>
+                <p className="text-xs text-slate-500">{users.length} users found</p>
+                {users.length === 0 ? (
+                  <div className="card p-10 text-center">
+                    <Users className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-sm text-slate-400">No users found. Use search to find users.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {users.map((u: any) => (
+                      <div key={u._id} className="card p-4 flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-base">{u.avatar || "🦋"}</div>
+                          <div>
+                            <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{u.displayName}</p>
+                            <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                              <span className="capitalize">{u.authMethod || "email"}</span>
+                              <span>·</span>
+                              <span>{new Date(u.createdAt).toLocaleDateString("en-IN")}</span>
+                              {u.email && <><span>·</span><span>{u.email}</span></>}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${RISK_COLOR[u.currentRiskLevel] || RISK_COLOR.low}`} style={{ fontWeight: 600 }}>
+                            {u.currentRiskLevel || "low"}
+                          </span>
+                          <span className="text-[10px] text-slate-400">W:{u.wellnessScore || 50}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
