@@ -15,6 +15,9 @@ type Doctor = {
   languages: string[]; sessionFees: { thirtyMin: number; fortyFiveMin: number; sixtyMin: number };
   sessionModes: string[]; rating: number; reviewCount: number; isVerified: boolean;
   approachStyle: string; sessionExpectations: string; photo?: string;
+  registrationNumber?: string;
+  credentialVerification?: { degreeVerified?: boolean; registrationVerified?: boolean; institutionVerified?: boolean };
+  identityVerification?: { identityStatus?: string; aadhaarSubmitted?: boolean; panSubmitted?: boolean };
   availability: { day: string; slots: string[] }[];
 };
 
@@ -71,8 +74,8 @@ export default function DoctorProfilePage() {
             <div className="space-y-4">
               {/* Header card */}
               <div className="card p-6">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl gradient-brand text-2xl text-white shadow-brand overflow-hidden">
+                <div className="flex items-start gap-5">
+                  <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl gradient-brand text-3xl text-white shadow-brand overflow-hidden">
                     {doctor.photo ? (
                       <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = "none"; }} />
                     ) : (
@@ -139,6 +142,52 @@ export default function DoctorProfilePage() {
               <div className="card p-5">
                 <p className="mb-2 text-sm text-slate-900" style={{ fontWeight: 700 }}>About</p>
                 <p className="text-sm leading-relaxed text-slate-600">{doctor.bio}</p>
+              </div>
+
+              {/* Credentials & Education */}
+              <div className="card p-5">
+                <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Credentials & Education</p>
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 14l9-5-9-5-9 5 9 5z"/><path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
+                    </div>
+                    <div>
+                      <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{doctor.degree}</p>
+                      {doctor.university && <p className="text-[10px] text-slate-500 mt-0.5">{doctor.university}</p>}
+                      {doctor.credentialVerification?.degreeVerified && (
+                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-emerald-600" style={{ fontWeight: 600 }}>
+                          <CheckCircle2 className="h-3 w-3" /> Degree Verified
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {doctor.registrationNumber && (
+                    <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-slate-400 mb-0.5" style={{ fontWeight: 600 }}>Registration Number</p>
+                        <p className="text-xs text-slate-900 font-mono" style={{ fontWeight: 700 }}>{doctor.registrationNumber}</p>
+                        {doctor.credentialVerification?.registrationVerified && (
+                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-emerald-600" style={{ fontWeight: 600 }}>
+                            <CheckCircle2 className="h-3 w-3" /> Registration Verified
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-slate-400 mb-0.5" style={{ fontWeight: 600 }}>Experience</p>
+                      <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{doctor.yearsOfExperience} years of clinical practice</p>
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* Approach */}
