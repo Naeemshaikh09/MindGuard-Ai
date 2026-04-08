@@ -316,6 +316,14 @@ function DoctorLoginContent() {
                 By signing in, you agree to our{" "}
                 <Link href="/settings" className="underline hover:text-slate-600">Privacy Policy</Link>.
               </p>
+
+              {/* Demo doctor note */}
+              {tab === "login" && (
+                <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3 text-center">
+                  <p className="text-[10px] text-slate-400 mb-1" style={{ fontWeight: 600 }}>Demo Account</p>
+                  <p className="text-[10px] text-slate-500">demo.doctor@mindguard.care · Demo@1234</p>
+                </div>
+              )}
             </>
           )}
         </div>

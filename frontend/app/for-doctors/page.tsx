@@ -145,11 +145,23 @@ export default function ForDoctorsPage() {
           <div className="text-center">
             <h2 className="text-2xl text-white mb-3" style={{ fontWeight: 800 }}>Ready to join?</h2>
             <p className="text-slate-400 text-sm mb-6">Join 50+ verified therapists already on MindGuard Care.</p>
-            <Link href="/doctors/register">
-              <Button className="h-10 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
-                Register as Therapist
-              </Button>
-            </Link>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link href="/doctors/register">
+                <Button className="h-10 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                  Register as Therapist
+                </Button>
+              </Link>
+              <Link href="/doctor-login">
+                <Button variant="outline" className="h-10 rounded-xl px-8 text-sm border-slate-600 text-slate-300 hover:bg-slate-800" style={{ fontWeight: 600 }}>
+                  Already registered? Sign In
+                </Button>
+              </Link>
+            </div>
+            <div className="mt-6 rounded-2xl border border-slate-700 bg-slate-800 p-4 max-w-sm mx-auto">
+              <p className="text-xs text-slate-400 mb-1" style={{ fontWeight: 600 }}>Try the demo doctor account</p>
+              <p className="text-xs text-slate-500">Email: <span className="text-slate-300">demo.doctor@mindguard.care</span></p>
+              <p className="text-xs text-slate-500">Password: <span className="text-slate-300">Demo@1234</span></p>
+            </div>
           </div>
         </PageContainer>
       </section>
