@@ -5,6 +5,7 @@ const Doctor = require('../models/Doctor');
 const DEMO_DOCTORS = [
   {
     name: "Dr. Priya Sharma", email: "priya.sharma@mindguard.demo",
+    photo: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=200&h=200&fit=crop&crop=face",
     category: "psychologist", degree: "M.Phil Clinical Psychology",
     university: "NIMHANS, Bangalore", registrationNumber: "RCI/2018/12345",
     yearsOfExperience: 8, bio: "Specializing in anxiety, depression, and relationship issues. I believe in a warm, non-judgmental approach that helps clients discover their own strengths.",
@@ -21,6 +22,7 @@ const DEMO_DOCTORS = [
   },
   {
     name: "Dr. Rahul Mehta", email: "rahul.mehta@mindguard.demo",
+    photo: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=200&h=200&fit=crop&crop=face",
     category: "clinical_psychologist", degree: "Ph.D Clinical Psychology",
     university: "Tata Institute of Social Sciences, Mumbai", registrationNumber: "RCI/2015/67890",
     yearsOfExperience: 12, bio: "Expert in trauma, PTSD, and severe depression. I use evidence-based therapies including EMDR and CBT to help clients heal and grow.",
@@ -38,6 +40,7 @@ const DEMO_DOCTORS = [
   },
   {
     name: "Dr. Ananya Krishnan", email: "ananya.krishnan@mindguard.demo",
+    photo: "https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=200&h=200&fit=crop&crop=face",
     category: "counselor", degree: "M.Sc Counselling Psychology",
     university: "Christ University, Bangalore", registrationNumber: "RCI/2020/11111",
     yearsOfExperience: 4, bio: "Specializing in student mental health, academic stress, and career anxiety. I speak Tamil and English fluently and understand the unique pressures of Indian students.",
@@ -57,6 +60,7 @@ const DEMO_DOCTORS = [
   },
   {
     name: "Dr. Suresh Nair", email: "suresh.nair@mindguard.demo",
+    photo: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=200&h=200&fit=crop&crop=face",
     category: "psychiatrist", degree: "MBBS, MD Psychiatry",
     university: "AIIMS, New Delhi", registrationNumber: "MCI/2012/99999",
     yearsOfExperience: 15, bio: "Senior psychiatrist with expertise in severe mental health conditions. I provide medication management alongside therapy for comprehensive care.",
@@ -74,6 +78,7 @@ const DEMO_DOCTORS = [
   },
   {
     name: "Dr. Meera Patel", email: "meera.patel@mindguard.demo",
+    photo: "https://images.unsplash.com/photo-1651008376811-b90baee60c1f?w=200&h=200&fit=crop&crop=face",
     category: "psychologist", degree: "M.A Psychology, M.Phil",
     university: "Gujarat University", registrationNumber: "RCI/2017/22222",
     yearsOfExperience: 7, bio: "Specializing in women's mental health, postpartum depression, and relationship counseling. I offer sessions in Gujarati, Hindi, and English.",
@@ -91,6 +96,7 @@ const DEMO_DOCTORS = [
   },
   {
     name: "Dr. Arjun Reddy", email: "arjun.reddy@mindguard.demo",
+    photo: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=200&h=200&fit=crop&crop=face",
     category: "psychologist", degree: "M.Phil Clinical Psychology",
     university: "Osmania University, Hyderabad", registrationNumber: "RCI/2019/33333",
     yearsOfExperience: 5, bio: "Telugu and English speaking psychologist specializing in workplace stress, burnout, and performance anxiety. I work with IT professionals and students.",

@@ -7,7 +7,6 @@ import PageContainer from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
-import Image from "next/image";
 import { Star, Clock, Globe, Filter, Search, CheckCircle2, Video, MessageSquare, Phone } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -16,7 +15,7 @@ type Doctor = {
   degree: string; yearsOfExperience: number; bio: string; languages: string[];
   sessionFees: { thirtyMin: number; fortyFiveMin: number; sixtyMin: number };
   sessionModes: string[]; rating: number; reviewCount: number;
-  isVerified: boolean; approachStyle: string;
+  isVerified: boolean; approachStyle: string; photo?: string;
 };
 
 const CATEGORIES = [
@@ -169,10 +168,12 @@ function DoctorsContent() {
                 <div key={doc._id} className="card card-hover p-5 flex flex-col">
                   {/* Header */}
                   <div className="mb-3 flex items-start gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl gradient-brand text-xl text-white shadow-brand overflow-hidden">
-                      {(doc as any).photo ? (
-                        <Image src={(doc as any).photo} alt={doc.name} width={48} height={48} className="h-full w-full object-cover rounded-xl" />
-                      ) : doc.name.charAt(0)}
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl gradient-brand text-xl text-white shadow-brand overflow-hidden">
+                      {doc.photo ? (
+                        <img src={doc.photo} alt={doc.name} className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = "none"; }} />
+                      ) : (
+                        <span className="text-lg" style={{ fontWeight: 800 }}>{doc.name.charAt(0)}</span>
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
