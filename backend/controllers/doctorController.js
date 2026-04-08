@@ -30,7 +30,7 @@ const getDoctors = async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(limit);
     const [doctors, total] = await Promise.all([
-      Doctor.find(filter).sort(sortObj).skip(skip).limit(Number(limit)).select('-bankDetails -documents -registrationNumber'),
+      Doctor.find(filter).sort(sortObj).skip(skip).limit(Number(limit)).select('-bankDetails -documents'),
       Doctor.countDocuments(filter),
     ]);
 

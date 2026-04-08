@@ -94,6 +94,7 @@ export default function ForumPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState("all");
+  const [postCategory, setPostCategory] = useState("general");
   const [search, setSearch] = useState("");
   const { t } = useLanguage();
 
@@ -116,7 +117,7 @@ export default function ForumPage() {
     if (!content.trim()) return;
     setLoading(true);
     try {
-      await api.post("/forum/create", { content, category: "general" });
+      await api.post("/forum/create", { content, category: postCategory });
       setContent("");
       loadPosts();
     } catch { /* silent */ }
@@ -152,6 +153,20 @@ export default function ForumPage() {
                   <Textarea value={content} onChange={e => setContent(e.target.value)}
                     placeholder={t("forum.placeholder")}
                     className="mb-3 min-h-[120px] resize-none rounded-xl border-slate-200 bg-slate-50 text-sm focus:bg-white" />
+                  {/* Category selector */}
+                  <div className="mb-3">
+                    <p className="text-[10px] text-slate-400 uppercase tracking-wide mb-2" style={{ fontWeight: 600 }}>Category</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATEGORIES.filter(c => c !== "all").map(c => (
+                        <button key={c} type="button"
+                          onClick={() => setPostCategory(c)}
+                          className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${postCategory === c ? "bg-primary text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                          style={{ fontWeight: postCategory === c ? 700 : 500 }}>
+                          {c}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <Button onClick={handlePost} disabled={loading || !content.trim()}
                     className="w-full h-9 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
                     <Send className="h-3.5 w-3.5" />
