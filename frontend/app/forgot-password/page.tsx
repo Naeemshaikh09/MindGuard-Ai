@@ -63,15 +63,15 @@ export default function ForgotPasswordPage() {
               {step === "request" && (
                 <>
                   <h1 className="mb-1 text-xl text-slate-900" style={{ fontWeight: 800 }}>Reset password</h1>
-                  <p className="mb-6 text-sm text-slate-500">Enter your display name and email to receive an OTP.</p>
+                  <p className="mb-6 text-sm text-slate-500">Enter your email to receive a reset OTP.</p>
                   <form onSubmit={handleRequest} className="space-y-4">
-                    <div>
-                      <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Display name</label>
-                      <Input required value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="your_anonymous_name" className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white" />
-                    </div>
                     <div>
                       <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Email address</label>
                       <Input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white" />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Display name <span className="text-slate-400 font-normal">(optional)</span></label>
+                      <Input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="your_anonymous_name" className="h-10 rounded-lg border-slate-200 bg-slate-50 text-sm focus:bg-white" />
                     </div>
                     {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600" style={{ fontWeight: 500 }}>{error}</p>}
                     <Button type="submit" disabled={loading} className="w-full h-10 rounded-lg text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>

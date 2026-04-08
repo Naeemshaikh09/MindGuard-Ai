@@ -256,17 +256,22 @@ const deleteAccount = async (req, res) => {
 const requestPasswordReset = async (req, res) => {
   try {
     const { displayName, email } = req.body;
-    if (!displayName || !email) {
-      return res.status(400).json({ success: false, message: 'Display name and email are required' });
+    if (!email) {
+      return res.status(400).json({ success: false, message: 'Email is required' });
     }
 
-    const user = await User.findOne({ displayName: displayName.trim().toLowerCase() });
+    // Support lookup by email alone, or email + displayName
+    const query = displayName
+      ? { $or: [{ displayName: displayName.trim().toLowerCase() }, { email: email.trim().toLowerCase() }] }
+      : { email: email.trim().toLowerCase() };
+
+    const user = await User.findOne(query);
     if (!user) {
       return res.json({ success: true, message: 'If this account exists, an OTP has been sent.' });
     }
 
     const otp = generateOTP();
-    storeOTP(displayName, otp);
+    storeOTP(user.displayName, otp);
 
     // Dev mode — email not configured, return OTP directly
     if (!isEmailConfigured()) {
