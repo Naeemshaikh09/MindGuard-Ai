@@ -69,18 +69,24 @@ export default function MeditationPage() {
             </div>
 
             {!selected ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {SESSIONS.map(s => (
-                  <button key={s.id} onClick={() => start(s)}
-                    className="card card-hover p-5 text-left">
-                    <div className={`mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${s.color} text-2xl shadow-md`}>{s.emoji}</div>
-                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{lang === "hi" ? s.nameHi : s.name}</p>
-                    <div className="mt-2 flex items-center gap-2">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500" style={{ fontWeight: 500 }}>{fmt(s.duration)}</span>
-                      <span className="text-xs text-primary" style={{ fontWeight: 600 }}>Start →</span>
-                    </div>
-                  </button>
-                ))}
+              <div className="space-y-4">
+                <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 flex items-center gap-2">
+                  <span className="text-sm">🕉️</span>
+                  <p className="text-xs text-slate-600" style={{ fontWeight: 500 }}>Indian techniques — Pranayama, Yoga Nidra, Om Chanting</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {SESSIONS.map(s => (
+                    <button key={s.id} onClick={() => start(s)}
+                      className="card card-hover p-5 text-left">
+                      <div className={`mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br ${s.color} text-2xl shadow-md`}>{s.emoji}</div>
+                      <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{lang === "hi" ? s.nameHi : s.name}</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500" style={{ fontWeight: 500 }}>{fmt(s.duration)}</span>
+                        <span className="text-xs text-primary" style={{ fontWeight: 600 }}>Start →</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="card p-8 text-center">

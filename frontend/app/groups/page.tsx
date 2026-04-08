@@ -63,16 +63,22 @@ export default function GroupsPage() {
             </div>
 
             {!room ? (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {ROOMS.map(r => (
-                  <button key={r.id} onClick={() => joinRoom(r.id)}
-                    className={`card card-hover p-5 text-left border ${r.color}`}>
-                    <div className="text-3xl mb-2">{r.emoji}</div>
-                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{r.name}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">{r.desc}</p>
-                    <p className="mt-2 text-xs text-primary" style={{ fontWeight: 600 }}>{t("groups.join")}</p>
-                  </button>
-                ))}
+              <div className="space-y-4">
+                <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <p className="text-xs text-slate-600" style={{ fontWeight: 500 }}>Anonymous · AI-moderated · Safe space</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {ROOMS.map(r => (
+                    <button key={r.id} onClick={() => joinRoom(r.id)}
+                      className={`card card-hover p-5 text-left border ${r.color}`}>
+                      <div className="text-3xl mb-2">{r.emoji}</div>
+                      <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{r.name}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">{r.desc}</p>
+                      <p className="mt-3 text-xs text-primary" style={{ fontWeight: 600 }}>{t("groups.join")} →</p>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="card overflow-hidden" style={{ height: "560px" }}>

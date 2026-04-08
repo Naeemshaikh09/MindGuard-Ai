@@ -63,6 +63,13 @@ export default function VentPage() {
               </div>
               <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>{t("vent.title")}</h1>
               <p className="text-xs text-slate-500 mt-1">{t("vent.subtitle")}</p>
+              <div className="mt-2 flex items-center justify-center gap-3 text-[10px] text-slate-400">
+                <span>🔒 Private</span>
+                <span>·</span>
+                <span>💙 No judgment</span>
+                <span>·</span>
+                <span>🤝 No advice unless asked</span>
+              </div>
             </div>
 
             <div className="card overflow-hidden" style={{ height: "520px" }}>

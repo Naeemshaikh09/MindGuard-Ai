@@ -56,6 +56,10 @@ export default function StudentPage() {
                 <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>Student Mode</h1>
                 <p className="text-xs text-slate-500">For JEE/NEET/board exam stress, parent pressure, and academic burnout.</p>
               </div>
+              <div className="ml-auto hidden sm:flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-100 px-3 py-1 text-[10px] text-indigo-600" style={{ fontWeight: 600 }}>
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-400" />
+                Anonymous & Private
+              </div>
             </div>
 
             <div className="grid gap-5 lg:grid-cols-2">
