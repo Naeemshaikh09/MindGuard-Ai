@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '🦉',
       enum: ['🦉', '🦊', '🐻', '🐱', '🐰', '🐼', '🐬', '🐢', '🦁', '🐨', '🐧', '🦌',
-             '🦋', '🌟', '🌈', '🎭', '🌻', '🌙', '🔥', '💎'],
+             '🦋', '🌟', '🌈', '🎭', '🌻', '🌙', '🔥', '💎', '🧠', '🩺'],
     },
     ageGroup: {
       type: String,
