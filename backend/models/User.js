@@ -117,6 +117,7 @@ const userSchema = new mongoose.Schema(
     emailVerified: { type: Boolean, default: false },
     phone: { type: String, trim: true },
     phoneVerified: { type: Boolean, default: false },
+    welcomeEmailSent: { type: Boolean, default: false },
     // Part 2 — Enhanced onboarding fields
     onboardingComplete: { type: Boolean, default: false },
     issueCategory: {
