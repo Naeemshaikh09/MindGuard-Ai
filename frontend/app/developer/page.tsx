@@ -312,6 +312,30 @@ export default function DeveloperPage() {
             </div>
           </div>
 
+          {/* Recent forum posts — moderation feed */}
+          {stats?.recentPosts && stats.recentPosts.length > 0 && (
+            <div className="card p-5">
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Recent Community Posts</p>
+                <a href="/admin?tab=overview" className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>View all →</a>
+              </div>
+              <div className="space-y-2">
+                {stats.recentPosts.slice(0, 5).map((post: any) => (
+                  <div key={post._id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{post.authorName}</p>
+                      <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{post.content}</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">{new Date(post.createdAt).toLocaleString("en-IN")}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] text-slate-500 capitalize" style={{ fontWeight: 500 }}>
+                      {post.category || "general"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Quick actions */}
           <div className="card p-5">
             <p className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Quick Actions</p>

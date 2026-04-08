@@ -292,20 +292,30 @@ export default function AdminPage() {
                   <div className="card p-10 text-center">
                     <ShieldAlert className="h-10 w-10 text-slate-300 mx-auto mb-3" />
                     <p className="text-sm text-slate-400">No active crisis alerts.</p>
+                    <p className="text-xs text-slate-400 mt-1">Crisis messages will appear here when detected.</p>
                   </div>
                 ) : crisisAlerts.map((alert: any) => (
-                  <div key={alert._id} className="card p-5 border-red-200 bg-red-50/30">
+                  <div key={alert._id} className="card p-5 border-l-4 border-red-400">
                     <div className="flex items-start gap-3">
-                      <AlertTriangle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-100">
+                        <AlertTriangle className="h-4 w-4 text-red-500" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{alert.userId?.displayName || "Anonymous"}</p>
                           <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${RISK_COLOR[alert.crisisLevel] || RISK_COLOR.high}`} style={{ fontWeight: 600 }}>
-                            {alert.crisisLevel}
+                            {alert.crisisLevel} risk
                           </span>
+                          <span className="text-[10px] text-slate-400">{new Date(alert.createdAt).toLocaleString("en-IN")}</span>
                         </div>
-                        <p className="text-xs text-slate-600 line-clamp-2">{alert.content}</p>
-                        <p className="text-[10px] text-slate-400 mt-1">{new Date(alert.createdAt).toLocaleString("en-IN")}</p>
+                        <p className="text-xs text-slate-600 mb-3 leading-relaxed line-clamp-3">{alert.content}</p>
+                        <div className="flex gap-2">
+                          <a href="/therapist" target="_blank" rel="noopener noreferrer">
+                            <Button size="sm" variant="outline" className="h-7 rounded-lg px-3 text-[10px] border-red-200 text-red-600 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                              View Helplines
+                            </Button>
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </div>
