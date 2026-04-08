@@ -441,6 +441,22 @@ export default function ProfilePage() {
                         </Button>
                       </Link>
                     </div>
+                    <div className="card p-5">
+                      <p className="mb-1 text-sm text-slate-900" style={{ fontWeight: 700 }}>Account Security</p>
+                      <p className="text-xs text-slate-500 mb-3">Your account is protected with JWT tokens and bcrypt password hashing.</p>
+                      <div className="space-y-2">
+                        {[
+                          { label: "Password", status: "Set", color: "text-emerald-600" },
+                          { label: "Email Verification", status: emailVerified ? "Verified" : "Not verified", color: emailVerified ? "text-emerald-600" : "text-amber-600" },
+                          { label: "Two-Factor Auth", status: twoFAEnabled ? "Enabled" : "Disabled", color: twoFAEnabled ? "text-emerald-600" : "text-slate-400" },
+                        ].map(item => (
+                          <div key={item.label} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+                            <span className="text-xs text-slate-600" style={{ fontWeight: 500 }}>{item.label}</span>
+                            <span className={`text-xs ${item.color}`} style={{ fontWeight: 600 }}>{item.status}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
 

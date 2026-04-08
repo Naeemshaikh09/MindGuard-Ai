@@ -18,6 +18,20 @@ export default function ResourcesPage() {
             <p className="text-xs text-slate-500">Guided calming tools, grounding techniques, and immediate support pathways.</p>
           </div>
 
+          {/* Emergency banner */}
+          <div className="mb-5 rounded-2xl bg-slate-900 p-4 flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-500/20">
+              <span className="text-lg">🆘</span>
+            </div>
+            <div className="flex-1">
+              <p className="text-sm text-white" style={{ fontWeight: 700 }}>In immediate danger?</p>
+              <p className="text-xs text-slate-400">Call <strong className="text-white">112</strong> (Emergency) or <strong className="text-white">iCall: 9152987821</strong></p>
+            </div>
+            <a href="tel:112" className="shrink-0 rounded-xl bg-red-500 px-4 py-2 text-xs text-white hover:bg-red-600 transition-colors" style={{ fontWeight: 700 }}>
+              Call 112
+            </a>
+          </div>
+
           <div className="grid gap-4 lg:grid-cols-2">
             <BreathingExercise />
             <GroundingCard />
