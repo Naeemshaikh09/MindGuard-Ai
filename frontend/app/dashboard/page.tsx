@@ -14,8 +14,79 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
 import { getToken } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Clock, Calendar } from "lucide-react";
+import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Clock, Calendar, Brain, Sparkles, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+
+// ─── Care Path Widget ─────────────────────────────────────────────────────────
+function CarePathWidget() {
+  const [rec, setRec] = useState<any>(null);
+  useEffect(() => {
+    api.get("/care-path/latest").then(r => setRec(r.data.data.recommendation)).catch(() => {});
+  }, []);
+  if (!rec) return null;
+  const SEVERITY_COLOR: Record<string, string> = {
+    minimal: "bg-emerald-50 border-emerald-200 text-emerald-700",
+    mild: "bg-amber-50 border-amber-200 text-amber-700",
+    moderate: "bg-orange-50 border-orange-200 text-orange-700",
+    severe: "bg-red-50 border-red-200 text-red-700",
+    critical: "bg-red-100 border-red-400 text-red-900",
+  };
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-2 mb-3">
+        <Brain className="h-4 w-4 text-violet-500" />
+        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Your Care Path</p>
+      </div>
+      <div className={`rounded-xl border px-3 py-2.5 mb-3 ${SEVERITY_COLOR[rec.severityBand] || SEVERITY_COLOR.minimal}`}>
+        <p className="text-xs capitalize" style={{ fontWeight: 700 }}>{rec.severityBand} — {rec.recommendationType?.replace(/_/g, " ")}</p>
+        <p className="text-[10px] mt-0.5 leading-relaxed opacity-80">{rec.aiReason}</p>
+      </div>
+      <Link href="/care-path">
+        <Button size="sm" variant="outline" className="w-full h-8 rounded-xl text-xs border-slate-200 gap-1.5" style={{ fontWeight: 600 }}>
+          View Full Recommendation <ArrowRight className="h-3 w-3" />
+        </Button>
+      </Link>
+    </div>
+  );
+}
+
+// ─── Active Program Widget ────────────────────────────────────────────────────
+function ActiveProgramWidget() {
+  const [prog, setProg] = useState<any>(null);
+  useEffect(() => {
+    api.get("/programs/my").then(r => {
+      const active = (r.data.data.programs || []).find((p: any) => p.status === "active");
+      if (active) setProg(active);
+    }).catch(() => {});
+  }, []);
+  if (!prog) return null;
+  const p = prog.programId;
+  if (!p) return null;
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-2 mb-3">
+        <Sparkles className="h-4 w-4 text-amber-500" />
+        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Active Program</p>
+      </div>
+      <div className="flex items-center gap-3 mb-3">
+        <span className="text-2xl">{p.emoji}</span>
+        <div className="flex-1">
+          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{p.title}</p>
+          <p className="text-[10px] text-slate-400">Day {prog.currentDay} of {p.durationDays}</p>
+        </div>
+        <span className="text-sm text-primary" style={{ fontWeight: 900 }}>{prog.progressScore}%</span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 mb-3">
+        <div className="h-full rounded-full gradient-brand transition-all" style={{ width: `${prog.progressScore}%` }} />
+      </div>
+      <Link href={`/programs/${p._id}`}>
+        <Button size="sm" className="w-full h-8 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+          Continue Day {prog.currentDay}
+        </Button>
+      </Link>
+    </div>
+  );
+}
 
 // Lazy upgrade prompt for free users
 function UpgradePrompt() {
@@ -249,6 +320,10 @@ export default function DashboardPage() {
                 )}
                 <QuickActions />
                 <InsightCard phq9={data?.latestAssessment?.PHQ9} gad7={data?.latestAssessment?.GAD7} />
+
+                {/* Care Path + Programs — new features */}
+                <CarePathWidget />
+                <ActiveProgramWidget />
 
                 {/* Badges */}
                 <div className="card p-5">
