@@ -223,6 +223,11 @@ function LoginForm() {
         {" & "}
         <Link href="/profile" className="underline hover:text-slate-600">Terms</Link>.
       </p>
+      <div className="mt-4 flex items-center justify-center gap-4 text-[10px] text-slate-400">
+        <span className="flex items-center gap-1">🔒 AES-256 Encrypted</span>
+        <span className="flex items-center gap-1">🛡️ DPDP Act 2023</span>
+        <span className="flex items-center gap-1">👤 Anonymous</span>
+      </div>
     </div>
   );
 }
