@@ -7,8 +7,9 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
-import { Heart, MessageCircle, Send, Search, ChevronDown, ChevronUp } from "lucide-react";
+import { Heart, MessageCircle, Send, Search, ChevronDown, ChevronUp, Flag, Shield } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { toast } from "@/lib/toast";
 
 type Comment = { _id?: string; authorName: string; authorAvatar: string; content: string; createdAt: string };
 type Post = {
@@ -17,6 +18,16 @@ type Post = {
 };
 
 const CATEGORIES = ["all", "general", "stress", "anxiety", "depression", "motivation", "gratitude", "relationships"];
+
+const CATEGORY_COLOR: Record<string, string> = {
+  general: "bg-slate-100 text-slate-600",
+  stress: "bg-amber-50 text-amber-700",
+  anxiety: "bg-blue-50 text-blue-700",
+  depression: "bg-indigo-50 text-indigo-700",
+  motivation: "bg-emerald-50 text-emerald-700",
+  gratitude: "bg-rose-50 text-rose-700",
+  relationships: "bg-violet-50 text-violet-700",
+};
 
 // Comment section for a single post
 function CommentSection({ post, onCommentAdded }: { post: Post; onCommentAdded: () => void }) {
@@ -128,6 +139,9 @@ export default function ForumPage() {
             <div className="mb-5">
               <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>{t("forum.title")}</h1>
               <p className="text-xs text-slate-500">{t("forum.subtitle")}</p>
+              <div className="mt-2 flex items-center gap-1.5 text-[10px] text-emerald-600" style={{ fontWeight: 600 }}>
+                <Shield className="h-3 w-3" /> AI-moderated · Anonymous · Safe space
+              </div>
             </div>
 
             <div className="grid gap-5 lg:grid-cols-[1fr_1.5fr]">
@@ -184,21 +198,29 @@ export default function ForumPage() {
                   </div>
                 ) : (
                   posts.map(post => (
-                    <div key={post._id} className="card card-hover p-5">
+                    <div key={post._id} className="card p-5">
                       <div className="mb-3 flex items-center gap-2.5">
                         <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-base">{post.authorAvatar || "🦋"}</div>
-                        <div>
+                        <div className="flex-1">
                           <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{post.authorName}</p>
                           <p className="text-[10px] text-slate-400">{new Date(post.createdAt).toLocaleDateString("en-IN")}</p>
                         </div>
-                        <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500 capitalize" style={{ fontWeight: 500 }}>{post.category}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] capitalize ${CATEGORY_COLOR[post.category] || CATEGORY_COLOR.general}`} style={{ fontWeight: 600 }}>{post.category}</span>
+                        <button onClick={async () => {
+                          try {
+                            await api.post("/doctor/reports/create", { reportType: "inappropriate_content", description: `Forum post: ${post._id}` });
+                            toast.success("Post reported. Our team will review it.");
+                          } catch { toast.error("Failed to report."); }
+                        }} className="text-slate-300 hover:text-red-400 transition-colors" title="Report post">
+                          <Flag className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                      <p className="text-sm leading-relaxed text-slate-700">{post.content}</p>
+                      <p className="text-sm leading-relaxed text-slate-700 mb-3">{post.content}</p>
 
                       {/* Like button */}
-                      <div className="mt-3 flex items-center gap-4 border-b border-slate-50 pb-3">
+                      <div className="flex items-center gap-4 border-b border-slate-50 pb-3">
                         <button onClick={() => handleLike(post._id)} className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-rose-500 transition-colors">
-                          <Heart className="h-3.5 w-3.5" /> {post.likeCount || 0}
+                          <Heart className="h-3.5 w-3.5" /> {post.likeCount || 0} {post.likeCount === 1 ? "support" : "supports"}
                         </button>
                       </div>
 

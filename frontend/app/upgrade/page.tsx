@@ -123,7 +123,7 @@ export default function UpgradePage() {
                     Go to Dashboard
                   </Button>
                 </Link>
-                <Link href="/settings">
+                <Link href="/profile">
                   <Button variant="outline" className="w-full h-10 rounded-xl text-sm border-slate-200" style={{ fontWeight: 600 }}>
                     Manage Subscription
                   </Button>

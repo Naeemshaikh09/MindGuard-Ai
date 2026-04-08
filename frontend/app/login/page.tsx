@@ -219,9 +219,9 @@ function LoginForm() {
 
       <p className="mt-6 text-center text-xs text-slate-400">
         By signing in, you agree to our{" "}
-        <Link href="/settings" className="underline hover:text-slate-600">Privacy Policy</Link>
+        <Link href="/profile" className="underline hover:text-slate-600">Privacy Policy</Link>
         {" & "}
-        <Link href="/settings" className="underline hover:text-slate-600">Terms</Link>.
+        <Link href="/profile" className="underline hover:text-slate-600">Terms</Link>.
       </p>
     </div>
   );
