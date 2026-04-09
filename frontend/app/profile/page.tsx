@@ -262,8 +262,12 @@ export default function ProfilePage() {
           <div className="py-6">
             {/* Header */}
             <div className="mb-6 flex items-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-3xl">
-                {avatar}
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 overflow-hidden">
+                {avatar && (avatar.startsWith("http") || avatar.startsWith("data:")) ? (
+                  <img src={avatar} alt="avatar" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-3xl">{avatar || "🦋"}</span>
+                )}
               </div>
               <div>
                 <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>{user?.displayName || "My Profile"}</h1>

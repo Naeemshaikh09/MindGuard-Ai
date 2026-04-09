@@ -1,6 +1,8 @@
+"use client";
 import { Mic } from "lucide-react";
 import EmotionBadge from "./EmotionBadge";
 import { chatTime } from "@/lib/timeAgo";
+import { getStoredUser } from "@/lib/storage";
 
 type ChatBubbleProps = {
   role: "user" | "assistant";
@@ -23,6 +25,9 @@ function renderContent(text: string) {
 
 export default function ChatBubble({ role, content, emotion, timestamp, isVoice }: ChatBubbleProps) {
   const isUser = role === "user";
+  const user = typeof window !== "undefined" ? getStoredUser() : null;
+  const userAvatar = user?.avatar;
+  const isAvatarUrl = userAvatar && (userAvatar.startsWith("http") || userAvatar.startsWith("data:"));
 
   return (
     <div className={`flex items-end gap-2.5 ${isUser ? "justify-end" : "justify-start"}`}>
@@ -59,8 +64,14 @@ export default function ChatBubble({ role, content, emotion, timestamp, isVoice 
 
       {/* User avatar */}
       {isUser && (
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-indigo-600 text-[10px] font-black text-white shadow-sm">
-          You
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl overflow-hidden bg-gradient-to-br from-primary to-indigo-600 shadow-sm">
+          {isAvatarUrl ? (
+            <img src={userAvatar} alt="you" className="h-full w-full object-cover" />
+          ) : userAvatar ? (
+            <span className="text-sm">{userAvatar}</span>
+          ) : (
+            <span className="text-[10px] font-black text-white">You</span>
+          )}
         </div>
       )}
     </div>

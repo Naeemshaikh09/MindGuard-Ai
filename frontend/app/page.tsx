@@ -33,9 +33,9 @@ const FEATURES = [
 ];
 
 const TESTIMONIALS = [
-  { text: "MindGuard helped me understand my anxiety and find the right therapist. The Hindi support made it so much easier.", name: "Priya S.", role: "Student, Mumbai", avatar: "🐱" },
-  { text: "The AI chat is available at 2am when I need it most. It actually understands Hinglish!", name: "Rahul M.", role: "Software Engineer, Bangalore", avatar: "🦊" },
-  { text: "As a therapist, the AI intake summaries save me 20 minutes per session. My patients love it too.", name: "Dr. Ananya K.", role: "Psychologist, Chennai", avatar: "🦉" },
+  { text: "MindGuard helped me understand my anxiety and find the right therapist. The Hindi support made it so much easier.", name: "Priya S.", role: "Student, Mumbai", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Priya&backgroundColor=ffd5dc&clotheType=BlazerSweater&hairColor=BrownDark&topType=LongHairStraight" },
+  { text: "The AI chat is available at 2am when I need it most. It actually understands Hinglish!", name: "Rahul M.", role: "Software Engineer, Bangalore", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Rahul&backgroundColor=b6e3f4&clotheType=Hoodie&hairColor=Black&facialHairType=BeardLight" },
+  { text: "As a therapist, the AI intake summaries save me 20 minutes per session. My patients love it too.", name: "Dr. Ananya K.", role: "Psychologist, Chennai", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Ananya&backgroundColor=c1f0c8&clotheType=BlazerShirt&hairColor=BrownDark&topType=LongHairCurvy&accessoriesType=Prescription01" },
 ];
 
 const TRUST_BADGES = [
@@ -220,7 +220,9 @@ export default function Home() {
                 </div>
                 <p className="text-sm text-slate-600 leading-relaxed mb-4 italic">&ldquo;{t.text}&rdquo;</p>
                 <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-base">{t.avatar}</div>
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
+                    <img src={t.avatar} alt={t.name} className="h-full w-full" loading="lazy" />
+                  </div>
                   <div>
                     <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{t.name}</p>
                     <p className="text-[10px] text-slate-400">{t.role}</p>
