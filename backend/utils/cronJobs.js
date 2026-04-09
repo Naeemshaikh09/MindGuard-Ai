@@ -165,6 +165,7 @@ function startAllCronJobs() {
   startWeeklyReportCron();
   startRelapseDetectionCron();
   startWelcomeEmailCron();
+  startSubscriptionExpiryCheckCron();
 
   // Daily backup at 2am IST
   const { scheduleBackup } = require('./backup');
@@ -266,3 +267,72 @@ function startRelapseDetectionCron() {
 }
 
 module.exports = { startAllCronJobs };
+
+// ─── Subscription expiry check: daily at 6am IST ─────────────────────────────
+// Downgrades expired subscriptions to free plan
+function startSubscriptionExpiryCheckCron() {
+  cron.schedule('0 6 * * *', safeAsync(async () => {
+    const Subscription = require('../models/Subscription');
+    const { createNotification } = require('../controllers/notificationController');
+
+    const now = new Date();
+
+    // Find expired active subscriptions
+    const expired = await Subscription.find({
+      status: 'active',
+      plan: { $ne: 'free' },
+      endDate: { $lt: now },
+      autoRenew: false,
+    }).limit(100).lean();
+
+    for (const sub of expired) {
+      try {
+        await Subscription.findByIdAndUpdate(sub._id, {
+          plan: 'free',
+          status: 'expired',
+          aiChatsLimit: 20,
+          sessionsIncluded: 0,
+        });
+        // Notify user
+        await createNotification(
+          sub.userId,
+          'system',
+          'Your subscription has expired',
+          'Your plan has been downgraded to Free. Upgrade to continue unlimited access.',
+          '/upgrade'
+        );
+        logger.info(`Subscription expired for user: ${sub.userId}`);
+      } catch { /* non-blocking */ }
+      await new Promise(r => setImmediate(r));
+    }
+
+    // Find subscriptions expiring in 3 days — send renewal reminder
+    const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const expiringSoon = await Subscription.find({
+      status: 'active',
+      plan: { $ne: 'free' },
+      endDate: { $gte: now, $lte: threeDaysFromNow },
+      renewalReminderSent: { $ne: true },
+    }).limit(100).lean();
+
+    for (const sub of expiringSoon) {
+      try {
+        await createNotification(
+          sub.userId,
+          'system',
+          'Your subscription expires in 3 days',
+          `Your ${sub.plan} plan expires on ${new Date(sub.endDate).toLocaleDateString('en-IN')}. Renew to keep your access.`,
+          '/upgrade'
+        );
+        await Subscription.findByIdAndUpdate(sub._id, { renewalReminderSent: true });
+        logger.info(`Renewal reminder sent for user: ${sub.userId}`);
+      } catch { /* non-blocking */ }
+      await new Promise(r => setImmediate(r));
+    }
+
+    if (expired.length > 0 || expiringSoon.length > 0) {
+      logger.info(`Subscription check: ${expired.length} expired, ${expiringSoon.length} expiring soon`);
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Subscription expiry check cron started (daily at 6am IST)');
+}

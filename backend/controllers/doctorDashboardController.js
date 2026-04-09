@@ -127,32 +127,34 @@ const getDoctorPatients = async (req, res) => {
     const doctor = await getDoctorForUser(req);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
-    // Get unique patients
-    const bookings = await Booking.find({ doctorId: doctor._id })
-      .populate('userId', 'displayName avatar currentRiskLevel wellnessScore streakDays')
-      .sort('-createdAt');
-
-    const patientMap = new Map();
-    for (const b of bookings) {
-      if (!b.userId) continue;
-      const uid = b.userId._id.toString();
-      if (!patientMap.has(uid)) {
-        patientMap.set(uid, {
-          user: b.userId,
-          sessionCount: 0,
-          lastSession: b.date,
-          totalSpent: 0,
-        });
-      }
-      const p = patientMap.get(uid);
-      p.sessionCount++;
-      p.totalSpent += b.amount;
-      if (b.date > p.lastSession) p.lastSession = b.date;
-    }
+    // Use aggregation to avoid N+1 — group by patient in one query
+    const patients = await Booking.aggregate([
+      { $match: { doctorId: doctor._id } },
+      { $sort: { date: -1 } },
+      { $group: {
+        _id: '$userId',
+        sessionCount: { $sum: 1 },
+        totalSpent: { $sum: '$amount' },
+        lastSession: { $first: '$date' },
+      }},
+      { $lookup: {
+        from: 'users',
+        localField: '_id',
+        foreignField: '_id',
+        as: 'user',
+        pipeline: [{ $project: { displayName: 1, avatar: 1, currentRiskLevel: 1, wellnessScore: 1 } }],
+      }},
+      { $unwind: { path: '$user', preserveNullAndEmpty: false } },
+      { $project: {
+        user: 1, sessionCount: 1, totalSpent: 1, lastSession: 1,
+      }},
+      { $sort: { sessionCount: -1 } },
+      { $limit: 100 },
+    ]);
 
     return res.json({
       success: true,
-      data: { patients: Array.from(patientMap.values()), total: patientMap.size },
+      data: { patients, total: patients.length },
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
