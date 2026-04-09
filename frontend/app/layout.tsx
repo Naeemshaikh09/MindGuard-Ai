@@ -56,7 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* Early redirect script — runs synchronously before React hydrates */}
         <script dangerouslySetInnerHTML={{ __html: `
           (function() {
-            var PROTECTED = ['/dashboard','/chat','/bookings','/progress','/journal','/settings','/notifications','/assessment','/report','/upgrade','/vent','/groups','/meditation','/forum','/search','/student','/doctor-dashboard','/care-path','/programs','/developer'];
+            var PROTECTED = ['/dashboard','/chat','/bookings','/progress','/journal','/settings','/notifications','/assessment','/report','/upgrade','/vent','/groups','/meditation','/forum','/search','/student','/doctor-dashboard','/doctor-profile','/care-path','/programs','/developer'];
             var path = window.location.pathname;
             var isProtected = PROTECTED.some(function(p) { return path === p || path.startsWith(p + '/'); });
             if (isProtected) {
