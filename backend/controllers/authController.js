@@ -49,6 +49,28 @@ const register = async (req, res) => {
       });
     }
 
+    // Check email uniqueness
+    if (email?.trim()) {
+      const emailExists = await User.findOne({ email: email.trim().toLowerCase() });
+      if (emailExists) {
+        return res.status(400).json({
+          success: false,
+          message: 'An account with this email already exists. Try logging in.',
+        });
+      }
+    }
+
+    // Check phone uniqueness
+    if (phone?.trim()) {
+      const phoneExists = await User.findOne({ phone: phone.trim() });
+      if (phoneExists) {
+        return res.status(400).json({
+          success: false,
+          message: 'An account with this phone number already exists.',
+        });
+      }
+    }
+
     const user = await User.create({
       displayName,
       avatar: avatar || '🦋',

@@ -210,8 +210,15 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs text-slate-400 uppercase tracking-widest" style={{ fontWeight: 600 }}>{greeting}</p>
-                <h1 className="text-xl text-slate-900" style={{ fontWeight: 800 }}>
-                  {data?.user?.avatar || "🦋"} {data?.user?.displayName || "Anonymous"}
+                <h1 className="text-xl text-slate-900 flex items-center gap-2" style={{ fontWeight: 800 }}>
+                  {data?.user?.avatar && (data.user.avatar.startsWith("http") || data.user.avatar.startsWith("data:")) ? (
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full overflow-hidden bg-slate-100">
+                      <img src={data.user.avatar} alt="" className="h-full w-full object-cover" />
+                    </span>
+                  ) : (
+                    <span>{data?.user?.avatar || "🦋"}</span>
+                  )}
+                  {data?.user?.displayName || "Anonymous"}
                 </h1>
               </div>
               <div className="flex items-center gap-2 flex-wrap">

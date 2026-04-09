@@ -393,9 +393,9 @@ export default function ProfilePage() {
                             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{item.desc}</p>
                           </div>
                           <button onClick={() => setConsent(c => ({ ...c, [item.key]: !c[item.key] }))}
-                            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${consent[item.key] ? "bg-primary" : "bg-slate-200"}`}
+                            className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${consent[item.key] ? "bg-primary" : "bg-slate-300"}`}
                             aria-label={`Toggle ${item.label}`}>
-                            <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${consent[item.key] ? "translate-x-6" : "translate-x-1"}`} />
+                            <span className={`absolute top-[3px] left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform duration-200 ${consent[item.key] ? "translate-x-5" : "translate-x-0"}`} />
                           </button>
                         </div>
                       ))}
@@ -450,8 +450,8 @@ export default function ProfilePage() {
                               <p className="text-xs text-slate-500 mt-0.5">{pref.desc}</p>
                             </div>
                             <button onClick={() => setNotifPrefs(p => ({ ...p, [pref.key]: !p[pref.key] }))}
-                              className={`relative h-6 w-11 rounded-full transition-colors ${notifPrefs[pref.key] ? "bg-primary" : "bg-slate-200"}`}>
-                              <span className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-transform ${notifPrefs[pref.key] ? "translate-x-6" : "translate-x-1"}`} />
+                              className={`relative h-6 w-11 rounded-full transition-colors duration-200 ${notifPrefs[pref.key] ? "bg-primary" : "bg-slate-300"}`}>
+                              <span className={`absolute top-[3px] left-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform duration-200 ${notifPrefs[pref.key] ? "translate-x-5" : "translate-x-0"}`} />
                             </button>
                           </div>
                         ))}

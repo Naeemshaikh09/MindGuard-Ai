@@ -194,8 +194,12 @@ export default function Navbar() {
             <div className="flex items-center gap-2">
               <Link href={user?.role === "doctor" ? "/doctor-profile" : "/profile"}>
                 <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex items-center" style={{ fontWeight: 600 }}>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-sm">
-                    {user?.avatar || "🦋"}
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 overflow-hidden text-sm">
+                    {user?.avatar && (user.avatar.startsWith("http") || user.avatar.startsWith("data:")) ? (
+                      <img src={user.avatar} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      user?.avatar || "🦋"
+                    )}
                   </span>
                   <span className="max-w-[80px] truncate">{user?.displayName || "Profile"}</span>
                 </Button>
