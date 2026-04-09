@@ -62,7 +62,13 @@ function CommentSection({ post, onCommentAdded }: { post: Post; onCommentAdded: 
             <div className="space-y-2">
               {post.comments.map((c, i) => (
                 <div key={c._id || i} className="flex items-start gap-2 rounded-xl bg-slate-50 p-3">
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-xs">{c.authorAvatar || "🦋"}</div>
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-xs overflow-hidden">
+                    {c.authorAvatar && (c.authorAvatar.startsWith("http") || c.authorAvatar.startsWith("data:")) ? (
+                      <img src={c.authorAvatar} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      c.authorAvatar || "🦋"
+                    )}
+                  </div>
                   <div>
                     <p className="text-[10px] text-slate-500 mb-0.5" style={{ fontWeight: 600 }}>{c.authorName}</p>
                     <p className="text-xs text-slate-700">{c.content}</p>
@@ -215,7 +221,13 @@ export default function ForumPage() {
                   posts.map(post => (
                     <div key={post._id} className="card p-5">
                       <div className="mb-3 flex items-center gap-2.5">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-base">{post.authorAvatar || "🦋"}</div>
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-base overflow-hidden">
+                          {post.authorAvatar && (post.authorAvatar.startsWith("http") || post.authorAvatar.startsWith("data:")) ? (
+                            <img src={post.authorAvatar} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            post.authorAvatar || "🦋"
+                          )}
+                        </div>
                         <div className="flex-1">
                           <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{post.authorName}</p>
                           <p className="text-[10px] text-slate-400">{new Date(post.createdAt).toLocaleDateString("en-IN")}</p>

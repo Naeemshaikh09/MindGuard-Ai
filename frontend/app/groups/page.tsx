@@ -109,7 +109,15 @@ export default function GroupsPage() {
                     const isMe = m.user === user?.id;
                     return (
                       <div key={m.id} className={`flex items-end gap-2 ${isMe ? "justify-end" : "justify-start"}`}>
-                        {!isMe && <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm">{m.avatar}</div>}
+                        {!isMe && (
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm overflow-hidden">
+                            {m.avatar && (m.avatar.startsWith("http") || m.avatar.startsWith("data:")) ? (
+                              <img src={m.avatar} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              m.avatar || "🦋"
+                            )}
+                          </div>
+                        )}
                         <div className={`flex max-w-[70%] flex-col gap-1 ${isMe ? "items-end" : "items-start"}`}>
                           {!isMe && <p className="px-1 text-[10px] text-slate-400" style={{ fontWeight: 600 }}>{m.name}</p>}
                           <div className={`rounded-xl px-3.5 py-2 text-xs ${isMe ? "rounded-br-sm bg-primary text-white" : "rounded-bl-sm border border-slate-100 bg-white text-slate-700"}`}>
