@@ -26,6 +26,12 @@ const TYPE_ICON: Record<string, React.ReactNode> = {
   ai_checkin:          <MessageSquare className="h-4 w-4 text-primary" />,
   follow_up_reminder:  <TrendingUp className="h-4 w-4 text-amber-500" />,
   weekly_report:       <Sparkles className="h-4 w-4 text-indigo-500" />,
+  // Doctor-specific
+  new_booking:         <Calendar className="h-4 w-4 text-emerald-500" />,
+  booking_cancelled:   <AlertTriangle className="h-4 w-4 text-red-500" />,
+  payout_processed:    <CheckCircle2 className="h-4 w-4 text-emerald-500" />,
+  verification_update: <CheckCircle2 className="h-4 w-4 text-blue-500" />,
+  patient_message:     <MessageSquare className="h-4 w-4 text-violet-500" />,
   system:              <AlertTriangle className="h-4 w-4 text-slate-400" />,
 };
 
