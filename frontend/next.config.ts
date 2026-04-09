@@ -45,6 +45,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Force webpack — never use Turbopack
+  experimental: {},
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

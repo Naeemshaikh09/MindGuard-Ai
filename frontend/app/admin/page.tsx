@@ -196,6 +196,22 @@ export default function AdminPage() {
                   ))}
                 </div>
 
+                {/* Revenue & bookings */}
+                <div className="grid gap-3 sm:grid-cols-4">
+                  {[
+                    { label: "Platform Revenue", value: `₹${((stats.overview as any).totalRevenue || 0).toLocaleString()}`, sub: "20% commission", color: "text-emerald-600" },
+                    { label: "Total Bookings", value: (stats.overview as any).totalBookings || 0, sub: "all time", color: "text-blue-600" },
+                    { label: "Completed Sessions", value: (stats.overview as any).completedSessions || 0, sub: "paid out", color: "text-violet-600" },
+                    { label: "Cancelled", value: (stats.overview as any).cancelledBookings || 0, sub: "refunded", color: "text-slate-500" },
+                  ].map((s, i) => (
+                    <div key={i} className="card p-4">
+                      <p className="text-xs text-slate-400 mb-1" style={{ fontWeight: 500 }}>{s.label}</p>
+                      <p className={`text-xl ${s.color}`} style={{ fontWeight: 900 }}>{s.value}</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">{s.sub}</p>
+                    </div>
+                  ))}
+                </div>
+
                 <div className="grid gap-4 lg:grid-cols-2">
                   <div className="card p-5">
                     <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Risk Distribution</p>
