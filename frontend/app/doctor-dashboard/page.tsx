@@ -10,7 +10,7 @@ import { toast } from "@/lib/toast";
 import {
   Calendar, Clock, Users, IndianRupee, FileText, CheckCircle2,
   Star, Video, Phone, MessageSquare,
-  ChevronRight, BarChart2, Settings, ShieldCheck, Download
+  ChevronRight, Settings, ShieldCheck, Download, Bell
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import TwoFactorSetup from "@/components/settings/TwoFactorSetup";
@@ -480,6 +480,13 @@ export default function DoctorDashboardPage() {
                               </button>
                             );
                           })}
+                          <Link href="/notifications" className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors">
+                            <div className="flex items-center gap-2.5">
+                              <Bell className="h-4 w-4 text-slate-400" />
+                              <span style={{ fontWeight: 500 }}>Notifications</span>
+                            </div>
+                            <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
+                          </Link>
                         </div>
                       </div>
 
