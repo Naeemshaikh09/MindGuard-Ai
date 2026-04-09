@@ -20,9 +20,14 @@ import { useLanguage } from "@/context/LanguageContext";
 // ─── Care Path Widget ─────────────────────────────────────────────────────────
 function CarePathWidget() {
   const [rec, setRec] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    api.get("/care-path/latest").then(r => setRec(r.data.data.recommendation)).catch(() => {});
+    api.get("/care-path/latest")
+      .then(r => setRec(r.data.data.recommendation))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
+  if (loading) return <div className="card h-24 skeleton" />;
   if (!rec) return null;
   const SEVERITY_COLOR: Record<string, string> = {
     minimal: "bg-emerald-50 border-emerald-200 text-emerald-700",
@@ -53,12 +58,17 @@ function CarePathWidget() {
 // ─── Active Program Widget ────────────────────────────────────────────────────
 function ActiveProgramWidget() {
   const [prog, setProg] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
-    api.get("/programs/my").then(r => {
-      const active = (r.data.data.programs || []).find((p: any) => p.status === "active");
-      if (active) setProg(active);
-    }).catch(() => {});
+    api.get("/programs/my")
+      .then(r => {
+        const active = (r.data.data.programs || []).find((p: any) => p.status === "active");
+        if (active) setProg(active);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
+  if (loading) return <div className="card h-24 skeleton" />;
   if (!prog) return null;
   const p = prog.programId;
   if (!p) return null;

@@ -13,13 +13,39 @@ function getRazorpay() {
 // ─── POST /api/payments/create-order ─────────────────────────────────────────
 const createOrder = async (req, res) => {
   try {
-    const { bookingId, discountAmount = 0 } = req.body;
+    const { bookingId, couponCode, discountAmount: clientDiscount = 0 } = req.body;
     const booking = await Booking.findOne({ _id: bookingId, userId: req.user._id });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     if (booking.paymentStatus === 'paid') return res.json({ success: true, message: 'Already paid', alreadyPaid: true });
 
     const razorpay = getRazorpay();
-    const discountedAmount = Math.max(0, booking.amount - Number(discountAmount));
+
+    // Validate coupon if provided
+    let validatedDiscount = 0;
+    if (couponCode) {
+      const Coupon = require('../models/Coupon');
+      const coupon = await Coupon.findOne({
+        code: couponCode.toUpperCase().trim(),
+        isActive: true,
+        $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+      });
+      if (!coupon) {
+        return res.status(400).json({ success: false, message: 'Invalid or expired coupon code' });
+      }
+      if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
+        return res.status(400).json({ success: false, message: 'Coupon usage limit reached' });
+      }
+      // Calculate discount
+      if (coupon.discountType === 'percentage') {
+        validatedDiscount = Math.round(booking.amount * (coupon.discountValue / 100));
+      } else {
+        validatedDiscount = Math.min(coupon.discountValue, booking.amount);
+      }
+      // Increment usage
+      await Coupon.findByIdAndUpdate(coupon._id, { $inc: { usedCount: 1 } });
+    }
+
+    const discountedAmount = Math.max(0, booking.amount - validatedDiscount);
     const totalWithGST = Math.round(discountedAmount * 1.18);
 
     // Mock order if Razorpay not configured
@@ -32,6 +58,7 @@ const createOrder = async (req, res) => {
           currency: 'INR',
           keyId: 'mock_key',
           isMock: true,
+          discountApplied: validatedDiscount,
         },
       });
     }
@@ -40,7 +67,7 @@ const createOrder = async (req, res) => {
       amount: totalWithGST * 100,
       currency: 'INR',
       receipt: booking.invoiceId,
-      notes: { bookingId, userId: req.user._id.toString(), discountAmount: String(discountAmount) },
+      notes: { bookingId, userId: req.user._id.toString(), discountAmount: String(validatedDiscount) },
     });
 
     return res.json({
@@ -139,4 +166,79 @@ const createSubscriptionOrder = async (req, res) => {
   }
 };
 
-module.exports = { createOrder, verifyPayment, createSubscriptionOrder };
+module.exports = { createOrder, verifyPayment, createSubscriptionOrder, razorpayBookingWebhook };
+
+// ─── POST /api/payments/webhook ───────────────────────────────────────────────
+// Handles Razorpay payment.authorized and payment.failed events for bookings
+async function razorpayBookingWebhook(req, res) {
+  try {
+    const crypto = require('crypto');
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+
+    // Verify webhook signature
+    if (secret) {
+      const signature = req.headers['x-razorpay-signature'];
+      const body = JSON.stringify(req.body);
+      const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
+      if (signature !== expected) {
+        return res.status(400).json({ success: false, message: 'Invalid webhook signature' });
+      }
+    }
+
+    const { event, payload } = req.body;
+    const logger = require('../utils/logger');
+    logger.info(`Razorpay booking webhook: ${event}`);
+
+    if (event === 'payment.authorized' || event === 'payment.captured') {
+      const payment = payload?.payment?.entity;
+      const bookingId = payment?.notes?.bookingId;
+      if (bookingId) {
+        const booking = await Booking.findById(bookingId);
+        if (booking && booking.paymentStatus !== 'paid') {
+          await Booking.findByIdAndUpdate(bookingId, {
+            paymentStatus: 'paid',
+            paymentMethod: 'razorpay',
+            paymentId: payment.id,
+          });
+          // Update doctor payout ledger
+          const Doctor = require('../models/Doctor');
+          const net = Math.round(booking.amount * 0.8);
+          const commission = Math.round(booking.amount * 0.2);
+          await Doctor.findByIdAndUpdate(booking.doctorId, {
+            $inc: {
+              'payoutLedger.totalGross': booking.amount,
+              'payoutLedger.totalNet': net,
+              'payoutLedger.totalCommission': commission,
+              'payoutLedger.pendingPayout': net,
+            },
+          });
+          logger.info(`Booking ${bookingId} marked paid via webhook`);
+        }
+      }
+    }
+
+    if (event === 'payment.failed') {
+      const payment = payload?.payment?.entity;
+      const bookingId = payment?.notes?.bookingId;
+      if (bookingId) {
+        await Booking.findByIdAndUpdate(bookingId, { paymentStatus: 'failed' });
+        logger.warn(`Booking ${bookingId} payment failed via webhook`);
+      }
+    }
+
+    if (event === 'refund.processed') {
+      const refund = payload?.refund?.entity;
+      const paymentId = refund?.payment_id;
+      if (paymentId) {
+        await Booking.findOneAndUpdate(
+          { paymentId },
+          { paymentStatus: 'refunded', status: 'cancelled' }
+        );
+      }
+    }
+
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

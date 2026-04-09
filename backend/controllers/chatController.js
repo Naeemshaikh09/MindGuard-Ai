@@ -373,6 +373,19 @@ const sendMessage = async (req, res) => {
 
     // Prompt injection protection (Section 21 of security PDF)
     if (detectPromptInjection(message)) {
+      // Log injection attempt for security monitoring
+      const AuditLog = require('../models/AuditLog');
+      AuditLog.create({
+        userId: req.user._id,
+        action: 'prompt_injection_attempt',
+        resource: 'chat',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+        metadata: { messagePreview: message.slice(0, 100) },
+      }).catch(() => {});
+      const logger = require('../utils/logger');
+      logger.warn(`PROMPT_INJECTION userId=${req.user._id} ip=${req.ip} msg="${message.slice(0, 80)}"`);
+
       return res.json({
         success: true,
         data: {
