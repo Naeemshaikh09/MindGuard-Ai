@@ -45,6 +45,26 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Skip type checking and linting during dev builds for speed
+  typescript: { ignoreBuildErrors: false },
+  eslint: { ignoreDuringBuilds: false },
+  // Optimize webpack for faster dev compilation
+  webpack: (config, { dev }) => {
+    if (dev) {
+      // Faster source maps in dev
+      config.devtool = 'eval-cheap-module-source-map';
+    }
+    return config;
+  },
+  experimental: {
+    // Pre-bundle heavy packages to avoid re-compiling them on every page
+    optimizePackageImports: [
+      'lucide-react',
+      'recharts',
+      'socket.io-client',
+      '@radix-ui/react-slot',
+    ],
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },
