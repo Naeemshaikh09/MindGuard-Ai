@@ -54,7 +54,7 @@ router.post('/verify-email/request', protect, otpLimiter, authController.request
 router.post('/verify-email/confirm', protect, authController.verifyEmail);
 router.delete('/account', protect, authController.deleteAccount);
 router.post('/forgot-password', resetLimiter, authController.requestPasswordReset);
-router.post('/reset-password', authController.verifyOTPAndReset);
+router.post('/reset-password', resetLimiter, authController.verifyOTPAndReset);
 
 // ─── Phone OTP (Feature 2 — PDF) ─────────────────────────────────────────────
 router.post('/send-otp', otpLimiter, authController.sendPhoneOTP);

@@ -47,7 +47,9 @@ const bookingSchema = new mongoose.Schema(
 
 bookingSchema.index({ userId: 1, status: 1 });
 bookingSchema.index({ doctorId: 1, date: 1 });
+bookingSchema.index({ doctorId: 1, date: 1, status: 1 }); // for doctor dashboard queries
 bookingSchema.index({ date: 1, time: 1, doctorId: 1 });
+bookingSchema.index({ createdAt: -1 }); // for pagination
 // Cron job index — session reminder queries this every 30 min
 bookingSchema.index({ status: 1, date: 1, reminderSent: 1 });
 // Follow-up reminder cron

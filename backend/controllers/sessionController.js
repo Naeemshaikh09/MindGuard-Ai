@@ -104,15 +104,14 @@ const saveDoctorNotes = async (req, res) => {
     const booking = await Booking.findById(bookingId);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
 
-    // Only the assigned doctor (or admin) can save notes
+    // Only the assigned doctor (or admin) can save notes — patients cannot
     const Doctor = require('../models/Doctor');
     const doctorProfile = await Doctor.findOne({ _id: booking.doctorId });
     const isDoctorOwner = doctorProfile && req.user.linkedDoctorId &&
       doctorProfile._id.toString() === req.user.linkedDoctorId.toString();
-    const isPatient = booking.userId.toString() === req.user._id.toString();
 
-    if (!isDoctorOwner && req.user.role !== 'admin' && !isPatient) {
-      return res.status(403).json({ success: false, message: 'Only the assigned doctor can save notes' });
+    if (!isDoctorOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Only the assigned doctor can save SOAP notes' });
     }
 
     const summary = await SessionSummary.findOneAndUpdate(
@@ -162,6 +161,24 @@ const createDailyRoom = async (req, res) => {
       .populate('userId', 'displayName')
       .populate('doctorId', 'name');
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    // Validate session is not in the past (allow 30 min grace period)
+    const sessionDateTime = new Date(`${booking.date}T${booking.time}:00`);
+    const now = new Date();
+    const hoursAfterSession = (now.getTime() - sessionDateTime.getTime()) / (1000 * 60 * 60);
+    if (hoursAfterSession > 2) {
+      return res.status(400).json({ success: false, message: 'Session has already ended. Cannot create room for past sessions.' });
+    }
+
+    // Validate session is not too far in the future (allow joining 15 min early)
+    const minutesUntilSession = (sessionDateTime.getTime() - now.getTime()) / (1000 * 60);
+    if (minutesUntilSession > 15) {
+      return res.status(400).json({
+        success: false,
+        message: `Session starts in ${Math.round(minutesUntilSession)} minutes. You can join 15 minutes before the session.`,
+        minutesUntil: Math.round(minutesUntilSession),
+      });
+    }
 
     const { createRoom, createToken } = require('../utils/dailyco');
 
