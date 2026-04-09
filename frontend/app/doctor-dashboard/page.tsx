@@ -142,7 +142,7 @@ function NotesModal({ bookingId, onClose }: { bookingId: string; onClose: () => 
   );
 }
 
-const TABS = ["overview", "sessions", "patients", "earnings", "availability", "security"] as const;
+const TABS = ["overview", "sessions", "patients", "earnings", "availability", "messages", "security"] as const;
 type Tab = typeof TABS[number];
 
 export default function DoctorDashboardPage() {
@@ -156,6 +156,7 @@ export default function DoctorDashboardPage() {
   const [notesFor, setNotesFor] = useState<string | null>(null);
   const [completeness, setCompleteness] = useState<{ score: number; missing: string[]; completed?: number; total?: number } | null>(null);
   const [twoFAEnabled, setTwoFAEnabled] = useState(false);
+  const [conversations, setConversations] = useState<any[]>([]);
 
   useEffect(() => {
     const load = async () => {
@@ -193,6 +194,9 @@ export default function DoctorDashboardPage() {
     }
     if (tab === "earnings") {
       api.get("/doctor/earnings").then(r => setEarnings(r.data.data)).catch(() => {});
+    }
+    if (tab === "messages") {
+      api.get("/doctor/conversations").then(r => setConversations(r.data.data.conversations || [])).catch(() => {});
     }
   }, [tab, sessionFilter]);
 
@@ -461,6 +465,7 @@ export default function DoctorDashboardPage() {
                             { label: "Patients", icon: Users, tab: "patients" as Tab, count: stats.totalSessions },
                             { label: "Earnings", icon: IndianRupee, tab: "earnings" as Tab },
                             { label: "Availability", icon: Settings, tab: "availability" as Tab },
+                            { label: "Messages", icon: MessageSquare, tab: "messages" as Tab },
                             { label: "Security", icon: ShieldCheck, tab: "security" as Tab },
                           ].map(a => {
                             const Icon = a.icon;
@@ -861,6 +866,60 @@ export default function DoctorDashboardPage() {
               {/* AVAILABILITY TAB */}
               {tab === "availability" && (
                 <AvailabilityManager />
+              )}
+
+              {/* MESSAGES TAB */}
+              {tab === "messages" && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Patient Conversations</p>
+                      <p className="text-xs text-slate-400 mt-0.5">All message threads with your patients</p>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500" style={{ fontWeight: 600 }}>
+                      {conversations.length} thread{conversations.length !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+
+                  {conversations.length === 0 ? (
+                    <div className="card p-12 text-center">
+                      <MessageSquare className="h-10 w-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-sm text-slate-400">No conversations yet.</p>
+                      <p className="text-xs text-slate-300 mt-1">Messages from patients will appear here.</p>
+                    </div>
+                  ) : (
+                    <div className="card overflow-hidden divide-y divide-slate-50">
+                      {conversations.map((c, i) => (
+                        <Link key={i} href={`/bookings/${c.bookingId}/messages`}
+                          className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50/50 transition-colors">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm">
+                            {c.patient?.avatar || "👤"}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs text-slate-900 truncate" style={{ fontWeight: c.unreadCount > 0 ? 700 : 600 }}>
+                                {c.patient?.displayName || "Patient"}
+                              </p>
+                              {c.lastMessage && (
+                                <span className="text-[10px] text-slate-400 shrink-0">
+                                  {new Date(c.lastMessage.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                              {c.lastMessage ? c.lastMessage.content : `Session: ${c.date} at ${c.time}`}
+                            </p>
+                          </div>
+                          {c.unreadCount > 0 && (
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] text-white" style={{ fontWeight: 800 }}>
+                              {c.unreadCount}
+                            </span>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* SECURITY TAB */}

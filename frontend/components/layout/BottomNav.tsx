@@ -18,7 +18,7 @@ const DOCTOR_NAV_ITEMS = [
   { href: "/doctor-dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/doctor-dashboard?tab=sessions", icon: Calendar, label: "Sessions" },
   { href: "/doctor-dashboard?tab=patients", icon: Users, label: "Patients" },
-  { href: "/notifications", icon: Bell, label: "Alerts" },
+  { href: "/doctor-dashboard?tab=messages", icon: MessageSquare, label: "Messages" },
   { href: "/doctor-profile", icon: User, label: "Profile" },
 ];
 

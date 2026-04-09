@@ -47,6 +47,33 @@ router.post('/reports/create', protect, createReport);
 router.get('/reports', protect, getAdminReports);
 router.put('/reports/:id', protect, resolveReport);
 
+// Doctor conversations — list all bookings with message threads
+router.get('/conversations', protect, async (req, res) => {
+  try {
+    const User = require('../models/User');
+    const Booking = require('../models/Booking');
+    const DirectMessage = require('../models/DirectMessage');
+    const user = await User.findById(req.user._id).select('linkedDoctorId');
+    if (!user?.linkedDoctorId) return res.status(404).json({ success: false, message: 'Doctor profile not found' });
+
+    const bookings = await Booking.find({ doctorId: user.linkedDoctorId, status: { $in: ['upcoming', 'completed'] } })
+      .populate('userId', 'displayName avatar currentRiskLevel')
+      .sort({ date: -1 })
+      .limit(50)
+      .lean();
+
+    const conversations = await Promise.all(bookings.map(async (b) => {
+      const lastMsg = await DirectMessage.findOne({ bookingId: b._id }).sort({ createdAt: -1 }).lean();
+      const unread = await DirectMessage.countDocuments({ bookingId: b._id, senderId: { $ne: req.user._id }, isRead: false });
+      return { bookingId: b._id, date: b.date, time: b.time, patient: b.userId, lastMessage: lastMsg, unreadCount: unread };
+    }));
+
+    return res.json({ success: true, data: { conversations } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // Doctor profile update
 router.put('/profile', protect, async (req, res) => {
   try {
