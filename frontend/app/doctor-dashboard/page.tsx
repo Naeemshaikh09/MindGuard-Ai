@@ -452,6 +452,34 @@ export default function DoctorDashboardPage() {
                           </button>
                         </div>
                       )}
+
+                      {/* Upcoming sessions */}
+                      {dashboard?.upcomingSessions?.length > 0 && (
+                        <div className="card p-5">
+                          <div className="flex items-center justify-between mb-3">
+                            <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Upcoming Sessions</p>
+                            <button onClick={() => setTab("sessions")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>View all →</button>
+                          </div>
+                          <div className="space-y-2">
+                            {dashboard.upcomingSessions.slice(0, 4).map((s: Session) => (
+                              <div key={s._id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-slate-200 text-sm">
+                                    {s.userId?.avatar || "👤"}
+                                  </div>
+                                  <div>
+                                    <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
+                                    <p className="text-[10px] text-slate-400">{s.date} · {s.time} · {s.duration}min</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="flex items-center gap-0.5 text-[10px] text-slate-500 capitalize">{MODE_ICON[s.mode]} {s.mode}</span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Sidebar column */}
