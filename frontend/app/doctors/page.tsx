@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
 import {
-  Star, Clock, Globe, Search, CheckCircle2, Video,
+  Star, Globe, Search, CheckCircle2, Video,
   MessageSquare, Phone, SlidersHorizontal, X, Shield, Award
 } from "lucide-react";
 
