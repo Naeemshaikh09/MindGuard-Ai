@@ -488,22 +488,34 @@ export default function AdminPage() {
                     {users.map((u: any) => (
                       <div key={u._id} className="card p-4 flex items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-base">{u.avatar || "🦋"}</div>
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
+                            {u.avatar && (u.avatar.startsWith("http") || u.avatar.startsWith("data:")) ? (
+                              <img src={u.avatar} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <span className="text-base">{u.avatar || "🦋"}</span>
+                            )}
+                          </div>
                           <div>
                             <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{u.displayName}</p>
                             <div className="flex items-center gap-2 text-[10px] text-slate-400">
                               <span className="capitalize">{u.authMethod || "email"}</span>
                               <span>·</span>
                               <span>{new Date(u.createdAt).toLocaleDateString("en-IN")}</span>
-                              {u.email && <><span>·</span><span>{u.email}</span></>}
+                              {u.email && <><span>·</span><span className="truncate max-w-[120px]">{u.email}</span></>}
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${RISK_COLOR[u.currentRiskLevel] || RISK_COLOR.low}`} style={{ fontWeight: 600 }}>
                             {u.currentRiskLevel || "low"}
                           </span>
                           <span className="text-[10px] text-slate-400">W:{u.wellnessScore || 50}</span>
+                          {u.role === "admin" && (
+                            <span className="rounded-full bg-violet-50 border border-violet-200 px-2 py-0.5 text-[10px] text-violet-700" style={{ fontWeight: 600 }}>admin</span>
+                          )}
+                          {u.role === "developer" && (
+                            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-white" style={{ fontWeight: 600 }}>dev</span>
+                          )}
                         </div>
                       </div>
                     ))}
