@@ -20,6 +20,8 @@ const subscriptionSchema = new mongoose.Schema(
     aiChatsLimit: { type: Number, default: 20 }, // free: 20/day, plus/care: unlimited
     sessionsIncluded: { type: Number, default: 0 }, // care: 1/month
     sessionsUsed: { type: Number, default: 0 },
+    renewalReminderSent: { type: Boolean, default: false },
+    lastRenewedAt: { type: Date },
   },
   { timestamps: true }
 );

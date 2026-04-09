@@ -16,6 +16,7 @@ import { getToken, getStoredUser } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
 import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Clock, Calendar, Brain, Sparkles, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 
 // ─── Care Path Widget ─────────────────────────────────────────────────────────
 function CarePathWidget() {
@@ -369,8 +370,12 @@ export default function DashboardPage() {
                 <InsightCard phq9={data?.latestAssessment?.PHQ9} gad7={data?.latestAssessment?.GAD7} />
 
                 {/* Care Path + Programs — new features */}
-                <CarePathWidget />
-                <ActiveProgramWidget />
+                <ErrorBoundary>
+                  <CarePathWidget />
+                </ErrorBoundary>
+                <ErrorBoundary>
+                  <ActiveProgramWidget />
+                </ErrorBoundary>
 
                 {/* Quick Support */}
                 <div className="card p-5">
