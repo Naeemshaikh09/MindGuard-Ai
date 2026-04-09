@@ -231,6 +231,11 @@ export default function DoctorDashboardPage() {
                 <span style={{ fontWeight: 700 }}>{doctor?.rating || "—"}</span>
                 <span className="text-slate-400">({doctor?.reviewCount || 0})</span>
               </div>
+              <Link href="/doctor-profile">
+                <Button variant="outline" size="sm" className="h-8 rounded-xl px-3 text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                  Edit Profile
+                </Button>
+              </Link>
             </div>
           </div>
 

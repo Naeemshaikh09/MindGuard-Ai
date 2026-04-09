@@ -47,4 +47,29 @@ router.post('/reports/create', protect, createReport);
 router.get('/reports', protect, getAdminReports);
 router.put('/reports/:id', protect, resolveReport);
 
+// Doctor profile update
+router.put('/profile', protect, async (req, res) => {
+  try {
+    const Doctor = require('../models/Doctor');
+    const User = require('../models/User');
+    const user = await User.findById(req.user._id).select('linkedDoctorId');
+    if (!user?.linkedDoctorId) return res.status(404).json({ success: false, message: 'Doctor profile not found' });
+
+    const allowed = [
+      'name', 'bio', 'approachStyle', 'sessionExpectations',
+      'languages', 'specializations', 'sessionModes',
+      'sessionFees', 'availability', 'photo', 'documents',
+    ];
+    const updates = {};
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) updates[key] = req.body[key];
+    }
+
+    const doctor = await Doctor.findByIdAndUpdate(user.linkedDoctorId, updates, { returnDocument: 'after' });
+    return res.json({ success: true, message: 'Profile updated.', data: { doctor } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;
