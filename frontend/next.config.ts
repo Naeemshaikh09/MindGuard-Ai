@@ -28,8 +28,8 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://checkout.razorpay.com", // unsafe-eval needed for Next.js dev
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
-      `img-src 'self' data: blob: https://res.cloudinary.com https://*.cloudinary.com https://lh3.googleusercontent.com`,
-      `connect-src 'self' ${API_ORIGIN} ${SOCKET_ORIGIN} wss://localhost:5000 ws://localhost:5000 wss://localhost:* ws://localhost:* https://*.daily.co https://accounts.google.com`,
+      `img-src 'self' data: blob: https://res.cloudinary.com https://*.cloudinary.com https://lh3.googleusercontent.com https://api.dicebear.com https://images.unsplash.com`,
+      `connect-src 'self' ${API_ORIGIN} ${SOCKET_ORIGIN} wss://localhost:5000 ws://localhost:5000 wss://localhost:* ws://localhost:* https://*.daily.co https://accounts.google.com https://api.dicebear.com`,
       `frame-src 'self' ${DAILY_URL}`, // Daily.co video iframe
       "frame-ancestors 'none'",
       "object-src 'none'",
