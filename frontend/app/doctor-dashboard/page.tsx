@@ -656,33 +656,45 @@ export default function DoctorDashboardPage() {
                     </div>
                   )}
 
-                  <p className="text-xs text-slate-500">{patients.length} unique patients</p>
+                  {/* Patient table */}
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs text-slate-500">{patients.length} unique patient{patients.length !== 1 ? "s" : ""}</p>
+                  </div>
                   {patients.length === 0 ? (
-                    <div className="card p-10 text-center"><p className="text-sm text-slate-400">No patients yet.</p></div>
-                  ) : patients.map((p, i) => (
-                    <div key={i} className="card p-4 flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-lg">{p.user.avatar}</div>
-                        <div>
-                          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{p.user.displayName}</p>
-                          <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                            <span>{p.sessionCount} sessions</span>
-                            <span>·</span>
-                            <span>Last: {p.lastSession}</span>
-                            <span>·</span>
-                            <span className="text-emerald-600" style={{ fontWeight: 600 }}>₹{p.totalSpent}</span>
-                          </div>
-                          <div className="mt-1 flex items-center gap-2">
-                            <span className={`rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[p.user.currentRiskLevel] || RISK_COLOR.low}`} style={{ fontWeight: 600 }}>
-                              {p.user.currentRiskLevel} risk
-                            </span>
-                            <span className="text-[10px] text-slate-400">Wellness: {p.user.wellnessScore}/100</span>
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
+                    <div className="card p-12 text-center">
+                      <Users className="h-10 w-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-sm text-slate-400">No patients yet.</p>
                     </div>
-                  ))}
+                  ) : (
+                    <div className="card overflow-hidden">
+                      <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-3 px-4 py-2.5 border-b border-slate-100 bg-slate-50">
+                        {["Patient", "Sessions", "Last Session", "Wellness", "Risk"].map(h => (
+                          <p key={h} className="text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>{h}</p>
+                        ))}
+                      </div>
+                      <div className="divide-y divide-slate-50">
+                        {patients.map((p, i) => (
+                          <div key={i} className="grid sm:grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-3 items-center px-4 py-3 hover:bg-slate-50/50 transition-colors">
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm">{p.user.avatar}</div>
+                              <p className="text-xs text-slate-900 truncate" style={{ fontWeight: 700 }}>{p.user.displayName}</p>
+                            </div>
+                            <p className="text-xs text-slate-600">{p.sessionCount}</p>
+                            <p className="text-xs text-slate-500">{p.lastSession}</p>
+                            <div className="flex items-center gap-1.5">
+                              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
+                                <div className="h-full rounded-full bg-emerald-400" style={{ width: `${p.user.wellnessScore}%` }} />
+                              </div>
+                              <span className="text-[10px] text-slate-400">{p.user.wellnessScore}</span>
+                            </div>
+                            <span className={`inline-block rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[p.user.currentRiskLevel] || RISK_COLOR.low}`} style={{ fontWeight: 600 }}>
+                              {p.user.currentRiskLevel}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
