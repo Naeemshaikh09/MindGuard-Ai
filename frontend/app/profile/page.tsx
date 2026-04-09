@@ -37,6 +37,49 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "data",          label: "Data & Account",    icon: <Download className="h-4 w-4" /> },
 ];
 
+// ─── Account Activity Card ────────────────────────────────────────────────────
+function AccountActivityCard() {
+  const [logs, setLogs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api.get("/auth/activity").then(r => setLogs(r.data.data?.logs || [])).catch(() => {}).finally(() => setLoading(false));
+  }, []);
+
+  const ACTION_ICON: Record<string, string> = {
+    login: "🔑", logout: "🚪", password_change: "🔒", profile_update: "✏️",
+    "2fa_enabled": "🛡️", "2fa_disabled": "⚠️", export_data: "📦",
+  };
+
+  return (
+    <div className="card p-5">
+      <p className="mb-1 text-sm text-slate-900" style={{ fontWeight: 700 }}>Account Activity</p>
+      <p className="text-xs text-slate-500 mb-3">Recent actions on your account.</p>
+      {loading ? (
+        <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="h-8 skeleton rounded-lg" />)}</div>
+      ) : logs.length === 0 ? (
+        <p className="text-xs text-slate-400 text-center py-4">No recent activity recorded.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {logs.slice(0, 8).map((log, i) => (
+            <div key={i} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <span className="text-sm">{ACTION_ICON[log.action] || "📋"}</span>
+                <span className="text-xs text-slate-700 capitalize" style={{ fontWeight: 500 }}>
+                  {log.action?.replace(/_/g, " ")}
+                </span>
+              </div>
+              <span className="text-[10px] text-slate-400">
+                {log.createdAt ? new Date(log.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("profile");
@@ -457,6 +500,7 @@ export default function ProfilePage() {
                         ))}
                       </div>
                     </div>
+                    <AccountActivityCard />
                   </div>
                 )}
 

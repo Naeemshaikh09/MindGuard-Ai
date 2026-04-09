@@ -57,7 +57,8 @@ function LoginForm() {
           const res = await api.post("/auth/google", { credential: response.credential });
           const { token, refreshToken, user } = res.data.data;
           setToken(token); if (refreshToken) setRefreshToken(refreshToken); setStoredUser(user);
-          router.push(searchParams.get("redirect") || "/dashboard");
+          if (user?.role === "doctor") router.push("/doctor-dashboard");
+          else router.push(searchParams.get("redirect") || "/dashboard");
         } catch (err: any) { setError(err?.response?.data?.message || "Google sign-in failed."); }
         finally { setGoogleLoading(false); }
       },
@@ -68,8 +69,10 @@ function LoginForm() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault(); setError(""); setLoading(true);
     try {
-      await loginUser({ displayName: identifier, password });
-      router.push(searchParams.get("redirect") || "/dashboard");
+      const res = await loginUser({ displayName: identifier, password });
+      const role = res.data?.user?.role;
+      if (role === "doctor") router.push("/doctor-dashboard");
+      else router.push(searchParams.get("redirect") || "/dashboard");
     } catch (err: any) { setError(err?.response?.data?.message || "Invalid credentials."); }
     finally { setLoading(false); }
   };

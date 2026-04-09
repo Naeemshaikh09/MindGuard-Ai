@@ -64,6 +64,21 @@ router.post('/verify-otp', loginLimiter, authController.verifyPhoneOTP);
 router.get('/privacy', protect, authController.getPrivacySettings);
 router.put('/privacy', protect, authController.updatePrivacySettings);
 
+// ─── Account Activity / Audit Log ────────────────────────────────────────────
+router.get('/activity', protect, async (req, res) => {
+  try {
+    const AuditLog = require('../models/AuditLog');
+    const logs = await AuditLog.find({ userId: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .select('action createdAt ipAddress')
+      .lean();
+    return res.json({ success: true, data: { logs } });
+  } catch (err) {
+    return res.json({ success: true, data: { logs: [] } });
+  }
+});
+
 // Contact / institution inquiry — public, rate limited
 router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 5, keyGenerator: (req) => ipKeyGenerator(req), standardHeaders: true, legacyHeaders: false }), async (req, res) => {
   try {

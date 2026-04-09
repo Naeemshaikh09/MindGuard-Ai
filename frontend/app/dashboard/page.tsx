@@ -12,7 +12,7 @@ import AIInsights from "@/components/dashboard/AIInsights";
 import QuickActions from "@/components/dashboard/QuickActions";
 import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
-import { getToken } from "@/lib/storage";
+import { getToken, getStoredUser } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
 import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Clock, Calendar, Brain, Sparkles, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -149,6 +149,9 @@ export default function DashboardPage() {
   const loadDashboard = useCallback(async () => {
     try {
       if (!getToken()) { router.push("/login"); return; }
+      // Redirect doctors to their own dashboard
+      const storedUser = getStoredUser();
+      if (storedUser?.role === "doctor") { router.replace("/doctor-dashboard"); return; }
       setLoading(true);
       const res = await api.get("/analytics/dashboard");
       setData(res.data.data);
