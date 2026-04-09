@@ -152,6 +152,7 @@ export default function DashboardPage() {
       // Redirect doctors to their own dashboard
       const storedUser = getStoredUser();
       if (storedUser?.role === "doctor") { router.replace("/doctor-dashboard"); return; }
+      if (storedUser?.role === "developer") { router.replace("/developer"); return; }
       setLoading(true);
       const res = await api.get("/analytics/dashboard");
       setData(res.data.data);

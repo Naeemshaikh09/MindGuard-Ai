@@ -58,6 +58,7 @@ function LoginForm() {
           const { token, refreshToken, user } = res.data.data;
           setToken(token); if (refreshToken) setRefreshToken(refreshToken); setStoredUser(user);
           if (user?.role === "doctor") router.push("/doctor-dashboard");
+          else if (user?.role === "developer") router.push("/developer");
           else router.push(searchParams.get("redirect") || "/dashboard");
         } catch (err: any) { setError(err?.response?.data?.message || "Google sign-in failed."); }
         finally { setGoogleLoading(false); }
@@ -72,6 +73,7 @@ function LoginForm() {
       const res = await loginUser({ displayName: identifier, password });
       const role = res.data?.user?.role;
       if (role === "doctor") router.push("/doctor-dashboard");
+      else if (role === "developer") router.push("/developer");
       else router.push(searchParams.get("redirect") || "/dashboard");
     } catch (err: any) { setError(err?.response?.data?.message || "Invalid credentials."); }
     finally { setLoading(false); }
