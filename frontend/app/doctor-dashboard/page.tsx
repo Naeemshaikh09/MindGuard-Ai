@@ -220,7 +220,7 @@ export default function DoctorDashboardPage() {
                 <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>
                   {doctor ? `Dr. ${doctor.name}` : "Doctor Dashboard"}
                 </h1>
-                <p className="text-xs text-slate-500 capitalize">{doctor?.category?.replace("_", " ")} · {doctor?.verificationStatus}</p>
+                <p className="text-xs text-slate-500 capitalize">{doctor?.category?.replace("_", " ")}{doctor?.degree ? ` · ${doctor.degree}` : ""}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">

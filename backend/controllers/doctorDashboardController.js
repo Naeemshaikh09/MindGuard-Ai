@@ -57,6 +57,8 @@ const getDoctorDashboard = async (req, res) => {
       data: {
         doctor: {
           _id: doctor._id, name: doctor.name, category: doctor.category,
+          degree: doctor.degree, university: doctor.university,
+          yearsOfExperience: doctor.yearsOfExperience,
           rating: doctor.rating, reviewCount: doctor.reviewCount,
           isVerified: doctor.isVerified, verificationStatus: doctor.verificationStatus,
           verificationNotes: doctor.verificationNotes || '',
