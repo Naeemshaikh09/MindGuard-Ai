@@ -49,6 +49,11 @@ export default function ForDoctorsPage() {
                 Register as Therapist <ArrowRight className="ml-1.5 h-4 w-4" />
               </Button>
             </Link>
+            <Link href="/doctor-pricing">
+              <Button variant="outline" className="h-10 rounded-xl px-8 text-sm border-slate-200" style={{ fontWeight: 600 }}>
+                View Pricing & Commission
+              </Button>
+            </Link>
             <Link href="/doctor-login">
               <Button variant="outline" className="h-10 rounded-xl px-8 text-sm border-slate-200" style={{ fontWeight: 600 }}>
                 Doctor Sign In

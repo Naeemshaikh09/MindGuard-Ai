@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, MessageSquare, BookOpen, Calendar, MoreHorizontal, X } from "lucide-react";
+import { LayoutDashboard, MessageSquare, BookOpen, Calendar, MoreHorizontal, X, Users, IndianRupee, User, Bell } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { hapticLight } from "@/lib/haptic";
 
@@ -11,6 +11,15 @@ const NAV_ITEMS = [
   { href: "/chat",       icon: MessageSquare,   label: "Chat" },
   { href: "/journal",    icon: BookOpen,        label: "Journal" },
   { href: "/bookings",   icon: Calendar,        label: "Sessions" },
+];
+
+// Doctor-specific bottom nav items
+const DOCTOR_NAV_ITEMS = [
+  { href: "/doctor-dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { href: "/doctor-dashboard?tab=sessions", icon: Calendar, label: "Sessions" },
+  { href: "/doctor-dashboard?tab=patients", icon: Users, label: "Patients" },
+  { href: "/notifications", icon: Bell, label: "Alerts" },
+  { href: "/doctor-profile", icon: User, label: "Profile" },
 ];
 
 const MORE_ITEMS = [
@@ -31,11 +40,21 @@ export default function BottomNav() {
   const pathname = usePathname();
   const [showMore, setShowMore] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [isDoctor, setIsDoctor] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const startY = useRef(0);
   const currentY = useRef(0);
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setMounted(true);
+    try {
+      const stored = localStorage.getItem("mindguard_user");
+      if (stored) {
+        const u = JSON.parse(stored);
+        setIsDoctor(u?.role === "doctor");
+      }
+    } catch { /* silent */ }
+  }, []);
 
   // Close on route change
   useEffect(() => { setShowMore(false); }, [pathname]);
@@ -69,7 +88,35 @@ export default function BottomNav() {
   const token = localStorage.getItem("mindguard_token");
   if (!token || hideOn.includes(pathname) || pathname.startsWith("/session/")) return null;
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const isActive = (href: string) => {
+    const base = href.split("?")[0];
+    return pathname === base || pathname.startsWith(base + "/");
+  };
+
+  // Doctor-specific bottom nav — no user features
+  if (isDoctor) {
+    return (
+      <>
+        <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl lg:hidden safe-area-bottom">
+          <div className="flex items-center justify-around px-2 py-2">
+            {DOCTOR_NAV_ITEMS.map(item => {
+              const Icon = item.icon;
+              const active = isActive(item.href);
+              return (
+                <Link key={item.href} href={item.href}
+                  onClick={() => hapticLight()}
+                  className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${active ? "text-primary" : "text-slate-400"}`}>
+                  <Icon className={`h-5 w-5 ${active ? "stroke-[2.5]" : "stroke-2"}`} />
+                  <span className="text-[10px]" style={{ fontWeight: active ? 700 : 500 }}>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+        <div className="h-16 lg:hidden" />
+      </>
+    );
+  }
 
   return (
     <>

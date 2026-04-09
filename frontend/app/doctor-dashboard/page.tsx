@@ -357,82 +357,164 @@ export default function DoctorDashboardPage() {
                     })}
                   </div>
 
-                  {/* Profile completeness */}
-                  {completeness && (completeness.score ?? 100) < 100 && (
-                    <div className="card p-5">
-                      <div className="mb-2 flex items-center justify-between">
-                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Profile Completeness</p>
-                        <span className={`text-sm ${completeness.score >= 80 ? "text-emerald-600" : completeness.score >= 50 ? "text-amber-600" : "text-red-500"}`} style={{ fontWeight: 800 }}>
-                          {completeness.score}%
-                        </span>
+                  {/* 2-column layout: main + sidebar */}
+                  <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+                    {/* Main column */}
+                    <div className="space-y-4">
+                      {/* Profile completeness */}
+                      {completeness && (completeness.score ?? 100) < 100 && (
+                        <div className="card p-5">
+                          <div className="mb-2 flex items-center justify-between">
+                            <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Profile Completeness</p>
+                            <div className="flex items-center gap-2">
+                              <span className={`text-sm ${completeness.score >= 80 ? "text-emerald-600" : completeness.score >= 50 ? "text-amber-600" : "text-red-500"}`} style={{ fontWeight: 800 }}>
+                                {completeness.score}%
+                              </span>
+                              <Link href="/doctor-profile">
+                                <Button size="sm" variant="outline" className="h-7 rounded-lg px-2 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Complete →</Button>
+                              </Link>
+                            </div>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 mb-3">
+                            <div className={`h-full rounded-full transition-all duration-700 ${completeness.score >= 80 ? "bg-emerald-500" : completeness.score >= 50 ? "bg-amber-400" : "bg-red-400"}`}
+                              style={{ width: `${completeness.score}%` }} />
+                          </div>
+                          {(completeness.missing?.length ?? 0) > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {(completeness.missing || []).map(m => (
+                                <span key={m} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>
+                                  Missing: {m}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Today's sessions */}
+                      <div className="card p-5">
+                        <div className="flex items-center justify-between mb-3">
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Today's Schedule</p>
+                          <button onClick={() => setTab("sessions")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>View all →</button>
+                        </div>
+                        {dashboard?.todaySessions?.length > 0 ? (
+                          <div className="space-y-2">
+                            {dashboard.todaySessions.map((s: Session) => (
+                              <div key={s._id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+                                <div className="flex items-center gap-3">
+                                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-lg">
+                                    {s.userId?.avatar || "👤"}
+                                  </div>
+                                  <div>
+                                    <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
+                                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                                      <span>{s.time}</span>
+                                      <span>·</span>
+                                      <span>{s.duration}min</span>
+                                      <span className="flex items-center gap-0.5 capitalize">{MODE_ICON[s.mode]} {s.mode}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex gap-2">
+                                  <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
+                                    <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
+                                  </a>
+                                  <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
+                                    className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl bg-slate-50 p-6 text-center">
+                            <p className="text-xs text-slate-400">No sessions scheduled for today.</p>
+                          </div>
+                        )}
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 mb-3">
-                        <div className={`h-full rounded-full transition-all duration-700 ${completeness.score >= 80 ? "bg-emerald-500" : completeness.score >= 50 ? "bg-amber-400" : "bg-red-400"}`}
-                          style={{ width: `${completeness.score}%` }} />
-                      </div>
-                      {(completeness.missing?.length ?? 0) > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {(completeness.missing || []).map(m => (
-                            <span key={m} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>
-                              Missing: {m}
-                            </span>
-                          ))}
+
+                      {/* Pending notes alert */}
+                      {stats.pendingNotes > 0 && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <FileText className="h-5 w-5 text-amber-500 shrink-0" />
+                            <div>
+                              <p className="text-sm text-amber-900" style={{ fontWeight: 700 }}>{stats.pendingNotes} session notes pending</p>
+                              <p className="text-xs text-amber-700">Complete SOAP notes for recent sessions</p>
+                            </div>
+                          </div>
+                          <button onClick={() => setTab("sessions")}
+                            className="rounded-xl bg-amber-500 px-3 py-1.5 text-xs text-white hover:bg-amber-600 transition-colors" style={{ fontWeight: 700 }}>
+                            Write Notes
+                          </button>
                         </div>
                       )}
                     </div>
-                  )}
 
-                  {/* Today's sessions */}
-                  {dashboard?.todaySessions?.length > 0 && (
-                    <div className="card p-5">
-                      <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Today's Sessions</p>
-                      <div className="space-y-2">
-                        {dashboard.todaySessions.map((s: Session) => (
-                          <div key={s._id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-lg">
-                                {s.userId?.avatar || "👤"}
-                              </div>
-                              <div>
-                                <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
-                                <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                                  <span>{s.time}</span>
-                                  <span>·</span>
-                                  <span>{s.duration}min</span>
-                                  <span className="flex items-center gap-0.5 capitalize">{MODE_ICON[s.mode]} {s.mode}</span>
+                    {/* Sidebar column */}
+                    <div className="space-y-4">
+                      {/* Quick actions */}
+                      <div className="card p-4">
+                        <p className="text-xs text-slate-500 uppercase tracking-wider mb-3" style={{ fontWeight: 600 }}>Quick Access</p>
+                        <div className="space-y-1">
+                          {[
+                            { label: "Sessions", icon: Calendar, tab: "sessions" as Tab, count: stats.upcomingSessions },
+                            { label: "Patients", icon: Users, tab: "patients" as Tab, count: stats.totalSessions },
+                            { label: "Earnings", icon: IndianRupee, tab: "earnings" as Tab },
+                            { label: "Availability", icon: Settings, tab: "availability" as Tab },
+                            { label: "Security", icon: ShieldCheck, tab: "security" as Tab },
+                          ].map(a => {
+                            const Icon = a.icon;
+                            return (
+                              <button key={a.tab} onClick={() => setTab(a.tab)}
+                                className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors">
+                                <div className="flex items-center gap-2.5">
+                                  <Icon className="h-4 w-4 text-slate-400" />
+                                  <span style={{ fontWeight: 500 }}>{a.label}</span>
                                 </div>
-                              </div>
-                            </div>
-                            <div className="flex gap-2">
-                              <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
-                                <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
-                              </a>
-                              <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
-                                className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
-                            </div>
-                          </div>
-                        ))}
+                                <div className="flex items-center gap-1">
+                                  {a.count !== undefined && (
+                                    <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary" style={{ fontWeight: 700 }}>{a.count}</span>
+                                  )}
+                                  <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  )}
 
-                  {/* Quick actions */}
-                  <div className="grid gap-3 sm:grid-cols-4">
-                    {[
-                      { label: "Sessions", icon: Calendar, tab: "sessions" as Tab },
-                      { label: "Patients", icon: Users, tab: "patients" as Tab },
-                      { label: "Earnings", icon: BarChart2, tab: "earnings" as Tab },
-                      { label: "Availability", icon: Settings, tab: "availability" as Tab },
-                    ].map(a => {
-                      const Icon = a.icon;
-                      return (
-                        <button key={a.tab} onClick={() => setTab(a.tab)}
-                          className="card card-hover p-4 text-center">
-                          <Icon className="mx-auto h-5 w-5 text-primary mb-2" />
-                          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{a.label}</p>
-                        </button>
-                      );
-                    })}
+                      {/* Profile link */}
+                      <Link href="/doctor-profile">
+                        <div className="card p-4 hover:shadow-md transition-shadow cursor-pointer">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
+                              {doctor?.photo ? (
+                                <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" />
+                              ) : (
+                                <span className="text-lg text-slate-400" style={{ fontWeight: 800 }}>{doctor?.name?.charAt(0) || "D"}</span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs text-slate-900 truncate" style={{ fontWeight: 700 }}>Dr. {doctor?.name}</p>
+                              <p className="text-[10px] text-slate-400 capitalize">{doctor?.category?.replace("_", " ")}</p>
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-slate-300 shrink-0" />
+                          </div>
+                          <div className="mt-3 flex items-center gap-2">
+                            {doctor?.isVerified ? (
+                              <span className="flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] text-emerald-700" style={{ fontWeight: 600 }}>
+                                <CheckCircle2 className="h-3 w-3" /> Verified
+                              </span>
+                            ) : (
+                              <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>
+                                Pending Verification
+                              </span>
+                            )}
+                            <span className="text-[10px] text-slate-400">Edit Profile →</span>
+                          </div>
+                        </div>
+                      </Link>
+                    </div>
                   </div>
                 </div>
               )}
@@ -440,63 +522,88 @@ export default function DoctorDashboardPage() {
               {/* SESSIONS TAB */}
               {tab === "sessions" && (
                 <div className="space-y-4">
-                  <div className="flex gap-2">
-                    {["upcoming", "completed", "cancelled"].map(f => (
-                      <button key={f} onClick={() => setSessionFilter(f)}
-                        className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${sessionFilter === f ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600"}`}
-                        style={{ fontWeight: sessionFilter === f ? 700 : 500 }}>
-                        {f}
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    <div className="flex gap-2">
+                      {["upcoming", "completed", "cancelled"].map(f => (
+                        <button key={f} onClick={() => setSessionFilter(f)}
+                          className={`rounded-full px-3 py-1.5 text-xs capitalize transition-all ${sessionFilter === f ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                          style={{ fontWeight: sessionFilter === f ? 700 : 500 }}>
+                          {f}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-400">{sessions.length} session{sessions.length !== 1 ? "s" : ""}</p>
                   </div>
-                  <div className="space-y-3">
-                    {sessions.length === 0 ? (
-                      <div className="card p-10 text-center">
-                        <p className="text-sm text-slate-400">No {sessionFilter} sessions.</p>
+
+                  {sessions.length === 0 ? (
+                    <div className="card p-12 text-center">
+                      <Calendar className="h-10 w-10 text-slate-200 mx-auto mb-3" />
+                      <p className="text-sm text-slate-400">No {sessionFilter} sessions.</p>
+                    </div>
+                  ) : (
+                    <div className="card overflow-hidden">
+                      {/* Table header — desktop */}
+                      <div className="hidden sm:grid grid-cols-[2fr_1.5fr_1fr_1fr_1fr_auto] gap-3 px-4 py-2.5 border-b border-slate-100 bg-slate-50">
+                        {["Patient", "Date & Time", "Mode", "Duration", "Amount", "Actions"].map(h => (
+                          <p key={h} className="text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>{h}</p>
+                        ))}
                       </div>
-                    ) : sessions.map(s => (
-                      <div key={s._id} className="card p-4 flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-lg">{s.userId?.avatar || "👤"}</div>
-                          <div>
-                            <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
-                            <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                              <span>{s.date} · {s.time}</span>
-                              <span>·</span>
-                              <span>{s.duration}min {s.mode}</span>
-                              <span className="text-emerald-600" style={{ fontWeight: 700 }}>₹{s.amount}</span>
+                      <div className="divide-y divide-slate-50">
+                        {sessions.map(s => (
+                          <div key={s._id} className="grid sm:grid-cols-[2fr_1.5fr_1fr_1fr_1fr_auto] gap-3 items-center px-4 py-3 hover:bg-slate-50/50 transition-colors">
+                            {/* Patient */}
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm">{s.userId?.avatar || "👤"}</div>
+                              <div className="min-w-0">
+                                <p className="text-xs text-slate-900 truncate" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
+                                {s.userId?.currentRiskLevel && (
+                                  <span className={`inline-block rounded-full border px-1.5 py-0.5 text-[9px] capitalize ${RISK_COLOR[s.userId.currentRiskLevel] || ""}`} style={{ fontWeight: 600 }}>
+                                    {s.userId.currentRiskLevel}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            {s.userId?.currentRiskLevel && (
-                              <span className={`mt-1 inline-block rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[s.userId.currentRiskLevel] || ""}`} style={{ fontWeight: 600 }}>
-                                {s.userId.currentRiskLevel} risk
-                              </span>
-                            )}
+                            {/* Date & Time */}
+                            <div>
+                              <p className="text-xs text-slate-700" style={{ fontWeight: 600 }}>{s.date}</p>
+                              <p className="text-[10px] text-slate-400">{s.time}</p>
+                            </div>
+                            {/* Mode */}
+                            <div className="flex items-center gap-1 text-xs text-slate-600 capitalize">
+                              {MODE_ICON[s.mode]}
+                              <span className="hidden sm:inline">{s.mode}</span>
+                            </div>
+                            {/* Duration */}
+                            <p className="text-xs text-slate-600">{s.duration}min</p>
+                            {/* Amount */}
+                            <p className="text-xs text-emerald-600" style={{ fontWeight: 700 }}>₹{s.amount}</p>
+                            {/* Actions */}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {s.status === "upcoming" && (
+                                <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
+                                  <Button size="sm" className="h-7 rounded-lg px-2.5 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
+                                </a>
+                              )}
+                              <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
+                                className="h-7 rounded-lg px-2.5 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
+                              <Link href={`/bookings/${s._id}/intake`}>
+                                <Button size="sm" variant="outline"
+                                  className="h-7 rounded-lg px-2.5 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
+                                  Intake
+                                </Button>
+                              </Link>
+                              <Link href={`/bookings/${s._id}/messages`}>
+                                <Button size="sm" variant="outline"
+                                  className="h-7 rounded-lg px-2.5 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
+                                  <MessageSquare className="h-3 w-3" />
+                                </Button>
+                              </Link>
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2 shrink-0">
-                          {s.status === "upcoming" && (
-                            <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
-                              <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
-                            </a>
-                          )}
-                          <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
-                            className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
-                          <Link href={`/bookings/${s._id}/intake`}>
-                            <Button size="sm" variant="outline"
-                              className="h-7 rounded-lg px-3 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
-                              Intake
-                            </Button>
-                          </Link>
-                          <Link href={`/bookings/${s._id}/messages`}>
-                            <Button size="sm" variant="outline"
-                              className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
-                              <MessageSquare className="h-3 w-3 mr-1" /> Msg
-                            </Button>
-                          </Link>
-                        </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  )}
                 </div>
               )}
 
