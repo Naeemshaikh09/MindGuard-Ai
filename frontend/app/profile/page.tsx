@@ -27,7 +27,30 @@ const PLAN_COLOR: Record<string, string> = {
   care: "bg-sky-50 text-sky-700 border-sky-200",
 };
 
-const CARTOON_AVATARS = ["🦉","🦊","🐻","🐱","🐰","🐼","🐬","🐢","🦁","🐨","🐧","🦌","🦋","🌟","🌈","🎭","🌻","🌙","🔥","💎"];
+const MALE_AVATARS_PROFILE = [
+  { id: "m1", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4&clotheType=Hoodie&hairColor=BrownDark&facialHairType=BeardLight" },
+  { id: "m2", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede&clotheType=ShirtCrewNeck&hairColor=Black&accessoriesType=Prescription02" },
+  { id: "m3", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9&clotheType=GraphicShirt&hairColor=Auburn" },
+  { id: "m4", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc&clotheType=ShirtScoopNeck&hairColor=Blonde" },
+  { id: "m5", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8&clotheType=BlazerShirt&hairColor=BrownDark&accessoriesType=Round" },
+  { id: "m6", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7&clotheType=Overall&hairColor=SilverGray" },
+];
+const FEMALE_AVATARS_PROFILE = [
+  { id: "f1", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4&clotheType=BlazerSweater&hairColor=BrownDark&topType=LongHairStraight" },
+  { id: "f2", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Lily&backgroundColor=c0aede&clotheType=Hoodie&hairColor=Black&topType=LongHairCurvy&accessoriesType=Prescription01" },
+  { id: "f3", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9&clotheType=ShirtCrewNeck&hairColor=Auburn&topType=LongHairBob" },
+  { id: "f4", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc&clotheType=GraphicShirt&hairColor=Blonde&topType=LongHairStraight2" },
+  { id: "f5", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8&clotheType=BlazerShirt&hairColor=Red&topType=LongHairCurly&accessoriesType=Round" },
+  { id: "f6", src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7&clotheType=Overall&hairColor=Platinum&topType=LongHairFrida" },
+];
+const NEUTRAL_AVATARS_PROFILE = [
+  { id: "n1", src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
+  { id: "n2", src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
+  { id: "n3", src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
+  { id: "n4", src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
+  { id: "n5", src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
+  { id: "n6", src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
+];
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "profile",       label: "Profile",           icon: <User className="h-4 w-4" /> },
@@ -91,6 +114,8 @@ export default function ProfilePage() {
   // Profile state
   const [displayName, setDisplayName] = useState("");
   const [avatar, setAvatar] = useState("🦋");
+  const [avatarGender, setAvatarGender] = useState<"male" | "female" | "neutral">("neutral");
+  const [customAvatarFile, setCustomAvatarFile] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [emailVerified, setEmailVerified] = useState(false);
@@ -299,11 +324,53 @@ export default function ProfilePage() {
                     {/* Avatar */}
                     <div className="card p-5">
                       <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Your Avatar</p>
-                      <div className="grid grid-cols-10 gap-2 mb-4">
-                        {CARTOON_AVATARS.map(a => (
-                          <button key={a} onClick={() => setAvatar(a)}
-                            className={`flex h-9 w-9 items-center justify-center rounded-xl text-xl transition-all hover:scale-110 ${avatar === a ? "ring-2 ring-primary bg-primary/10" : "bg-slate-50 hover:bg-slate-100"}`}>
-                            {a}
+
+                      {/* Current avatar preview */}
+                      <div className="flex items-center gap-3 mb-4">
+                        <div className="h-16 w-16 rounded-2xl overflow-hidden bg-slate-100 border-2 border-primary/20">
+                          {avatar && (avatar.startsWith("http") || avatar.startsWith("data:")) ? (
+                            <img src={avatar} alt="avatar" className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="h-full w-full flex items-center justify-center text-3xl">{avatar || "🦋"}</div>
+                          )}
+                        </div>
+                        <div>
+                          <p className="text-xs text-slate-700 mb-1" style={{ fontWeight: 600 }}>Current avatar</p>
+                          <label className="flex items-center gap-1.5 cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-100 transition-colors" style={{ fontWeight: 600 }}>
+                            <input type="file" accept="image/*" className="hidden"
+                              onChange={e => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                if (file.size > 3 * 1024 * 1024) return;
+                                const reader = new FileReader();
+                                reader.onload = ev => { const url = ev.target?.result as string; setAvatar(url); setCustomAvatarFile(url); };
+                                reader.readAsDataURL(file);
+                              }} />
+                            📷 Upload Photo
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Gender filter */}
+                      <div className="flex gap-2 mb-3">
+                        {(["male", "female", "neutral"] as const).map(g => (
+                          <button key={g} type="button" onClick={() => setAvatarGender(g)}
+                            className={`flex-1 rounded-xl border py-1.5 text-xs capitalize transition-all ${
+                              avatarGender === g ? "border-primary bg-primary/5 text-primary" : "border-slate-200 text-slate-500 hover:border-slate-300"
+                            }`} style={{ fontWeight: avatarGender === g ? 700 : 500 }}>
+                            {g === "male" ? "👨 Male" : g === "female" ? "👩 Female" : "🧑 Neutral"}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Avatar grid */}
+                      <div className="grid grid-cols-6 gap-2">
+                        {(avatarGender === "male" ? MALE_AVATARS_PROFILE : avatarGender === "female" ? FEMALE_AVATARS_PROFILE : NEUTRAL_AVATARS_PROFILE).map(a => (
+                          <button key={a.id} type="button" onClick={() => { setAvatar(a.src); setCustomAvatarFile(null); }}
+                            className={`rounded-xl overflow-hidden border-2 transition-all ${
+                              avatar === a.src ? "border-primary scale-105 shadow-sm" : "border-slate-200 hover:border-slate-300"
+                            }`}>
+                            <img src={a.src} alt="" className="h-12 w-full" loading="lazy" />
                           </button>
                         ))}
                       </div>
