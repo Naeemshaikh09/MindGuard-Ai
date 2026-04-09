@@ -38,7 +38,7 @@ export default function Navbar() {
 
   const [mounted, setMounted] = useState(false);
   const [hasToken, setHasToken] = useState(false);
-  const [user, setUser] = useState<{ displayName?: string; avatar?: string } | null>(null);
+  const [user, setUser] = useState<{ displayName?: string; avatar?: string; role?: string } | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -120,6 +120,22 @@ export default function Navbar() {
             </>
           ) : (
             <>
+              {/* Doctor-specific nav */}
+              {user?.role === "doctor" ? (
+                <>
+                  {[
+                    { href: "/doctor-dashboard", label: "Dashboard" },
+                    { href: "/doctor-profile", label: "My Profile" },
+                  ].map(l => (
+                    <Link key={l.href} href={l.href}
+                      className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${isActive(l.href) ? "bg-accent text-accent-foreground font-600" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-500"}`}
+                      style={{ fontWeight: isActive(l.href) ? 600 : 500 }}>
+                      {l.label}
+                    </Link>
+                  ))}
+                </>
+              ) : (
+                <>
               {APP_LINKS.map(l => (
                 <Link key={l.href} href={l.href}
                   className={`px-3 py-1.5 rounded-lg text-sm transition-colors ${isActive(l.href) ? "bg-accent text-accent-foreground font-600" : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-500"}`}
@@ -153,6 +169,8 @@ export default function Navbar() {
                 )}
               </div>
             </>
+              )}
+            </>
           )}
         </nav>
 
@@ -174,7 +192,7 @@ export default function Navbar() {
             <div className="h-8 w-20 skeleton" />
           ) : hasToken ? (
             <div className="flex items-center gap-2">
-              <Link href="/profile">
+              <Link href={user?.role === "doctor" ? "/doctor-profile" : "/profile"}>
                 <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex items-center" style={{ fontWeight: 600 }}>
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-sm">
                     {user?.avatar || "🦋"}
