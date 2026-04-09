@@ -200,7 +200,7 @@ export default function Navbar() {
                   <span className="max-w-[80px] truncate">{user?.displayName || "Profile"}</span>
                 </Button>
               </Link>
-              <Link href="/dashboard">
+              <Link href={user?.role === "doctor" ? "/doctor-dashboard" : "/dashboard"}>
                 <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg hidden sm:flex" aria-label="Dashboard">
                   <LayoutDashboard className="h-3.5 w-3.5" />
                 </Button>
@@ -215,11 +215,13 @@ export default function Navbar() {
                   )}
                 </Button>
               </Link>
-              <Link href="/search">
-                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label="Search">
-                  <Search className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
+              {user?.role !== "doctor" && (
+                <Link href="/search">
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label="Search">
+                    <Search className="h-3.5 w-3.5" />
+                  </Button>
+                </Link>
+              )}
               <Link href={user?.role === "doctor" ? "/doctor-profile" : "/profile"}>
                 <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
                   <Settings className="h-3.5 w-3.5" />

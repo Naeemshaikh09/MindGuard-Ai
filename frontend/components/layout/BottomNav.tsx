@@ -83,6 +83,7 @@ export default function BottomNav() {
   const hideOn = [
     "/", "/login", "/onboarding", "/doctor-login", "/forgot-password",
     "/pricing", "/for-doctors", "/for-institutions", "/therapist", "/resources",
+    "/developer",
   ];
 
   const token = localStorage.getItem("mindguard_token");
