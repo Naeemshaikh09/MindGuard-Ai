@@ -345,6 +345,21 @@ export default function AdminPage() {
                               View Helplines
                             </Button>
                           </a>
+                          {alert.userId?._id && (
+                            <Button size="sm" variant="outline" onClick={async () => {
+                              try {
+                                await api.post("/notifications", {
+                                  userId: alert.userId._id,
+                                  type: 'system',
+                                  title: 'Support team has been notified',
+                                  message: 'Our team has reviewed your message. Please reach out to iCall: 9152987821 if you need immediate support. 💙',
+                                });
+                                toast.success('User notified');
+                              } catch { toast.error('Failed to notify user'); }
+                            }} className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
+                              Notify User
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </div>

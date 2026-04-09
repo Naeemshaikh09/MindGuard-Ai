@@ -227,7 +227,7 @@ export default function Navbar() {
                 </Link>
               )}
               <Link href={user?.role === "doctor" ? "/doctor-profile" : "/profile"}>
-                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" aria-label="Settings">
                   <Settings className="h-3.5 w-3.5" />
                 </Button>
               </Link>
