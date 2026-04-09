@@ -8,7 +8,7 @@ A production-grade, full-stack mental health platform built for India. AI-powere
 
 ## Tech Stack
 
-- **Frontend:** Next.js 16 (Turbopack), React 19, TypeScript, Tailwind CSS v4, Sonner, Recharts
+- **Frontend:** Next.js 15.5.15 (webpack), React 19, TypeScript, Tailwind CSS v4, Sonner, Recharts
 - **Backend:** Node.js, Express 5, MongoDB Atlas, Mongoose, Socket.io
 - **AI:** Google Gemini (gemini-2.5-flash-lite → gemini-1.5-flash → gemini-1.5-flash-8b fallback)
 - **Auth:** JWT + refresh tokens, Google OAuth, Phone OTP (Twilio), bcrypt (12 rounds)
