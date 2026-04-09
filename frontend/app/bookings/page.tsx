@@ -219,6 +219,21 @@ export default function BookingsPage() {
               </Link>
             </div>
 
+            {/* Live session banner */}
+            {bookings.some(b => b.status === "in_progress" || (b.status === "upcoming" && (() => {
+              const t = new Date(`${b.date}T${b.time}:00`);
+              const diff = t.getTime() - Date.now();
+              return diff <= 15 * 60 * 1000 && diff > -60 * 60 * 1000;
+            })())) && (
+              <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-center gap-3">
+                <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <div className="flex-1">
+                  <p className="text-sm text-emerald-900" style={{ fontWeight: 700 }}>Session starting soon</p>
+                  <p className="text-xs text-emerald-700">Your therapy session is about to begin. Click Join Now to enter.</p>
+                </div>
+              </div>
+            )}
+
             {/* Filter tabs */}
             <div className="mb-4 flex gap-2">
               {["all", "upcoming", "completed", "cancelled"].map(f => (

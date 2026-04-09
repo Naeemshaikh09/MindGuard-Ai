@@ -1,20 +1,25 @@
 "use client";
-// Item 20: Session countdown — shows timer instead of Join when session is far away
 import { useSessionCountdown } from "@/hooks/useSessionCountdown";
 import { Button } from "@/components/ui/button";
-import { Clock } from "lucide-react";
+import { Clock, Radio } from "lucide-react";
 
-type Props = {
-  date: string;
-  time: string;
-  sessionLink: string;
-};
+type Props = { date: string; time: string; sessionLink: string; duration?: number; };
 
-export default function SessionJoinButton({ date, time, sessionLink }: Props) {
-  const { label, canJoin, isExpired } = useSessionCountdown(date, time);
+export default function SessionJoinButton({ date, time, sessionLink, duration = 60 }: Props) {
+  const { label, canJoin, isExpired, isInProgress } = useSessionCountdown(date, time, duration);
 
   if (isExpired) {
-    return <span className="text-[10px] text-slate-400">Session expired</span>;
+    return <span className="text-[10px] text-slate-400">Session ended</span>;
+  }
+
+  if (isInProgress) {
+    return (
+      <a href={sessionLink} target="_blank" rel="noopener noreferrer">
+        <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] bg-emerald-500 hover:bg-emerald-600 border-0 text-white gap-1" style={{ fontWeight: 700 }}>
+          <Radio className="h-3 w-3 animate-pulse" /> In Progress
+        </Button>
+      </a>
+    );
   }
 
   if (canJoin) {
