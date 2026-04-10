@@ -28,8 +28,17 @@ const reviewLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
+// v2 arch: GET /doctors — 300 per 15 min per IP
+const doctorsListLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  keyGenerator: (req) => ipKeyGenerator(req),
+  message: { success: false, message: 'Too many requests. Please slow down.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
 // Public
-router.get('/', getDoctors);
+router.get('/', doctorsListLimiter, getDoctors);
 router.get('/match', protect, matchDoctors);
 router.get('/:id', getDoctorById);
 router.get('/:id/slots', getDoctorSlots);

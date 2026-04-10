@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import AuthGuard from "@/components/auth/AuthGuard";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import {
   Mic, MicOff, Video, VideoOff, Phone, MessageSquare,
-  X, Send, AlertTriangle, FileText, CheckCircle2
+  X, Send, AlertTriangle, FileText, CheckCircle2, ScrollText
 } from "lucide-react";
 import Link from "next/link";
 import api from "@/lib/api";
 
 type ChatMsg = { id: string; sender: string; text: string; time: string };
+type TranscriptLine = { speaker: string; text: string; time: string };
+
+declare global {
+  interface Window { SpeechRecognition: any; webkitSpeechRecognition: any; }
+}
 
 export default function SessionRoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -22,34 +28,81 @@ export default function SessionRoomPage() {
   const [videoOn, setVideoOn] = useState(true);
   const [showChat, setShowChat] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const [showEmergency, setShowEmergency] = useState(false);
   const [chatInput, setChatInput] = useState("");
-  const [messages, setMessages] = useState<ChatMsg[]>([
-    {
-      id: "1", sender: "System",
-      text: "Session started. Your conversation is private and secure.",
-      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMsg[]>([{
+    id: "1", sender: "System",
+    text: "Session started. Your conversation is private and secure.",
+    time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+  }]);
   const [sessionTime, setSessionTime] = useState(0);
   const [ended, setEnded] = useState(false);
   const [notes, setNotes] = useState({ subjective: "", objective: "", assessment: "", plan: "" });
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesSaved, setNotesSaved] = useState(false);
+  const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const transcriptBottomRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const fmt = (s: number) =>
+    `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 
   useEffect(() => {
     timerRef.current = setInterval(() => setSessionTime(t => t + 1), 1000);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, []);
 
-  useEffect(() => {
-    chatBottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  useEffect(() => { chatBottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  useEffect(() => { transcriptBottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [transcript]);
 
-  const fmt = (s: number) =>
-    `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
+  useEffect(() => {
+    return () => { recognitionRef.current?.stop(); };
+  }, []);
+
+  const toggleTranscription = useCallback(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Live transcription requires Chrome or Edge browser.");
+      return;
+    }
+    if (isTranscribing) {
+      recognitionRef.current?.stop();
+      recognitionRef.current = null;
+      setIsTranscribing(false);
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = "en-IN";
+    recognition.onresult = (event: any) => {
+      const last = event.results[event.results.length - 1];
+      if (last.isFinal) {
+        const text = last[0].transcript.trim();
+        if (text) setTranscript(prev => [...prev, {
+          speaker: "You", text,
+          time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+        }]);
+      }
+    };
+    recognition.onerror = () => setIsTranscribing(false);
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) {
+        try { recognition.start(); } catch { setIsTranscribing(false); }
+      }
+    };
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsTranscribing(true);
+    setShowTranscript(true);
+    setShowChat(false);
+    setShowNotes(false);
+  }, [isTranscribing]);
 
   const sendMessage = () => {
     if (!chatInput.trim()) return;
@@ -72,26 +125,40 @@ export default function SessionRoomPage() {
   };
 
   const endSession = async () => {
+    recognitionRef.current?.stop();
     if (timerRef.current) clearInterval(timerRef.current);
     if (bookingId) {
-      try { await api.post(`/sessions/${bookingId}/complete`); } catch { /* silent */ }
+      try {
+        if (transcript.length > 0) {
+          const transcriptText = transcript.map(l => `${l.speaker} [${l.time}]: ${l.text}`).join("\n");
+          await api.put(`/sessions/${bookingId}/doctor-notes`, { ...notes, transcript: transcriptText }).catch(() => {});
+        }
+        await api.post(`/sessions/${bookingId}/complete`);
+      } catch { /* silent */ }
     }
     setEnded(true);
   };
 
+  // Daily.co room URL for native iframe embed (no SDK needed)
+  const dailyDomain = process.env.NEXT_PUBLIC_DAILY_DOMAIN;
+  const iframeUrl = dailyDomain
+    ? `https://${dailyDomain}.daily.co/${roomId}`
+    : null;
+
   if (ended) return (
-    <AuthGuard>
-      <main className="flex min-h-screen flex-col items-center justify-center bg-slate-900 px-4">
-        <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50">
-            <CheckCircle2 className="h-7 w-7 text-emerald-500" />
-          </div>
-          <h2 className="mb-2 text-xl text-slate-900" style={{ fontWeight: 800 }}>Session Ended</h2>
-          <p className="mb-1 text-sm text-slate-500">Duration: {fmt(sessionTime)}</p>
-          <p className="mb-6 text-xs text-slate-400">
-            Your AI session summary is being generated. Check your bookings in a few moments.
-          </p>
-          <div className="flex flex-col gap-3">
+    <ErrorBoundary>
+      <AuthGuard>
+        <main className="flex min-h-screen flex-col items-center justify-center bg-slate-900 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50">
+              <CheckCircle2 className="h-7 w-7 text-emerald-500" />
+            </div>
+            <h2 className="mb-2 text-xl text-slate-900" style={{ fontWeight: 800 }}>Session Ended</h2>
+            <p className="mb-1 text-sm text-slate-500">Duration: {fmt(sessionTime)}</p>
+            <p className="mb-6 text-xs text-slate-400">
+              Your AI session summary is being generated. Check your bookings in a few moments.
+            </p>
+            <div className="flex flex-col gap-3">
             {bookingId && (
               <Link href={`/bookings/${bookingId}/summary`}>
                 <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
@@ -113,11 +180,13 @@ export default function SessionRoomPage() {
         </div>
       </main>
     </AuthGuard>
+    </ErrorBoundary>
   );
 
   return (
-    <AuthGuard>
-      <main className="flex h-screen flex-col bg-slate-900 overflow-hidden">
+    <ErrorBoundary>
+      <AuthGuard>
+        <main className="flex h-screen flex-col bg-slate-900 overflow-hidden">
         {/* Top bar */}
         <div className="flex shrink-0 items-center justify-between px-4 py-3 bg-slate-800/80">
           <div className="flex items-center gap-3">
@@ -136,29 +205,41 @@ export default function SessionRoomPage() {
         <div className="flex flex-1 overflow-hidden">
           {/* Video area */}
           <div className="relative flex flex-1 items-center justify-center bg-slate-900">
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-slate-900">
-              <div className="text-center">
-                <div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full gradient-brand text-4xl text-white shadow-brand">
-                  🧠
+            {iframeUrl ? (
+              <iframe
+                src={iframeUrl}
+                allow="camera; microphone; fullscreen; display-capture; autoplay"
+                className="h-full w-full border-0"
+                title="Video Session"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-800 to-slate-900">
+                <div className="text-center">
+                  <div className="mx-auto mb-4 flex h-24 w-24 items-center justify-center rounded-full gradient-brand text-4xl text-white shadow-brand">
+                    🧠
+                  </div>
+                  <p className="text-sm text-slate-400" style={{ fontWeight: 600 }}>Therapist</p>
+                  <p className="text-xs text-slate-500 mt-1">Video room not configured</p>
+                  <p className="text-[10px] text-slate-600 mt-1">Set NEXT_PUBLIC_DAILY_DOMAIN to enable video</p>
                 </div>
-                <p className="text-sm text-slate-400" style={{ fontWeight: 600 }}>Therapist</p>
-                <p className="text-xs text-slate-500 mt-1">Video connecting...</p>
               </div>
-            </div>
+            )}
 
-            {/* Self video PiP */}
-            <div className="absolute bottom-4 right-4 h-28 w-20 rounded-xl bg-slate-700 border border-slate-600 flex items-center justify-center overflow-hidden shadow-xl">
-              {videoOn ? (
-                <div className="flex h-full w-full items-center justify-center bg-slate-600">
-                  <span className="text-2xl">👤</span>
-                </div>
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-slate-800">
-                  <VideoOff className="h-5 w-5 text-slate-500" />
-                </div>
-              )}
-              <p className="absolute bottom-1 left-0 right-0 text-center text-[9px] text-slate-400">You</p>
-            </div>
+            {/* Self video PiP — only shown when no iframe */}
+            {!iframeUrl && (
+              <div className="absolute bottom-4 right-4 h-28 w-20 rounded-xl bg-slate-700 border border-slate-600 flex items-center justify-center overflow-hidden shadow-xl">
+                {videoOn ? (
+                  <div className="flex h-full w-full items-center justify-center bg-slate-600">
+                    <span className="text-2xl">👤</span>
+                  </div>
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-slate-800">
+                    <VideoOff className="h-5 w-5 text-slate-500" />
+                  </div>
+                )}
+                <p className="absolute bottom-1 left-0 right-0 text-center text-[9px] text-slate-400">You</p>
+              </div>
+            )}
 
             {/* Emergency */}
             <button onClick={() => setShowEmergency(true)}
@@ -250,6 +331,42 @@ export default function SessionRoomPage() {
               </div>
             </div>
           )}
+
+          {/* Live Transcript panel */}
+          {showTranscript && (
+            <div className="flex w-72 shrink-0 flex-col border-l border-slate-700 bg-slate-800">
+              <div className="flex items-center justify-between border-b border-slate-700 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <p className="text-xs text-slate-300" style={{ fontWeight: 700 }}>Live Transcript</p>
+                  {isTranscribing && <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />}
+                </div>
+                <button onClick={() => setShowTranscript(false)} className="text-slate-500 hover:text-slate-300">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
+                {transcript.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center mt-4">
+                    {isTranscribing ? "Listening..." : "Start transcription to capture speech"}
+                  </p>
+                ) : transcript.map((line, i) => (
+                  <div key={i} className="text-xs">
+                    <span className="text-slate-500">[{line.time}] </span>
+                    <span className="text-primary" style={{ fontWeight: 600 }}>{line.speaker}: </span>
+                    <span className="text-slate-300">{line.text}</span>
+                  </div>
+                ))}
+                <div ref={transcriptBottomRef} />
+              </div>
+              <div className="border-t border-slate-700 p-3">
+                <button onClick={toggleTranscription}
+                  className={`w-full h-8 rounded-lg text-xs transition-all ${isTranscribing ? "bg-red-500 text-white hover:bg-red-600" : "bg-slate-700 text-slate-300 hover:bg-slate-600"}`}
+                  style={{ fontWeight: 700 }}>
+                  {isTranscribing ? "Stop Transcription" : "Start Transcription"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Controls */}
@@ -262,13 +379,17 @@ export default function SessionRoomPage() {
             className={`flex h-12 w-12 items-center justify-center rounded-full transition-all ${videoOn ? "bg-slate-700 text-white hover:bg-slate-600" : "bg-red-500 text-white hover:bg-red-600"}`}>
             {videoOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
           </button>
-          <button onClick={() => { setShowChat(c => !c); setShowNotes(false); }}
+          <button onClick={() => { setShowChat(c => !c); setShowNotes(false); setShowTranscript(false); }}
             className={`flex h-12 w-12 items-center justify-center rounded-full transition-all ${showChat ? "bg-primary text-white" : "bg-slate-700 text-white hover:bg-slate-600"}`}>
             <MessageSquare className="h-5 w-5" />
           </button>
-          <button onClick={() => { setShowNotes(n => !n); setShowChat(false); }}
+          <button onClick={() => { setShowNotes(n => !n); setShowChat(false); setShowTranscript(false); }}
             className={`flex h-12 w-12 items-center justify-center rounded-full transition-all ${showNotes ? "bg-amber-500 text-white" : "bg-slate-700 text-white hover:bg-slate-600"}`}>
             <FileText className="h-5 w-5" />
+          </button>
+          <button onClick={() => { setShowTranscript(t => !t); setShowChat(false); setShowNotes(false); }}
+            className={`flex h-12 w-12 items-center justify-center rounded-full transition-all ${showTranscript ? "bg-violet-500 text-white" : "bg-slate-700 text-white hover:bg-slate-600"}`}>
+            <ScrollText className="h-5 w-5" />
           </button>
           <button onClick={endSession}
             className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500 text-white hover:bg-red-600 transition-all">
@@ -309,5 +430,6 @@ export default function SessionRoomPage() {
         )}
       </main>
     </AuthGuard>
+    </ErrorBoundary>
   );
 }

@@ -271,6 +271,27 @@ async function updateDoctorVerificationLayer(req, res) {
     }
 
     return res.json({ success: true, message: `Layer "${layer}" updated to "${status}"`, data: { doctor } });
+
+    // v2 arch: notify doctor of per-layer status change async (not just on full approval)
+    setImmediate(async () => {
+      try {
+        if (doctor.email && status !== 'pending') {
+          const { isEmailConfigured } = require('../utils/emailService');
+          if (isEmailConfigured()) {
+            const nodemailer = require('nodemailer');
+            const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+            const layerLabel = layer === 'identity' ? 'Identity Verification' : layer === 'credential' ? 'Credential Verification' : 'Platform Review';
+            const statusLabel = status === 'verified' ? '✅ Verified' : status === 'rejected' ? '❌ Rejected' : '⏳ Pending';
+            await transporter.sendMail({
+              from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+              to: doctor.email,
+              subject: `Verification Update — ${layerLabel}`,
+              html: `<p>Hi Dr. ${doctor.name},</p><p>Your <strong>${layerLabel}</strong> has been updated: <strong>${statusLabel}</strong></p>${notes ? `<p>Note: ${notes}</p>` : ''}<p>Log in to your dashboard to view your verification status.</p>`,
+            }).catch(() => {});
+          }
+        }
+      } catch { /* non-blocking */ }
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

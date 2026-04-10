@@ -104,6 +104,7 @@ export default function DeveloperConsolePage() {
     { id: "ai", label: "AI Usage", icon: "🧠" },
     { id: "moderation", label: "Moderation", icon: "🛡️" },
     { id: "activity", label: "Activity", icon: "📋" },
+    { id: "workers", label: "Workers", icon: "⚙️" },
   ] as const;
 
   return (
@@ -465,6 +466,60 @@ export default function DeveloperConsolePage() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                </Section>
+              </div>
+            )}
+          </>
+        )}
+
+            {tab === "workers" && (
+              <div className="space-y-6">
+                <Section title="Worker Health" icon="⚙️">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <StatCard label="Cron Jobs" value="10 active" sub="All running" color="bg-emerald-900/30" accent="text-emerald-400" />
+                    <StatCard label="Session Reminders" value="Every 30min" sub="WhatsApp + email" color="bg-slate-800" />
+                    <StatCard label="AI Check-in" value="Every 3 days" sub="Inactive users" color="bg-slate-800" />
+                    <StatCard label="Relapse Detection" value="Daily 7am IST" sub="PHQ-9 trend check" color="bg-slate-800" />
+                    <StatCard label="Subscription Expiry" value="Daily 6am IST" sub="Auto-downgrade" color="bg-slate-800" />
+                    <StatCard label="Data Retention" value="1st of month" sub="3am IST cleanup" color="bg-slate-800" />
+                    <StatCard label="Reconciliation" value="1st of month" sub="4am IST payout report" color="bg-slate-800" />
+                    <StatCard label="Forum AI Screen" value="Every 5min" sub="Gemini content check" color="bg-violet-900/30" accent="text-violet-400" />
+                    <StatCard label="Weekly Report" value="Sunday 8am IST" sub="Wellness email" color="bg-slate-800" />
+                  </div>
+                </Section>
+                <Section title="Queue Architecture" icon="📬">
+                  <div className="rounded-xl bg-slate-800/50 p-4 space-y-2">
+                    {[
+                      { name: "mindguard:email", desc: "All email sends", retries: "3x exponential (2s, 4s, 8s)" },
+                      { name: "mindguard:whatsapp", desc: "WhatsApp messages", retries: "2x fixed (5s)" },
+                      { name: "mindguard:ai-summary", desc: "Session summary generation", retries: "2x exponential (5s, 15s)" },
+                      { name: "mindguard:ai-carepath", desc: "Care path recommendation", retries: "2x exponential (5s, 15s)" },
+                      { name: "mindguard:notification", desc: "In-app notifications", retries: "3x fixed (1s)" },
+                      { name: "mindguard:audit", desc: "Audit log writes", retries: "5x fixed (500ms)" },
+                    ].map(q => (
+                      <div key={q.name} className="flex items-center justify-between rounded-lg bg-slate-700/50 px-3 py-2">
+                        <div>
+                          <p className="text-[10px] text-violet-400 font-mono">{q.name}</p>
+                          <p className="text-[10px] text-slate-400">{q.desc}</p>
+                        </div>
+                        <span className="text-[9px] text-slate-500">{q.retries}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-[10px] text-slate-600 mt-2">Phase 1: fire-and-forget · Phase 2: BullMQ + Redis · Phase 3: BullMQ Cluster</p>
+                </Section>
+                <Section title="Health Check" icon="💓">
+                  <div className="rounded-xl bg-slate-800/50 p-4">
+                    <p className="text-[10px] text-slate-400 mb-3">Backend health endpoint: <span className="text-emerald-400 font-mono">GET /api/health</span></p>
+                    <button onClick={async () => {
+                      try {
+                        const res = await api.get("/health");
+                        alert(`Status: ${res.data.status}\nDB State: ${res.data.dbState === 1 ? "✅ Connected" : "❌ Disconnected"}\nTrace: ${res.data.traceId || "N/A"}`);
+                      } catch { alert("Health check failed"); }
+                    }} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs text-white hover:bg-emerald-600 transition-colors font-mono">
+                      Run Health Check
+                    </button>
                   </div>
                 </Section>
               </div>

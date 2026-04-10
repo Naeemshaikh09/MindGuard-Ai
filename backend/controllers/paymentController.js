@@ -284,6 +284,38 @@ async function razorpayBookingWebhook(req, res) {
               'payoutLedger.pendingPayout': -net,
             },
           });
+
+          // v2 arch: notify user via in-app notification + email
+          const { createNotification } = require('../controllers/notificationController');
+          createNotification(
+            booking.userId,
+            'system',
+            'Refund Processed',
+            `Your refund of ₹${booking.amount} for the cancelled session has been processed. It will reflect in 5-7 business days.`,
+            `/bookings/${booking._id}/invoice`
+          ).catch(() => {});
+
+          // Async email notification
+          setImmediate(async () => {
+            try {
+              const User = require('../models/User');
+              const user = await User.findById(booking.userId).select('email displayName').lean();
+              if (user?.email) {
+                const { isEmailConfigured } = require('../utils/emailService');
+                if (isEmailConfigured()) {
+                  const nodemailer = require('nodemailer');
+                  const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+                  await transporter.sendMail({
+                    from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+                    to: user.email,
+                    subject: 'Refund Processed — MindGuard Care',
+                    html: `<p>Hi ${user.displayName},</p><p>Your refund of <strong>₹${booking.amount}</strong> has been processed. It will reflect in your account within 5-7 business days.</p><p>MindGuard Care Team</p>`,
+                  });
+                }
+              }
+            } catch { /* non-blocking */ }
+          });
+
           logger.info(`Refund processed for booking ${booking._id}, payout ledger reversed`);
         }
       }

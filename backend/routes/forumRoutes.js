@@ -26,4 +26,18 @@ router.post('/like/:postId', protect, forumController.likePost);
 router.post('/comment/:postId', protect, forumController.addComment);
 router.post('/report/:postId', protect, forumController.reportPost);
 
+// v2 arch: author can see their own auto_hidden posts (under review)
+router.get('/my-posts', protect, async (req, res) => {
+  try {
+    const ForumPost = require('../models/ForumPost');
+    const { status } = req.query;
+    const filter = { userId: req.user._id };
+    if (status) filter.moderationStatus = status;
+    const posts = await ForumPost.find(filter).sort('-createdAt').limit(10).lean();
+    return res.json({ success: true, data: { posts } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;

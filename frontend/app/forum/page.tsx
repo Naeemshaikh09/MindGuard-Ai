@@ -99,6 +99,7 @@ function CommentSection({ post, onCommentAdded }: { post: Post; onCommentAdded: 
 export default function ForumPage() {
   const [content, setContent] = useState("");
   const [posts, setPosts] = useState<Post[]>([]);
+  const [myPendingPosts, setMyPendingPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState("all");
   const [postCategory, setPostCategory] = useState("general");
@@ -115,10 +116,20 @@ export default function ForumPage() {
     } catch { /* silent */ }
   }, [category, search]);
 
+  // Load author's own auto_hidden posts so they can see "under review" status
+  const loadMyPendingPosts = useCallback(async () => {
+    try {
+      const res = await api.get("/forum/my-posts?status=auto_hidden");
+      setMyPendingPosts(res.data.data?.posts || []);
+    } catch { /* silent — endpoint may not exist yet */ }
+  }, []);
+
   useEffect(() => {
     const t = setTimeout(loadPosts, search ? 400 : 0);
     return () => clearTimeout(t);
   }, [loadPosts]);
+
+  useEffect(() => { loadMyPendingPosts(); }, [loadMyPendingPosts]);
 
   const handlePost = async () => {
     if (!content.trim()) return;
@@ -218,6 +229,22 @@ export default function ForumPage() {
                     </button>
                   ))}
                 </div>
+
+                {/* v2 arch: show author's own auto_hidden posts with "under review" message */}
+                {myPendingPosts.length > 0 && (
+                  <div className="space-y-2">
+                    {myPendingPosts.map(post => (
+                      <div key={post._id} className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 700 }}>⏳ Under Review</span>
+                          <span className="text-[10px] text-amber-600">Your post is being reviewed by our team</span>
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed">{post.content?.slice(0, 150)}{post.content?.length > 150 ? "..." : ""}</p>
+                        <p className="text-[10px] text-amber-500 mt-2">If you're struggling, please reach out: iCall 9152987821 | Vandrevala 1860-2662-345 (24/7)</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {posts.length === 0 ? (
                   <div className="card p-8 text-center">
