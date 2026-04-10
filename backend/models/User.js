@@ -142,8 +142,17 @@ const userSchema = new mongoose.Schema(
     twoFactorSecret: { type: String, default: '' },
     twoFactorEnabled: { type: Boolean, default: false },
     // v2 arch: tokenVersion for cross-device logout invalidation
-    // Increment on logout/password-change to invalidate all existing JWTs
     tokenVersion: { type: Number, default: 0 },
+    // v2 arch: last login tracking for account activity display
+    lastLoginAt: { type: Date },
+    lastLoginDevice: { type: String }, // user-agent hash
+    lastLoginIP: { type: String },
+    // v2 arch: feature flags (runtime, no redeploy needed)
+    featureFlags: {
+      voiceAssistant: { type: Boolean, default: false },
+      teleconsultation: { type: Boolean, default: false },
+      corporateDashboard: { type: Boolean, default: false },
+    },
   },
   {
     timestamps: true,

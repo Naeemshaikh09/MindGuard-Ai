@@ -71,9 +71,19 @@ const createPost = async (req, res) => {
       moderationReason: modResult.reason,
     });
 
-    // If crisis content detected in forum post — flag user risk level
+    // If crisis content detected in forum post — flag user risk level + send helpline notification
     if (modResult.isCrisis) {
       User.findByIdAndUpdate(userId, { currentRiskLevel: 'high' }).catch(() => {});
+      // Send private in-app notification to author with helpline numbers
+      const { createNotification } = require('./notificationController');
+      createNotification(
+        userId,
+        'system',
+        'We noticed your post 💙',
+        'If you\'re struggling, please reach out: iCall 9152987821 | Vandrevala 1860-2662-345 (24/7) | Emergency 112. You are not alone.',
+        '/chat',
+        { isCrisisAlert: true }
+      ).catch(() => {});
     }
 
     let newBadge = null;

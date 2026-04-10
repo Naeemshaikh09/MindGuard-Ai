@@ -8,6 +8,10 @@ export const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+// v2 arch: store last traceId for error reporting
+let lastTraceId: string | null = null;
+export const getLastTraceId = () => lastTraceId;
+
 // Attach access token to every request
 api.interceptors.request.use((config) => {
   const token = getToken();
@@ -25,7 +29,12 @@ function processQueue(error: unknown, token: string | null) {
 }
 
 api.interceptors.response.use(
-  res => res,
+  res => {
+    // v2 arch: capture traceId from response headers for error reporting
+    const traceId = res.headers['x-request-id'];
+    if (traceId) lastTraceId = traceId;
+    return res;
+  },
   async (error) => {
     const original = error.config;
     if (error?.response?.status !== 401 || original._retry) return Promise.reject(error);

@@ -89,6 +89,39 @@ const getSummary = async (req, res) => {
 
     if (!summary) return res.status(404).json({ success: false, message: 'Summary not found. It may still be generating.' });
 
+    // v2 arch: reportSharingEnabled consent gate
+    // If doctor is requesting and patient has not consented to report sharing,
+    // return summary header only (no clinical content)
+    if (isDoctorOwner && !isPatient) {
+      const User = require('../models/User');
+      const patient = await User.findById(booking.userId).select('settings').lean();
+      const reportSharingEnabled = patient?.settings?.reportSharingEnabled !== false;
+      if (!reportSharingEnabled) {
+        return res.json({
+          success: true,
+          data: {
+            summary: {
+              _id: summary._id,
+              bookingId: summary.bookingId,
+              createdAt: summary.createdAt,
+              summary: 'Patient has not consented to report sharing.',
+              emotionalThemes: [],
+              keyPoints: [],
+              copingRecommendations: [],
+              riskFlags: [],
+              nextGoals: [],
+              followUpInterval: summary.followUpInterval,
+              overallSentiment: 'neutral',
+              riskLevel: summary.riskLevel,
+              doctorNotes: summary.doctorNotes, // doctor can still see their own notes
+              isReviewedByDoctor: summary.isReviewedByDoctor,
+              _consentBlocked: true,
+            },
+          },
+        });
+      }
+    }
+
     return res.json({ success: true, data: { summary } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

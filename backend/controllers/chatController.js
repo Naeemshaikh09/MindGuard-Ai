@@ -512,6 +512,18 @@ const sendMessage = async (req, res) => {
 
     if (crisisResult.requiresIntervention) {
       await User.findByIdAndUpdate(userId, { currentRiskLevel: crisisResult.level === 'critical' ? 'critical' : 'high' });
+
+      // v2 arch: trustedContactEnabled gate — only notify emergency contact if user consented
+      if (crisisResult.level === 'critical' && req.user.settings?.trustedContactEnabled && req.user.emergencyContact?.phone) {
+        // Fire-and-forget: send WhatsApp/SMS to emergency contact
+        const { sendSessionReminderWA } = require('../controllers/whatsappController');
+        sendSessionReminderWA(req.user.emergencyContact.phone, {
+          patientName: req.user.displayName,
+          doctorName: 'MindGuard AI',
+          time: new Date().toLocaleTimeString('en-IN'),
+          sessionLink: `${process.env.FRONTEND_URL || 'http://localhost:3000'}/chat`,
+        }).catch(() => {});
+      }
     }
 
     let newBadge = null;

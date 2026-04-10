@@ -15,6 +15,7 @@ type Comment = { _id?: string; authorName: string; authorAvatar: string; content
 type Post = {
   _id: string; authorName: string; authorAvatar: string; content: string;
   category: string; likeCount: number; comments: Comment[]; createdAt: string;
+  moderationStatus?: string; userId?: string;
 };
 
 const CATEGORIES = ["all", "general", "stress", "anxiety", "depression", "motivation", "gratitude", "relationships"];
@@ -123,10 +124,15 @@ export default function ForumPage() {
     if (!content.trim()) return;
     setLoading(true);
     try {
-      await api.post("/forum/create", { content, category: postCategory });
+      const res = await api.post("/forum/create", { content, category: postCategory });
       setContent("");
+      // Show appropriate message based on moderation status
+      const msg = res.data.message || "Post shared!";
+      toast.success(msg);
       loadPosts();
-    } catch { /* silent */ }
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to post.");
+    }
     finally { setLoading(false); }
   };
 
@@ -235,7 +241,7 @@ export default function ForumPage() {
                         <span className={`rounded-full px-2 py-0.5 text-[10px] capitalize ${CATEGORY_COLOR[post.category] || CATEGORY_COLOR.general}`} style={{ fontWeight: 600 }}>{post.category}</span>
                         <button onClick={async () => {
                           try {
-                            await api.post("/doctor/reports/create", { reportType: "inappropriate_content", description: `Forum post: ${post._id}` });
+                            await api.post(`/forum/report/${post._id}`, { reason: "inappropriate_content" });
                             toast.success("Post reported. Our team will review it.");
                           } catch { toast.error("Failed to report."); }
                         }} className="text-slate-300 hover:text-red-400 transition-colors" title="Report post">

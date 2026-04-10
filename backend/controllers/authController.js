@@ -157,6 +157,13 @@ const login = async (req, res) => {
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
 
+    // Track last login for account activity display
+    User.findByIdAndUpdate(user._id, {
+      lastLoginAt: new Date(),
+      lastLoginIP: req.ip,
+      lastLoginDevice: (req.headers['user-agent'] || '').slice(0, 200),
+    }).catch(() => {});
+
     return res.json({
       success: true,
       message: `Welcome back, ${user.displayName}! 👋`,
@@ -258,13 +265,27 @@ const updateProfile = async (req, res) => {
 
 const deleteAccount = async (req, res) => {
   try {
+    const userId = req.user._id;
+
     await Promise.allSettled([
-      User.findByIdAndDelete(req.user._id),
-      MoodLog.deleteMany({ userId: req.user._id }),
-      ChatMessage.deleteMany({ userId: req.user._id }),
-      Assessment.deleteMany({ userId: req.user._id }),
-      JournalEntry.deleteMany({ userId: req.user._id }),
-      ForumPost.deleteMany({ userId: req.user._id }),
+      // Delete personal data
+      User.findByIdAndDelete(userId),
+      MoodLog.deleteMany({ userId }),
+      ChatMessage.deleteMany({ userId }),
+      Assessment.deleteMany({ userId }),
+      JournalEntry.deleteMany({ userId }),
+      ForumPost.deleteMany({ userId }),
+      // v2 arch: anonymize Booking records (keep for financial records)
+      require('../models/Booking').updateMany(
+        { userId },
+        { $set: { userId: null, anonymizedAt: new Date() } }
+      ),
+      // v2 arch: anonymize ConsentLog (keep for DPDP compliance)
+      require('../models/ConsentLog').updateMany(
+        { userId },
+        { $set: { userId: null, anonymizedAt: new Date() } }
+      ),
+      // AuditLog: NOT deleted — required for security investigation
     ]);
 
     return res.json({

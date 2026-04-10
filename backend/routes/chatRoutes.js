@@ -6,11 +6,10 @@ const { ipKeyGenerator } = require('express-rate-limit');
 const chatController = require('../controllers/chatController');
 const { protect } = require('../middleware/authMiddleware');
 
-// Per-user rate limit: max 30 messages per minute
-// Uses ipKeyGenerator helper to properly handle IPv6 addresses
+// Per-user rate limit: max 60 messages per minute (v2 arch spec)
 const chatRateLimit = rateLimit({
   windowMs: 60 * 1000,
-  max: 30,
+  max: 60,
   keyGenerator: (req) => {
     // Prefer user ID if authenticated, fall back to IP (with IPv6 support)
     if (req.user?._id) return req.user._id.toString();
