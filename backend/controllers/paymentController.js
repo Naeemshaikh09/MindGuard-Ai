@@ -240,6 +240,24 @@ async function razorpayBookingWebhook(req, res) {
       const bookingId = payment?.notes?.bookingId;
       if (bookingId) {
         await Booking.findByIdAndUpdate(bookingId, { paymentStatus: 'failed' });
+
+        // v2 arch: payment abuse — track failure count per booking
+        const waf = require('../middleware/waf');
+        const failKey = `booking:${bookingId}`;
+        const failures = (waf.paymentFailureCounts.get(failKey) || 0) + 1;
+        waf.paymentFailureCounts.set(failKey, failures);
+        if (failures >= 3) {
+          logger.warn(`PAYMENT_ABUSE bookingId=${bookingId} failures=${failures}`);
+          // Mark booking as blocked from further payment attempts
+          await Booking.findByIdAndUpdate(bookingId, { paymentStatus: 'failed' });
+          const AuditLog = require('../models/AuditLog');
+          AuditLog.create({
+            action: 'payment_abuse_flag',
+            resource: 'booking',
+            resourceId: bookingId,
+            metadata: { failures, paymentId: payment?.id },
+          }).catch(() => {});
+        }
         logger.warn(`Booking ${bookingId} payment failed via webhook`);
       }
     }

@@ -130,6 +130,7 @@ app.get('/api/health', (req, res) => {
     message: 'MindGuard AI Backend is running! 🧠💙',
     dbState: mongoose.connection.readyState,
     timestamp: new Date().toISOString(),
+    traceId: req.traceId || null,
   });
 });
 

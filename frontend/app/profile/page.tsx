@@ -63,10 +63,16 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 // ─── Account Activity Card ────────────────────────────────────────────────────
 function AccountActivityCard() {
   const [logs, setLogs] = useState<any[]>([]);
+  const [lastLogin, setLastLogin] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.get("/auth/activity").then(r => setLogs(r.data.data?.logs || [])).catch(() => {}).finally(() => setLoading(false));
+    // v2 arch: fetch lastLoginAt/Device/IP from /auth/me
+    api.get("/auth/me").then(r => {
+      const u = r.data.data?.user;
+      if (u?.lastLoginAt) setLastLogin({ at: u.lastLoginAt, ip: u.lastLoginIP, device: u.lastLoginDevice });
+    }).catch(() => {});
   }, []);
 
   const ACTION_ICON: Record<string, string> = {
@@ -78,6 +84,17 @@ function AccountActivityCard() {
     <div className="card p-5">
       <p className="mb-1 text-sm text-slate-900" style={{ fontWeight: 700 }}>Account Activity</p>
       <p className="text-xs text-slate-500 mb-3">Recent actions on your account.</p>
+      {/* v2 arch: last login details */}
+      {lastLogin && (
+        <div className="mb-3 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2.5">
+          <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1" style={{ fontWeight: 600 }}>Last Login</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-600">
+            <span>🕐 {new Date(lastLogin.at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+            {lastLogin.ip && <span>🌐 {lastLogin.ip}</span>}
+            {lastLogin.device && <span className="truncate max-w-[200px]">💻 {lastLogin.device.slice(0, 60)}</span>}
+          </div>
+        </div>
+      )}
       {loading ? (
         <div className="space-y-2">{[1,2,3].map(i => <div key={i} className="h-8 skeleton rounded-lg" />)}</div>
       ) : logs.length === 0 ? (

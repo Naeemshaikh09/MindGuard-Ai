@@ -47,6 +47,7 @@ export default function AdminPage() {
   const [pendingDoctors, setPendingDoctors] = useState<PendingDoctor[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [crisisAlerts, setCrisisAlerts] = useState<any[]>([]);
+  const [crisisSpike, setCrisisSpike] = useState<{ count: number; isSpike: boolean } | null>(null);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [userSearch, setUserSearch] = useState("");
@@ -99,7 +100,13 @@ export default function AdminPage() {
   };
 
   const loadCrisisAlerts = async () => {
-    try { const res = await api.get("/admin/crisis-alerts"); setCrisisAlerts(res.data.data.alerts || []); }
+    try {
+      const res = await api.get("/admin/crisis-alerts");
+      setCrisisAlerts(res.data.data.alerts || []);
+      // v2 arch: also fetch crisis spike indicator
+      const spikeRes = await api.get("/admin/crisis-spike");
+      setCrisisSpike(spikeRes.data.data);
+    }
     catch { /* silent */ }
   };
 
@@ -317,7 +324,16 @@ export default function AdminPage() {
             {/* CRISIS ALERTS */}
             {tab === "crisis" && (
               <div className="space-y-3">
-                <p className="text-xs text-slate-500">{crisisAlerts.length} crisis alerts</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-slate-500">{crisisAlerts.length} crisis alerts</p>
+                  {crisisSpike && (
+                    <div className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${crisisSpike.isSpike ? "bg-red-100 text-red-700 border border-red-300" : "bg-slate-100 text-slate-600"}`} style={{ fontWeight: 600 }}>
+                      <ShieldAlert className="h-3 w-3" />
+                      {crisisSpike.count} crisis flags in last 1hr
+                      {crisisSpike.isSpike && " ⚠️ SPIKE"}
+                    </div>
+                  )}
+                </div>
                 {crisisAlerts.length === 0 ? (
                   <div className="card p-10 text-center">
                     <ShieldAlert className="h-10 w-10 text-slate-300 mx-auto mb-3" />
@@ -518,6 +534,13 @@ export default function AdminPage() {
                               <span>{new Date(u.createdAt).toLocaleDateString("en-IN")}</span>
                               {u.email && <><span>·</span><span className="truncate max-w-[120px]">{u.email}</span></>}
                             </div>
+                            {/* v2 arch: show lastLoginAt + lastLoginIP */}
+                            {u.lastLoginAt && (
+                              <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5">
+                                <span>Last login: {new Date(u.lastLoginAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                                {u.lastLoginIP && <><span>·</span><span>IP: {u.lastLoginIP}</span></>}
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">

@@ -35,10 +35,34 @@ const BLOCKED_USER_AGENTS = [
   /Go-http-client\/1\.0/i,     // Go scanner
 ];
 
+// Track registration counts per IP (v2 arch: account velocity check)
+const ipRegistrationCounts = new Map();
+const REG_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+const REG_MAX_PER_IP = 3;
+
+// Track payment failure counts per booking (v2 arch: payment abuse prevention)
+const paymentFailureCounts = new Map();
+
 function wafMiddleware(req, res, next) {
   const ip = req.ip || req.connection.remoteAddress || 'unknown';
   const path = req.path;
   const ua = req.headers['user-agent'] || '';
+
+  // ── Account velocity check — block if >3 registrations from same IP in 1hr ──
+  if (req.method === 'POST' && path === '/api/auth/register') {
+    const now = Date.now();
+    const regData = ipRegistrationCounts.get(ip) || { count: 0, windowStart: now };
+    if (now - regData.windowStart > REG_WINDOW_MS) {
+      regData.count = 1; regData.windowStart = now;
+    } else {
+      regData.count++;
+    }
+    ipRegistrationCounts.set(ip, regData);
+    if (regData.count > REG_MAX_PER_IP) {
+      logger.warn(`WAF_ACCOUNT_VELOCITY ip=${ip} count=${regData.count}`);
+      return res.status(429).json({ success: false, message: 'Too many accounts created from this IP. Please try again later.' });
+    }
+  }
 
   // ── DDoS detection ──────────────────────────────────────────────────────────
   const now = Date.now();
@@ -91,6 +115,12 @@ setInterval(() => {
       ipRequestCounts.delete(ip);
     }
   }
+  for (const [ip, data] of ipRegistrationCounts.entries()) {
+    if (now - data.windowStart > REG_WINDOW_MS * 2) {
+      ipRegistrationCounts.delete(ip);
+    }
+  }
 }, 5 * 60 * 1000);
 
 module.exports = wafMiddleware;
+module.exports.paymentFailureCounts = paymentFailureCounts;

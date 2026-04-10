@@ -1,7 +1,10 @@
 const logger = require('../utils/logger');
 
 const errorHandler = (err, req, res, next) => {
-  logger.error(`${req.method} ${req.path} — ${err.message}`);
+  logger.error(`${req.method} ${req.path} — ${err.message}`, {
+    traceId: req.traceId,
+    userId: req.user?._id?.toString(),
+  });
 
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal Server Error';
@@ -30,6 +33,8 @@ const errorHandler = (err, req, res, next) => {
   res.status(statusCode).json({
     success: false,
     message,
+    // v2 arch: include traceId in error responses for support debugging
+    ...(req.traceId && { traceId: req.traceId }),
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };

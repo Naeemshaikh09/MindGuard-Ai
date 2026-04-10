@@ -5,6 +5,7 @@ import PageContainer from "@/components/layout/PageContainer";
 import ChatWindow from "@/components/chat/ChatWindow";
 import SupportPanel from "@/components/chat/SupportPanel";
 import AuthGuard from "@/components/auth/AuthGuard";
+import ErrorBoundary from "@/components/common/ErrorBoundary";
 
 export default function ChatPage() {
   return (
@@ -18,8 +19,12 @@ export default function ChatPage() {
               <p className="text-xs text-slate-500">Talk in Hindi, Marathi, English or Hinglish — the AI understands and responds in your language.</p>
             </div>
             <div className="grid flex-1 gap-4 xl:grid-cols-[1.3fr_0.7fr]" style={{ minHeight: "600px" }}>
-              <ChatWindow />
-              <SupportPanel />
+              <ErrorBoundary>
+                <ChatWindow />
+              </ErrorBoundary>
+              <ErrorBoundary>
+                <SupportPanel />
+              </ErrorBoundary>
             </div>
           </PageContainer>
         </section>

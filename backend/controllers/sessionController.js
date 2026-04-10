@@ -391,6 +391,17 @@ const downloadSessionReport = async (req, res) => {
     const { generateSessionReportPDF } = require('../utils/pdfGenerator');
     const pdfBuffer = await generateSessionReportPDF(summary, booking);
 
+    // v2 arch: log sensitive report download to AuditLog
+    const AuditLog = require('../models/AuditLog');
+    AuditLog.create({
+      userId,
+      action: 'session_report_download',
+      resource: 'session_summary',
+      resourceId: bookingId,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    }).catch(() => {});
+
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="session-report-${bookingId}.pdf"`);
     return res.send(pdfBuffer);

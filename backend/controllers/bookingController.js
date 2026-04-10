@@ -193,6 +193,25 @@ const cancelBooking = async (req, res) => {
     if (booking.status === 'completed') return res.status(400).json({ success: false, message: 'Cannot cancel a completed session' });
     if (booking.status === 'cancelled') return res.status(400).json({ success: false, message: 'Already cancelled' });
 
+    // v2 arch: booking abuse check — if user cancelled >3 bookings in 7 days, flag
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const recentCancellations = await Booking.countDocuments({
+      userId: req.user._id,
+      status: 'cancelled',
+      cancelledAt: { $gte: sevenDaysAgo },
+    });
+    if (recentCancellations >= 3) {
+      // Log for admin review but don't block — just flag
+      const AuditLog = require('../models/AuditLog');
+      AuditLog.create({
+        userId: req.user._id,
+        action: 'booking_abuse_flag',
+        resource: 'booking',
+        resourceId: booking._id.toString(),
+        metadata: { recentCancellations, window: '7 days' },
+      }).catch(() => {});
+    }
+
     // 24-hour cancellation policy
     const sessionDateTime = new Date(`${booking.date}T${booking.time}:00`);
     const hoursUntilSession = (sessionDateTime - new Date()) / (1000 * 60 * 60);
@@ -211,6 +230,8 @@ const cancelBooking = async (req, res) => {
       try {
         const Razorpay = require('razorpay');
         if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
+          // v2 arch: mark refund_pending first, then initiate
+          await Booking.findByIdAndUpdate(booking._id, { paymentStatus: 'refund_pending' });
           const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
           await razorpay.payments.refund(booking.paymentId, { amount: Math.round(booking.amount * 1.18) * 100 });
           await Booking.findByIdAndUpdate(booking._id, { paymentStatus: 'refunded' });
@@ -220,14 +241,32 @@ const cancelBooking = async (req, res) => {
       }
     }
 
+    // v2 arch: async cancellation email notification
+    if (req.user.email) {
+      const { isEmailConfigured } = require('../utils/emailService');
+      if (isEmailConfigured()) {
+        setImmediate(async () => {
+          try {
+            const nodemailer = require('nodemailer');
+            const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+            await transporter.sendMail({
+              from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+              to: req.user.email,
+              subject: 'Session Cancellation Confirmed',
+              html: `<p>Hi ${req.user.displayName},</p><p>Your session on <strong>${booking.date} at ${booking.time}</strong> has been cancelled.</p>${refundEligible ? '<p>Your refund will be processed within 5-7 business days.</p>' : ''}<p>MindGuard Care Team</p>`,
+            });
+          } catch { /* non-blocking */ }
+        });
+      }
+    }
+
     const message = isWithin24Hours
       ? 'Session cancelled. No refund — cancellations within 24 hours of session are non-refundable per our policy.'
       : refundEligible
         ? 'Session cancelled. Refund will be processed within 5-7 business days.'
         : 'Session cancelled successfully.';
 
-    return res.json({ success: true, message, data: { refundEligible, isWithin24Hours } });
-  } catch (err) {
+    return res.json({ success: true, message, data: { refundEligible, isWithin24Hours } });  } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
