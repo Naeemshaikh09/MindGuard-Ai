@@ -9,7 +9,7 @@ import api from "@/lib/api";
 import Link from "next/link";
 import {
   TrendingUp, Brain, Heart, Target, Calendar,
-  ChevronRight, Sparkles, AlertTriangle, CheckCircle2, Activity
+  ChevronRight, Sparkles, AlertTriangle, CheckCircle2, Activity, Download
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -98,6 +98,22 @@ export default function ProgressPage() {
                 <p className="text-xs text-slate-500">Progress across assessments, sessions, and mood</p>
               </div>
               <div className="flex items-center gap-2">
+                <button onClick={async () => {
+                  try {
+                    const { getToken } = await import("@/lib/storage");
+                    const token = getToken();
+                    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/export/my-data`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url; a.download = `mindguard-progress-${Date.now()}.json`; a.click();
+                    URL.revokeObjectURL(url);
+                  } catch { /* silent */ }
+                }} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 transition-colors" style={{ fontWeight: 600 }}>
+                  <Download className="h-3.5 w-3.5" /> Export
+                </button>
                 <Link href="/assessment">
                   <Button size="sm" variant="outline" className="h-8 rounded-xl px-3 text-xs border-slate-200" style={{ fontWeight: 600 }}>
                     New Assessment

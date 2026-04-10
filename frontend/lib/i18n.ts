@@ -139,6 +139,32 @@ const translations: Record<string, Record<Lang, string>> = {
   "doctor.dashboard": { en: "Doctor Dashboard",  hi: "डॉक्टर डैशबोर्ड",    mr: "डॉक्टर डॅशबोर्ड" },
   "doctor.verified":  { en: "Verified",          hi: "सत्यापित",            mr: "सत्यापित" },
   "doctor.pending":   { en: "Pending Review",    hi: "समीक्षा लंबित",       mr: "पुनरावलोकन प्रलंबित" },
+
+  // Progress
+  "progress.title":   { en: "My Journey",        hi: "मेरी यात्रा",         mr: "माझा प्रवास" },
+  "progress.download":{ en: "Download Report",   hi: "रिपोर्ट डाउनलोड करें", mr: "अहवाल डाउनलोड करा" },
+
+  // Programs
+  "program.continue": { en: "Continue",          hi: "जारी रखें",           mr: "सुरू ठेवा" },
+  "program.complete": { en: "Complete Day",       hi: "दिन पूरा करें",       mr: "दिवस पूर्ण करा" },
+  "program.completed":{ en: "Program Completed!", hi: "कार्यक्रम पूरा हुआ!", mr: "कार्यक्रम पूर्ण झाला!" },
+
+  // Care Path
+  "carepath.title":   { en: "Your Care Path",    hi: "आपका देखभाल पथ",     mr: "तुमचा काळजी मार्ग" },
+  "carepath.generate":{ en: "Generate New",      hi: "नया बनाएं",           mr: "नवीन तयार करा" },
+
+  // Common
+  "common.loading":   { en: "Loading...",        hi: "लोड हो रहा है...",    mr: "लोड होत आहे..." },
+  "common.error":     { en: "Something went wrong", hi: "कुछ गलत हुआ",     mr: "काहीतरी चुकले" },
+  "common.retry":     { en: "Retry",             hi: "पुनः प्रयास करें",    mr: "पुन्हा प्रयत्न करा" },
+  "common.noData":    { en: "No data found",     hi: "कोई डेटा नहीं मिला", mr: "डेटा आढळला नाही" },
+  "common.save":      { en: "Save",              hi: "सहेजें",              mr: "जतन करा" },
+  "common.cancel":    { en: "Cancel",            hi: "रद्द करें",           mr: "रद्द करा" },
+  "common.delete":    { en: "Delete",            hi: "हटाएं",               mr: "हटवा" },
+  "common.edit":      { en: "Edit",              hi: "संपादित करें",        mr: "संपादित करा" },
+  "common.back":      { en: "Back",              hi: "वापस",                mr: "मागे" },
+  "common.next":      { en: "Next",              hi: "अगला",                mr: "पुढे" },
+  "common.submit":    { en: "Submit",            hi: "जमा करें",            mr: "सबमिट करा" },
 };
 
 export function t(key: string, lang: Lang = "en"): string {
