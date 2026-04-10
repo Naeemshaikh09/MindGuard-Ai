@@ -38,7 +38,7 @@ const BLOCKED_USER_AGENTS = [
 // Track registration counts per IP (v2 arch: account velocity check)
 const ipRegistrationCounts = new Map();
 const REG_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const REG_MAX_PER_IP = 3;
+const REG_MAX_PER_IP = 5; // v2 spec: 5 per hour per IP (authRoutes also has 5/hr limiter)
 
 // Track payment failure counts per booking (v2 arch: payment abuse prevention)
 const paymentFailureCounts = new Map();
