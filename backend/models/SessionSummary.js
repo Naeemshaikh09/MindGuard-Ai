@@ -34,6 +34,8 @@ const sessionSummarySchema = new mongoose.Schema(
     isGeneratedByAI: { type: Boolean, default: false },
     isReviewedByDoctor: { type: Boolean, default: false },
     reviewedAt: { type: Date },
+    // v2 arch: data retention — 5 years for session summaries (clinical continuity)
+    retentionExpiresAt: { type: Date, default: () => new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000) },
   },
   { timestamps: true }
 );

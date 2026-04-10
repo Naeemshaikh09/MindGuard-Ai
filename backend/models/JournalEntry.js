@@ -38,6 +38,8 @@ const journalEntrySchema = new mongoose.Schema(
       suggestion: { type: String, default: '' },
       sentimentScore: { type: Number, default: 0 },
     },
+    // v2 arch: user-controlled retention — deleted on account deletion
+    retentionExpiresAt: { type: Date, default: null }, // null = user-controlled
   },
   {
     timestamps: true,

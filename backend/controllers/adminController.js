@@ -151,7 +151,7 @@ const getCrisisAlerts = async (req, res) => {
   }
 };
 
-module.exports = { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail };
+module.exports = { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail, isAdmin };
 
 // ─── GET /api/admin/recent-activity ──────────────────────────────────────────
 async function getRecentActivity(req, res) {

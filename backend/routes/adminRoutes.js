@@ -68,4 +68,38 @@ router.put('/forum/:postId/moderate', protect, require2FA, async (req, res) => {
   }
 });
 
+// v2 arch: force logout a user (increments tokenVersion — invalidates all their sessions)
+router.put('/users/:id/force-logout', protect, require2FA, async (req, res) => {
+  try {
+    const { isAdmin } = require('../controllers/adminController');
+    if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+
+    const User = require('../models/User');
+    await User.findByIdAndUpdate(req.params.id, { $inc: { tokenVersion: 1 } });
+
+    const { logAdminAction } = require('../middleware/securityLogger');
+    logAdminAction(req, 'force_logout', req.params.id);
+
+    return res.json({ success: true, message: 'User sessions invalidated. They will be logged out on next request.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// v2 arch: crisis spike detection — count crisis flags in last 1 hour
+router.get('/crisis-spike', protect, require2FA, async (req, res) => {
+  try {
+    const ChatMessage = require('../models/ChatMessage');
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const count = await ChatMessage.countDocuments({
+      crisisFlag: true,
+      createdAt: { $gte: oneHourAgo },
+    });
+    const isSpike = count >= 10;
+    return res.json({ success: true, data: { count, isSpike, threshold: 10, window: '1 hour' } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;

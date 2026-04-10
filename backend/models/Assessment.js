@@ -41,6 +41,8 @@ const assessmentSchema = new mongoose.Schema(
         type: String,
       },
     ],
+    // v2 arch: data retention — 5 years for assessments (clinical continuity)
+    retentionExpiresAt: { type: Date, default: () => new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000) },
   },
   {
     timestamps: true,

@@ -167,6 +167,8 @@ function startAllCronJobs() {
   startWelcomeEmailCron();
   startSubscriptionExpiryCheckCron();
   startForumAIScreeningCron();
+  startDataRetentionCron();
+  startMonthlyReconciliationCron();
 
   // Daily backup at 2am IST
   const { scheduleBackup } = require('./backup');
@@ -396,4 +398,88 @@ Post: "${post.content.slice(0, 500)}"`;
     }
   }), { timezone: 'Asia/Kolkata' });
   logger.info('Forum AI screening cron started (every 5 min)');
+}
+
+// ─── Monthly data retention cleanup: 1st of each month at 3am IST ────────────
+// v2 arch: archive/delete records past retentionExpiresAt
+function startDataRetentionCron() {
+  cron.schedule('0 3 1 * *', safeAsync(async () => {
+    const now = new Date();
+    const ChatMessage = require('../models/ChatMessage');
+    const MoodLog = require('../models/MoodLog');
+    const Assessment = require('../models/Assessment');
+    const SessionSummary = require('../models/SessionSummary');
+
+    // Delete expired chat messages (2yr retention)
+    const chatResult = await ChatMessage.deleteMany({ retentionExpiresAt: { $lt: now } });
+    if (chatResult.deletedCount > 0) logger.info(`Retention: deleted ${chatResult.deletedCount} expired chat messages`);
+
+    // Delete expired mood logs (3yr retention)
+    const moodResult = await MoodLog.deleteMany({ retentionExpiresAt: { $lt: now } });
+    if (moodResult.deletedCount > 0) logger.info(`Retention: deleted ${moodResult.deletedCount} expired mood logs`);
+
+    // Log assessment and session summary expiry (don't delete — archive flag only)
+    const expiredAssessments = await Assessment.countDocuments({ retentionExpiresAt: { $lt: now } });
+    const expiredSummaries = await SessionSummary.countDocuments({ retentionExpiresAt: { $lt: now } });
+    if (expiredAssessments > 0 || expiredSummaries > 0) {
+      logger.warn(`Retention: ${expiredAssessments} assessments and ${expiredSummaries} session summaries past retention date — manual archive required`);
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Data retention cleanup cron started (1st of each month at 3am IST)');
+}
+
+// ─── Monthly reconciliation: 1st of each month at 4am IST ────────────────────
+// v2 arch: sum paid bookings, flag discrepancies, email admin
+function startMonthlyReconciliationCron() {
+  cron.schedule('0 4 1 * *', safeAsync(async () => {
+    const { isEmailConfigured } = require('./emailService');
+    if (!isEmailConfigured()) return;
+
+    const lastMonth = new Date();
+    lastMonth.setMonth(lastMonth.getMonth() - 1);
+    const monthStr = lastMonth.toISOString().slice(0, 7); // YYYY-MM
+
+    const Booking = require('../models/Booking');
+    const Doctor = require('../models/Doctor');
+
+    const result = await Booking.aggregate([
+      { $match: { paymentStatus: 'paid', date: { $regex: `^${monthStr}` } } },
+      { $group: { _id: null, totalGross: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]);
+
+    const gross = result[0]?.totalGross || 0;
+    const count = result[0]?.count || 0;
+    const platformRevenue = Math.round(gross * 0.2);
+    const doctorPayouts = Math.round(gross * 0.8);
+
+    // Check for doctors with pending payouts
+    const pendingPayouts = await Doctor.find({ 'payoutLedger.pendingPayout': { $gt: 0 } })
+      .select('name email payoutLedger').lean();
+
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD },
+    });
+
+    await transporter.sendMail({
+      from: `"MindGuard AI" <${process.env.ALERT_EMAIL}>`,
+      to: process.env.ALERT_EMAIL,
+      subject: `Monthly Reconciliation Report — ${monthStr}`,
+      html: `
+        <h2>MindGuard Monthly Reconciliation — ${monthStr}</h2>
+        <p><strong>Total Bookings Paid:</strong> ${count}</p>
+        <p><strong>Total Gross:</strong> ₹${gross.toLocaleString()}</p>
+        <p><strong>Platform Revenue (20%):</strong> ₹${platformRevenue.toLocaleString()}</p>
+        <p><strong>Doctor Payouts (80%):</strong> ₹${doctorPayouts.toLocaleString()}</p>
+        <hr/>
+        <h3>Pending Payouts (${pendingPayouts.length} doctors)</h3>
+        ${pendingPayouts.map(d => `<p>${d.name} — ₹${d.payoutLedger?.pendingPayout || 0}</p>`).join('')}
+        <p><em>Please verify against Razorpay dashboard and process pending payouts.</em></p>
+      `,
+    }).catch(() => {});
+
+    logger.info(`Monthly reconciliation: ${count} bookings, ₹${gross} gross, ${pendingPayouts.length} pending payouts`);
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Monthly reconciliation cron started (1st of each month at 4am IST)');
 }

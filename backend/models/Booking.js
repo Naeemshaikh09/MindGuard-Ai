@@ -41,6 +41,9 @@ const bookingSchema = new mongoose.Schema(
     cancelledBy: { type: String, enum: ['user', 'doctor', 'admin', ''], default: '' },
     cancellationReason: { type: String, default: '' },
     cancelledAt: { type: Date },
+    // v2 arch: anonymization (account deletion) + retention (7yr for financial records)
+    anonymizedAt: { type: Date },
+    retentionExpiresAt: { type: Date, default: () => new Date(Date.now() + 7 * 365 * 24 * 60 * 60 * 1000) },
   },
   { timestamps: true }
 );

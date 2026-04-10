@@ -208,6 +208,56 @@ const submitAssessment = async (req, res, next) => {
         newBadge,
       },
     });
+
+    // v2 arch: async slow-path jobs — fire after response is sent
+    // Care path recommendation (Gemini call, non-blocking)
+    setImmediate(async () => {
+      try {
+        const CareRecommendation = require('../models/CareRecommendation');
+        const { GoogleGenerativeAI } = require('@google/generative-ai');
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash-lite' });
+
+        const prompt = `Based on these mental health assessment scores, recommend a care path.
+PHQ-9 score: ${latestPHQ9} (${type === 'PHQ9' ? result.severity : 'previous'})
+GAD-7 score: ${latestGAD7} (${type === 'GAD7' ? result.severity : 'previous'})
+Risk level: ${finalRisk}
+
+Return ONLY valid JSON:
+{"severityBand":"minimal|mild|moderate|severe|critical","urgencyBand":"low|medium|high|urgent","recommendationType":"ai_support|self_help|counselor|psychologist|clinical","doctorCategorySuggested":"counselor|psychologist|clinical_psychologist|psychiatrist","aiReason":"1 sentence","nextStep":"action text","nextStepUrl":"/doctors"}`;
+
+        const raw = await model.generateContent(prompt);
+        const text = raw.response.text().replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+        const match = text.match(/\{[\s\S]*\}/);
+        if (match) {
+          const rec = JSON.parse(match[0]);
+          await CareRecommendation.findOneAndUpdate(
+            { userId },
+            { userId, ...rec, inputScores: { phq9: latestPHQ9, gad7: latestGAD7, riskLevel: finalRisk } },
+            { upsert: true }
+          );
+        }
+      } catch { /* non-blocking */ }
+    });
+
+    // Async relapse check — compare with previous PHQ-9 score
+    if (type === 'PHQ9') {
+      setImmediate(async () => {
+        try {
+          const prev = await Assessment.findOne({ userId, type: 'PHQ9' }).sort('-createdAt').skip(1);
+          if (prev && result.totalScore - prev.totalScore >= 5) {
+            const { createNotification } = require('./notificationController');
+            await createNotification(
+              userId, 'system',
+              'Your PHQ-9 score has increased',
+              'We noticed your mood score has worsened. Consider booking a session with a therapist. 💙',
+              '/doctors'
+            );
+            await User.findByIdAndUpdate(userId, { currentRiskLevel: finalRisk === 'low' ? 'moderate' : finalRisk });
+          }
+        } catch { /* non-blocking */ }
+      });
+    }
   } catch (error) {
     next(error);
   }

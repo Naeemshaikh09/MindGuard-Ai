@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { getToken } from "@/lib/storage";
+import { getToken, clearStorage } from "@/lib/storage";
+import api from "@/lib/api";
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -14,11 +15,23 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     const token = getToken();
     if (!token && !redirected.current) {
       redirected.current = true;
-      // The layout script already redirected synchronously, but as a fallback:
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
-    } else if (token) {
-      setReady(true);
+      return;
     }
+    if (!token) return;
+
+    // v2 arch: validate token server-side on mount (catches tokenVersion mismatch)
+    api.get("/auth/me")
+      .then(() => setReady(true))
+      .catch((err) => {
+        if (err?.response?.status === 401) {
+          clearStorage();
+          router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+        } else {
+          // Network error or 5xx — allow optimistically (don't block on server issues)
+          setReady(true);
+        }
+      });
   }, [pathname, router]);
 
   if (!ready) {

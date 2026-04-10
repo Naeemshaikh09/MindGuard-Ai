@@ -74,6 +74,13 @@ const doctorLogin = async (req, res) => {
     const token = generateToken(user._id, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
 
+    // v2 arch: track last login for account activity
+    User.findByIdAndUpdate(user._id, {
+      lastLoginAt: new Date(),
+      lastLoginIP: req.ip,
+      lastLoginDevice: (req.headers['user-agent'] || '').slice(0, 200),
+    }).catch(() => {});
+
     // If 2FA is enabled, signal the frontend to show the challenge
     if (user.twoFactorEnabled) {
       return res.json({

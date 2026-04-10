@@ -7,13 +7,26 @@ const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const Booking = require('../models/Booking');
 
+// Track last export time per user (in-memory, resets on restart — acceptable for startup)
+const exportCooldown = new Map();
+
 // @route GET /api/export/my-data
 // Returns all user data as JSON (DPDP Act compliance)
 const exportUserData = async (req, res) => {
   try {
     const userId = req.user._id;
+    const userIdStr = userId.toString();
 
-    const [user, moods, chats, assessments, journals, posts, bookings] = await Promise.all([
+    // v2 arch: rate limit — 1 export per 24 hours per user
+    const lastExport = exportCooldown.get(userIdStr);
+    if (lastExport && Date.now() - lastExport < 24 * 60 * 60 * 1000) {
+      const hoursLeft = Math.ceil((24 * 60 * 60 * 1000 - (Date.now() - lastExport)) / (60 * 60 * 1000));
+      return res.status(429).json({ success: false, message: `Data export is limited to once per 24 hours. Try again in ${hoursLeft} hour(s).` });
+    }
+    exportCooldown.set(userIdStr, Date.now());
+
+    const ConsentLog = require('../models/ConsentLog');
+    const [user, moods, chats, assessments, journals, posts, bookings, consentHistory] = await Promise.all([
       User.findById(userId).select('-password').lean(),
       MoodLog.find({ userId }).sort('-createdAt').lean(),
       ChatMessage.find({ userId }).sort('-createdAt').limit(500).lean(),
@@ -21,6 +34,7 @@ const exportUserData = async (req, res) => {
       JournalEntry.find({ userId }).sort('-createdAt').lean(),
       ForumPost.find({ userId }).sort('-createdAt').lean(),
       Booking.find({ userId }).sort('-createdAt').lean(),
+      ConsentLog.find({ userId }).sort('-createdAt').lean(),
     ]);
 
     const exportData = {
@@ -95,7 +109,25 @@ const exportUserData = async (req, res) => {
         paymentStatus: b.paymentStatus,
         createdAt: b.createdAt,
       })),
+      // v2 arch: consent history included per DPDP Act 2023
+      consentHistory: consentHistory.map(c => ({
+        consentType: c.consentType,
+        granted: c.granted,
+        value: c.value ?? c.granted,
+        date: c.createdAt,
+      })),
     };
+
+    // Log export to AuditLog
+    const AuditLog = require('../models/AuditLog');
+    AuditLog.create({
+      userId,
+      action: 'export_data',
+      resource: 'user',
+      resourceId: userIdStr,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    }).catch(() => {});
 
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename="mindguard-data-${Date.now()}.json"`);
