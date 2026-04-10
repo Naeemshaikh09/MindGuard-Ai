@@ -37,7 +37,7 @@ const RISK_COLOR: Record<string, string> = {
   critical: "bg-red-50 text-red-700", high: "bg-orange-50 text-orange-700",
   moderate: "bg-amber-50 text-amber-700", low: "bg-emerald-50 text-emerald-700",
 };
-const TABS = ["overview", "doctors", "reports", "crisis", "coupons", "users"] as const;
+const TABS = ["overview", "doctors", "reports", "crisis", "moderation", "coupons", "users"] as const;
 type Tab = typeof TABS[number];
 
 export default function AdminPage() {
@@ -48,6 +48,7 @@ export default function AdminPage() {
   const [reports, setReports] = useState<Report[]>([]);
   const [crisisAlerts, setCrisisAlerts] = useState<any[]>([]);
   const [crisisSpike, setCrisisSpike] = useState<{ count: number; isSpike: boolean } | null>(null);
+  const [moderationPosts, setModerationPosts] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [userSearch, setUserSearch] = useState("");
@@ -68,6 +69,7 @@ export default function AdminPage() {
     if (tab === "doctors") loadPendingDoctors();
     if (tab === "reports") loadReports();
     if (tab === "crisis") loadCrisisAlerts();
+    if (tab === "moderation") api.get("/admin/forum/moderation-queue?status=auto_hidden").then(r => setModerationPosts(r.data.data.posts || [])).catch(() => {});
     if (tab === "coupons") api.get("/coupons").then(r => setCoupons(r.data.data.coupons || [])).catch(() => {});
     if (tab === "users") {
       const params = new URLSearchParams();
@@ -484,6 +486,46 @@ export default function AdminPage() {
               </div>
             )}
 
+            {/* MODERATION QUEUE */}
+            {tab === "moderation" && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-slate-500">{moderationPosts.length} posts pending review</p>
+                  <Button size="sm" variant="outline" onClick={() => api.get("/admin/forum/moderation-queue?status=auto_hidden").then(r => setModerationPosts(r.data.data.posts || [])).catch(() => {})}
+                    className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Refresh</Button>
+                </div>
+                {moderationPosts.length === 0 ? (
+                  <div className="card p-10 text-center">
+                    <Shield className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-sm text-slate-400">No posts in moderation queue.</p>
+                  </div>
+                ) : moderationPosts.map((post: any) => (
+                  <div key={post._id} className="card p-4 border-l-4 border-amber-400">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{post.authorName}</p>
+                          <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>{post.moderationReason || "auto_hidden"}</span>
+                          <span className="text-[10px] text-slate-400">{new Date(post.createdAt).toLocaleString("en-IN")}</span>
+                        </div>
+                        <p className="text-xs text-slate-600 leading-relaxed">{post.content?.slice(0, 200)}{post.content?.length > 200 ? "..." : ""}</p>
+                      </div>
+                      <div className="flex gap-1.5 shrink-0">
+                        <Button size="sm" onClick={async () => {
+                          try { await api.put(`/admin/forum/${post._id}/moderate`, { action: "approve" }); setModerationPosts(p => p.filter(x => x._id !== post._id)); toast.success("Post approved."); }
+                          catch { toast.error("Failed."); }
+                        }} className="h-7 rounded-lg px-2 text-[10px] bg-emerald-500 text-white border-0 hover:bg-emerald-600" style={{ fontWeight: 700 }}>Approve</Button>
+                        <Button size="sm" variant="outline" onClick={async () => {
+                          try { await api.put(`/admin/forum/${post._id}/moderate`, { action: "remove" }); setModerationPosts(p => p.filter(x => x._id !== post._id)); toast.success("Post removed."); }
+                          catch { toast.error("Failed."); }
+                        }} className="h-7 rounded-lg px-2 text-[10px] border-red-200 text-red-600 hover:bg-red-50" style={{ fontWeight: 600 }}>Remove</Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* USERS TAB */}
             {tab === "users" && (
               <div className="space-y-4">
@@ -554,6 +596,15 @@ export default function AdminPage() {
                           {u.role === "developer" && (
                             <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-white" style={{ fontWeight: 600 }}>dev</span>
                           )}
+                          {/* v2 arch: force logout button */}
+                          <Button size="sm" variant="outline" onClick={async () => {
+                            try {
+                              await api.put(`/admin/users/${u._id}/force-logout`);
+                              toast.success(`${u.displayName} logged out from all devices.`);
+                            } catch { toast.error("Failed to force logout."); }
+                          }} className="h-6 rounded-lg px-2 text-[10px] border-red-200 text-red-600 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                            Force Logout
+                          </Button>
                         </div>
                       </div>
                     ))}

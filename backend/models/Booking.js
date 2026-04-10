@@ -18,7 +18,7 @@ const bookingSchema = new mongoose.Schema(
     currency: { type: String, default: 'INR' },
 
     // Payment
-    paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refunded'], default: 'pending' },
+    paymentStatus: { type: String, enum: ['pending', 'paid', 'failed', 'refunded', 'refund_pending'], default: 'pending' },
     paymentMethod: { type: String, default: '' },
     paymentId: { type: String, default: '' },
     invoiceId: { type: String, default: '' },

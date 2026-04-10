@@ -285,6 +285,11 @@ const deleteAccount = async (req, res) => {
         { userId },
         { $set: { userId: null, anonymizedAt: new Date() } }
       ),
+      // v2 arch: anonymize SessionSummary (keep for doctor's clinical records)
+      require('../models/SessionSummary').updateMany(
+        { userId },
+        { $set: { userId: null, anonymizedAt: new Date() } }
+      ),
       // AuditLog: NOT deleted — required for security investigation
     ]);
 
@@ -648,7 +653,10 @@ async function updatePrivacySettings(req, res) {
         userId: req.user._id,
         consentType: type,
         value: !!value,
+        granted: !!value,
         source: 'settings',
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent']?.slice(0, 200),
       }).catch(() => {});
     }
 

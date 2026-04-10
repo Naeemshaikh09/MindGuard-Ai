@@ -89,6 +89,19 @@ const getSummary = async (req, res) => {
 
     if (!summary) return res.status(404).json({ success: false, message: 'Summary not found. It may still be generating.' });
 
+    // v2 arch: log to AuditLog when admin accesses clinical summary
+    if (req.user.role === 'admin' || req.user.role === 'developer') {
+      const AuditLog = require('../models/AuditLog');
+      AuditLog.create({
+        userId: req.user._id,
+        action: 'admin_session_summary_access',
+        resource: 'session_summary',
+        resourceId: bookingId,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      }).catch(() => {});
+    }
+
     // v2 arch: reportSharingEnabled consent gate
     // If doctor is requesting and patient has not consented to report sharing,
     // return summary header only (no clinical content)
@@ -191,9 +204,14 @@ const createDailyRoom = async (req, res) => {
     if (!bookingId) return res.status(400).json({ success: false, message: 'bookingId required' });
 
     const booking = await Booking.findById(bookingId)
-      .populate('userId', 'displayName')
+      .populate('userId', 'displayName settings')
       .populate('doctorId', 'name');
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    // v2 arch: session recording consent gate — check transcriptEnabled before creating room
+    // If patient has disabled transcript, warn but allow (recording is optional feature)
+    const transcriptEnabled = booking.userId?.settings?.transcriptEnabled !== false;
+    const consentWarning = !transcriptEnabled ? 'Patient has disabled session transcript storage.' : null;
 
     // Validate session is not in the past (allow 30 min grace period)
     const sessionDateTime = new Date(`${booking.date}T${booking.time}:00`);
@@ -235,7 +253,9 @@ const createDailyRoom = async (req, res) => {
         patientToken,
         doctorToken,
         expiresAt: room.config?.exp,
+        transcriptEnabled,
       },
+      ...(consentWarning && { warning: consentWarning }),
     });
   } catch (err) {
     // Fallback if Daily.co not configured

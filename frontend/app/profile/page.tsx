@@ -502,6 +502,31 @@ export default function ProfilePage() {
                         ))}
                       </ul>
                     </div>
+
+                    {/* v2 arch: feature flags display */}
+                    {user?.featureFlags && (
+                      <div className="card p-5">
+                        <p className="mb-1 text-sm text-slate-900" style={{ fontWeight: 700 }}>Beta Features</p>
+                        <p className="text-xs text-slate-500 mb-3">Early access features enabled for your account.</p>
+                        <div className="space-y-2">
+                          {[
+                            { key: "voiceAssistant", label: "Voice Assistant", desc: "Talk to AI using your voice (Hindi/English)" },
+                            { key: "teleconsultation", label: "Teleconsultation", desc: "Video sessions with enhanced features" },
+                            { key: "corporateDashboard", label: "Corporate Dashboard", desc: "Org-level wellness insights" },
+                          ].map(f => (
+                            <div key={f.key} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
+                              <div>
+                                <p className="text-xs text-slate-900" style={{ fontWeight: 600 }}>{f.label}</p>
+                                <p className="text-[10px] text-slate-400">{f.desc}</p>
+                              </div>
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] ${(user.featureFlags as any)[f.key] ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-400"}`} style={{ fontWeight: 600 }}>
+                                {(user.featureFlags as any)[f.key] ? "Enabled" : "Disabled"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 

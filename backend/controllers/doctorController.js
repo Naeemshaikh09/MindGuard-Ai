@@ -148,6 +148,23 @@ const registerDoctor = async (req, res) => {
       message: 'Registration submitted. Our team will review your profile within 2-3 business days.',
       data: { doctorId: doctor._id, status: doctor.verificationStatus },
     });
+
+    // v2 arch: async admin notification on new doctor registration
+    setImmediate(async () => {
+      try {
+        const { isEmailConfigured } = require('../utils/emailService');
+        if (isEmailConfigured()) {
+          const nodemailer = require('nodemailer');
+          const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+          await transporter.sendMail({
+            from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+            to: process.env.ALERT_EMAIL,
+            subject: `New Doctor Registration — Dr. ${doctor.name}`,
+            html: `<p>A new doctor has registered and is pending verification.</p><p><strong>Name:</strong> Dr. ${doctor.name}</p><p><strong>Category:</strong> ${doctor.category}</p><p><strong>Email:</strong> ${doctor.email}</p><p><strong>Registration No:</strong> ${doctor.registrationNumber}</p><p><a href="${process.env.FRONTEND_URL}/admin">Review in Admin Panel →</a></p>`,
+          }).catch(() => {});
+        }
+      } catch { /* non-blocking */ }
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
