@@ -144,7 +144,7 @@ const getDoctorPatients = async (req, res) => {
         as: 'user',
         pipeline: [{ $project: { displayName: 1, avatar: 1, currentRiskLevel: 1, wellnessScore: 1 } }],
       }},
-      { $unwind: { path: '$user', preserveNullAndEmpty: false } },
+      { $unwind: { path: '$user', preserveNullAndEmptyArrays: false } },
       { $project: {
         user: 1, sessionCount: 1, totalSpent: 1, lastSession: 1,
       }},
