@@ -7,6 +7,7 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
+import { toast } from "@/lib/toast";
 import {
   Brain, Heart, AlertTriangle, CheckCircle2, ArrowRight,
   Star, MessageSquare, Sparkles, TrendingUp, Shield
@@ -107,6 +108,19 @@ function AssessmentResultsContent() {
                 <span>🧠 Clinically validated</span>
                 <span>·</span>
                 <span>📋 PHQ-9 + GAD-7</span>
+              </div>
+              <div className="mt-3 flex items-center justify-center gap-2">
+                <button onClick={async () => {
+                  try {
+                    await api.put("/auth/privacy", { reportSharingEnabled: true });
+                    toast.success("Results will be shared with your assigned therapist.");
+                  } catch { toast.error("Failed to update sharing preference."); }
+                }} className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-700 hover:bg-emerald-100 transition-colors" style={{ fontWeight: 600 }}>
+                  🩺 Share with my therapist
+                </button>
+                <a href="/progress" className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 transition-colors" style={{ fontWeight: 600 }}>
+                  📈 View history
+                </a>
               </div>
             </div>
 

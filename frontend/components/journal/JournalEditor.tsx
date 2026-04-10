@@ -39,7 +39,17 @@ export default function JournalEditor({ onSaved }: { onSaved?: () => void }) {
         <p className="mb-4 text-xs text-slate-500">Write about anything that feels present today — stress, loneliness, relief, confusion, or even something difficult to name.</p>
         <Textarea value={text} onChange={e => setText(e.target.value)}
           placeholder="Today felt heavier than I expected. I tried to focus, but my mind kept returning to everything I still haven't handled..."
-          className="mb-4 min-h-[180px] resize-none rounded-xl border-slate-200 bg-slate-50 text-sm leading-relaxed focus:bg-white" />
+          className="mb-2 min-h-[180px] resize-none rounded-xl border-slate-200 bg-slate-50 text-sm leading-relaxed focus:bg-white" />
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-[10px] text-slate-400">
+            {text.trim().split(/\s+/).filter(Boolean).length} words · {text.length} chars
+          </p>
+          {text.length > 0 && (
+            <button onClick={() => setText("")} className="text-[10px] text-slate-400 hover:text-red-500 transition-colors" style={{ fontWeight: 500 }}>
+              Clear
+            </button>
+          )}
+        </div>
         <div className="flex items-center justify-between gap-4">
           <p className="text-xs text-slate-400">Your journal helps surface emotional patterns over time.</p>
           <Button onClick={handleAnalyze} disabled={loading || !text.trim()} className="h-9 rounded-xl px-5 text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
