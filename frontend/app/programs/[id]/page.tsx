@@ -91,17 +91,36 @@ export default function ProgramDayPage() {
       <main className="min-h-screen bg-slate-50/50"><Navbar />
         <PageContainer>
           <div className="flex min-h-[70vh] items-center justify-center">
-            <div className="card p-10 text-center max-w-sm w-full">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50">
-                <Trophy className="h-8 w-8 text-amber-500" />
+            <div className="card p-10 text-center max-w-md w-full">
+              {/* Certificate header */}
+              <div className="mb-4 rounded-2xl gradient-brand p-4 text-white">
+                <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 text-3xl">
+                  {program.emoji}
+                </div>
+                <p className="text-xs opacity-80 uppercase tracking-widest mb-1">Certificate of Completion</p>
+                <p className="text-lg" style={{ fontWeight: 800 }}>MindGuard AI</p>
               </div>
-              <h2 className="text-xl text-slate-900 mb-2" style={{ fontWeight: 800 }}>Program Complete!</h2>
-              <p className="text-sm text-slate-500 mb-6">You completed {program.title}. That took real commitment. 💙</p>
-              <Link href="/programs">
-                <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
-                  Browse More Programs
-                </Button>
-              </Link>
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50">
+                <Trophy className="h-7 w-7 text-amber-500" />
+              </div>
+              <h2 className="text-xl text-slate-900 mb-1" style={{ fontWeight: 800 }}>Program Complete!</h2>
+              <p className="text-sm text-slate-500 mb-1">You completed</p>
+              <p className="text-base text-primary mb-4" style={{ fontWeight: 700 }}>{program.title}</p>
+              <p className="text-xs text-slate-400 mb-6">
+                {program.durationDays} days · {progress.progressScore}% completion · {new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+              </p>
+              <div className="flex gap-3">
+                <Link href="/programs" className="flex-1">
+                  <Button variant="outline" className="w-full h-10 rounded-xl text-sm border-slate-200" style={{ fontWeight: 600 }}>
+                    More Programs
+                  </Button>
+                </Link>
+                <Link href="/dashboard" className="flex-1">
+                  <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                    Dashboard
+                  </Button>
+                </Link>
+              </div>
             </div>
           </div>
         </PageContainer>

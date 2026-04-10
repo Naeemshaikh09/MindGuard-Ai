@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
 import {
-  Brain, Heart, Target, AlertTriangle, Calendar, Clock,
+  Brain, Heart, Target, AlertTriangle, Clock,
   ChevronLeft, Sparkles, CheckCircle2, ArrowRight, RefreshCw, Download
 } from "lucide-react";
 
