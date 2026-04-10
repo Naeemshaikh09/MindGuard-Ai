@@ -16,5 +16,6 @@ router.get('/posts', protect, forumController.getPosts);
 router.get('/search', protect, forumController.searchPosts);
 router.post('/like/:postId', protect, forumController.likePost);
 router.post('/comment/:postId', protect, forumController.addComment);
+router.post('/report/:postId', protect, forumController.reportPost);
 
 module.exports = router;

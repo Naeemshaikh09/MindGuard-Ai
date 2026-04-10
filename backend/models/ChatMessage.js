@@ -60,6 +60,8 @@ const chatMessageSchema = new mongoose.Schema(
       device: { type: String },
       browser: { type: String },
     },
+    // v2 arch: data retention — 2 years for chat messages (DPDP Act 2023)
+    retentionExpiresAt: { type: Date, default: () => new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000) },
   },
   {
     timestamps: true,

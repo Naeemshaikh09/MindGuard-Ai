@@ -26,6 +26,14 @@ const protect = async (req, res, next) => {
       });
     }
 
+    // v2 arch: tokenVersion check — invalidates tokens after logout/password-change
+    if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== (req.user.tokenVersion || 0)) {
+      return res.status(401).json({
+        success: false,
+        message: 'Session expired. Please log in again.',
+      });
+    }
+
     next();
   } catch (error) {
     return res.status(401).json({

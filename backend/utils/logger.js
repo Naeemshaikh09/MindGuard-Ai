@@ -1,27 +1,42 @@
 const winston = require('winston');
 
-const { combine, timestamp, printf, colorize, errors } = winston.format;
+const { combine, timestamp, errors, json, colorize, printf } = winston.format;
 
-const logFormat = printf(({ level, message, timestamp, stack }) => {
-  return `${timestamp} [${level}]: ${stack || message}`;
-});
+// ─── Structured JSON format for production ────────────────────────────────────
+const jsonFormat = combine(
+  timestamp(),
+  errors({ stack: true }),
+  json()
+);
+
+// ─── Human-readable format for development ───────────────────────────────────
+const devFormat = combine(
+  colorize(),
+  timestamp({ format: 'HH:mm:ss' }),
+  errors({ stack: true }),
+  printf(({ level, message, timestamp: ts, stack, traceId, userId, action, duration, status }) => {
+    let line = `${ts} [${level}]: ${stack || message}`;
+    if (traceId) line += ` traceId=${traceId}`;
+    if (userId) line += ` userId=${userId}`;
+    if (action) line += ` action=${action}`;
+    if (duration !== undefined) line += ` ${duration}ms`;
+    if (status !== undefined) line += ` status=${status}`;
+    return line;
+  })
+);
 
 const logger = winston.createLogger({
-  level: process.env.NODE_ENV === 'production' ? 'warn' : 'debug',
-  format: combine(
-    timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-    errors({ stack: true }),
-    logFormat
-  ),
+  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  format: process.env.NODE_ENV === 'production' ? jsonFormat : devFormat,
+  defaultMeta: { service: 'api' },
   transports: [
     new winston.transports.Console({
-      format: combine(colorize(), timestamp({ format: 'HH:mm:ss' }), logFormat),
       silent: process.env.NODE_ENV === 'test',
     }),
   ],
 });
 
-// In production, also write errors to a file
+// In production, also write to files
 if (process.env.NODE_ENV === 'production') {
   logger.add(new winston.transports.File({ filename: 'logs/error.log', level: 'error' }));
   logger.add(new winston.transports.File({ filename: 'logs/combined.log' }));

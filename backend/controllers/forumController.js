@@ -2,6 +2,33 @@ const logger = require('../utils/logger');
 const ForumPost = require('../models/ForumPost');
 const User = require('../models/User');
 
+// ─── Crisis keywords for auto-hide (sync with crisisKeywords.js) ──────────────
+const CRISIS_PATTERNS = [
+  /\b(suicide|suicidal|kill myself|end my life|want to die|self.harm|cut myself|overdose)\b/i,
+  /\b(khud ko maarna|marna chahta|jeena nahi|zindagi khatam)\b/i,
+];
+
+// ─── Auto-hide decision (v2 arch: moderation state machine) ──────────────────
+function getAutoModerationStatus(content, userCreatedAt) {
+  // Crisis content → auto_hidden + crisis flag
+  if (CRISIS_PATTERNS.some(p => p.test(content))) {
+    return { status: 'auto_hidden', reason: 'crisis_content', isCrisis: true };
+  }
+  // Phone numbers or email addresses → spam pattern
+  if (/\b\d{10}\b/.test(content) || /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(content)) {
+    return { status: 'auto_hidden', reason: 'personal_info' };
+  }
+  // External URLs → potential spam
+  if (/https?:\/\/(?!mindguard)/i.test(content)) {
+    return { status: 'auto_hidden', reason: 'external_url' };
+  }
+  // New account (< 1 hour old) → hold for review
+  if (userCreatedAt && (Date.now() - new Date(userCreatedAt).getTime()) < 60 * 60 * 1000) {
+    return { status: 'auto_hidden', reason: 'new_account' };
+  }
+  return { status: 'visible', reason: '' };
+}
+
 // @route   POST /api/forum/create
 const createPost = async (req, res) => {
   try {
@@ -13,30 +40,26 @@ const createPost = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Post content is required' });
     }
 
-    // Enhanced content moderation — block harmful, sexual, harassment content
+    // Hard-block patterns (sexual, harassment, spam)
     const BLOCKED_PATTERNS = [
       /\b(spam|advertisement|buy now|click here|free money|earn \$|make money fast|whatsapp me|call me at)\b/i,
       /\b(hate|kill|murder|rape|abuse|molest|harass)\s+(all|every|those|you|her|him)\b/i,
-      // Sexual harassment
       /\b(sex|sexy|nude|naked|porn|xxx|boobs|dick|pussy|fuck|bitch|slut|whore)\b/i,
-      // Rumor/misinformation patterns
       /\b(fake news|conspiracy|illuminati|government is|they are hiding)\b/i,
-      // Personal info sharing
-      /\b(\d{10}|\d{3}[-.\s]\d{3}[-.\s]\d{4})\b/, // phone numbers
-      /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/, // email addresses
     ];
-    const isBlocked = BLOCKED_PATTERNS.some(p => p.test(content));
-    if (isBlocked) {
+    if (BLOCKED_PATTERNS.some(p => p.test(content))) {
       return res.status(400).json({
         success: false,
-        message: 'Your post was blocked by our content filter. Please keep the community safe and supportive. No personal info, sexual content, or harassment allowed.',
+        message: 'Your post was blocked by our content filter. Please keep the community safe and supportive.',
       });
     }
 
-    // Length check
     if (content.trim().length > 2000) {
       return res.status(400).json({ success: false, message: 'Post too long. Maximum 2000 characters.' });
     }
+
+    // Auto-moderation decision
+    const modResult = getAutoModerationStatus(content, req.user.createdAt);
 
     const post = await ForumPost.create({
       userId,
@@ -44,29 +67,34 @@ const createPost = async (req, res) => {
       authorAvatar: req.user.avatar,
       content,
       category: category || 'general',
+      moderationStatus: modResult.status,
+      moderationReason: modResult.reason,
     });
+
+    // If crisis content detected in forum post — flag user risk level
+    if (modResult.isCrisis) {
+      User.findByIdAndUpdate(userId, { currentRiskLevel: 'high' }).catch(() => {});
+    }
 
     let newBadge = null;
     const postCount = await ForumPost.countDocuments({ userId });
-
     if (postCount === 1 && !req.user.badges.includes('community_love')) {
-      await User.findByIdAndUpdate(userId, {
-        $push: { badges: 'community_love' },
-      });
+      await User.findByIdAndUpdate(userId, { $push: { badges: 'community_love' } });
       newBadge = 'community_love';
     }
 
+    const message = modResult.status === 'auto_hidden'
+      ? 'Post submitted for review. It will appear once approved by our team. 💙'
+      : 'Post shared! Thank you for opening up. 💙';
+
     return res.status(201).json({
       success: true,
-      message: 'Post shared! Thank you for opening up. 💙',
+      message,
       data: { post, newBadge },
     });
   } catch (error) {
-    logger.error('CREATE FORUM POST ERROR:', error);
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    logger.error('CREATE FORUM POST ERROR:', { message: error.message, traceId: req.traceId });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -77,7 +105,8 @@ const getPosts = async (req, res) => {
     const limit = 20;
     const skip = (Number(page) - 1) * limit;
 
-    const filter = {};
+    // Only show visible/approved posts to regular users
+    const filter = { moderationStatus: { $in: ['visible', 'approved'] } };
     if (category && category !== 'all') filter.category = category;
     if (search?.trim()) {
       filter.content = { $regex: search.trim(), $options: 'i' };
@@ -198,9 +227,38 @@ const searchPosts = async (req, res) => {
     }
     const posts = await ForumPost.find({
       content: { $regex: q, $options: 'i' },
+      moderationStatus: { $in: ['visible', 'approved'] },
     }).sort('-createdAt').limit(20);
 
     return res.json({ success: true, data: { posts, query: q, count: posts.length } });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @route   POST /api/forum/report/:postId — user reports a post
+const reportPost = async (req, res) => {
+  try {
+    const { reason = '' } = req.body;
+    const post = await ForumPost.findById(req.params.postId);
+    if (!post) return res.status(404).json({ success: false, message: 'Post not found' });
+
+    // Increment report count atomically
+    const updated = await ForumPost.findByIdAndUpdate(
+      req.params.postId,
+      { $inc: { reportCount: 1 } },
+      { returnDocument: 'after' }
+    );
+
+    // Auto-hide if 2+ reports
+    if (updated.reportCount >= 2 && updated.moderationStatus === 'visible') {
+      await ForumPost.findByIdAndUpdate(req.params.postId, {
+        moderationStatus: 'auto_hidden',
+        moderationReason: 'multiple_reports',
+      });
+    }
+
+    return res.json({ success: true, message: 'Post reported. Our team will review it.' });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -212,4 +270,5 @@ module.exports = {
   likePost,
   addComment,
   searchPosts,
+  reportPost,
 };

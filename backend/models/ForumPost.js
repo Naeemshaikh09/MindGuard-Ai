@@ -52,6 +52,14 @@ const forumPostSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    // v2 arch: moderation state machine
+    moderationStatus: {
+      type: String,
+      enum: ['visible', 'auto_hidden', 'under_review', 'approved', 'removed', 'escalated'],
+      default: 'visible',
+    },
+    moderationReason: { type: String, default: '' },
+    reportCount: { type: Number, default: 0 },
   },
   {
     timestamps: true,

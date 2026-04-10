@@ -192,15 +192,26 @@ async function razorpayBookingWebhook(req, res) {
     if (event === 'payment.authorized' || event === 'payment.captured') {
       const payment = payload?.payment?.entity;
       const bookingId = payment?.notes?.bookingId;
-      if (bookingId) {
-        const booking = await Booking.findById(bookingId);
-        if (booking && booking.paymentStatus !== 'paid') {
-          await Booking.findByIdAndUpdate(bookingId, {
-            paymentStatus: 'paid',
-            paymentMethod: 'razorpay',
-            paymentId: payment.id,
-          });
-          // Update doctor payout ledger
+      if (bookingId && payment?.id) {
+        // v2 arch: idempotency — check AuditLog for duplicate webhook processing
+        const AuditLog = require('../models/AuditLog');
+        const alreadyProcessed = await AuditLog.findOne({
+          action: 'payment_webhook_processed',
+          'metadata.paymentId': payment.id,
+        });
+        if (alreadyProcessed) {
+          logger.info(`Webhook duplicate skipped: paymentId=${payment.id}`);
+          return res.json({ success: true });
+        }
+
+        // Atomic update — only marks paid if not already paid (prevents double-processing)
+        const booking = await Booking.findOneAndUpdate(
+          { _id: bookingId, paymentStatus: { $ne: 'paid' } },
+          { paymentStatus: 'paid', paymentMethod: 'razorpay', paymentId: payment.id },
+          { returnDocument: 'after' }
+        );
+
+        if (booking) {
           const Doctor = require('../models/Doctor');
           const net = Math.round(booking.amount * 0.8);
           const commission = Math.round(booking.amount * 0.2);
@@ -212,7 +223,14 @@ async function razorpayBookingWebhook(req, res) {
               'payoutLedger.pendingPayout': net,
             },
           });
-          logger.info(`Booking ${bookingId} marked paid via webhook`);
+          // Log for deduplication
+          await AuditLog.create({
+            action: 'payment_webhook_processed',
+            resource: 'booking',
+            resourceId: bookingId,
+            metadata: { paymentId: payment.id, event },
+          }).catch(() => {});
+          logger.info(`Booking ${bookingId} marked paid via webhook paymentId=${payment.id}`);
         }
       }
     }
@@ -230,10 +248,26 @@ async function razorpayBookingWebhook(req, res) {
       const refund = payload?.refund?.entity;
       const paymentId = refund?.payment_id;
       if (paymentId) {
-        await Booking.findOneAndUpdate(
+        const booking = await Booking.findOneAndUpdate(
           { paymentId },
-          { paymentStatus: 'refunded', status: 'cancelled' }
+          { paymentStatus: 'refunded', status: 'cancelled' },
+          { returnDocument: 'after' }
         );
+        // Reverse doctor payout ledger on refund
+        if (booking) {
+          const Doctor = require('../models/Doctor');
+          const net = Math.round(booking.amount * 0.8);
+          const commission = Math.round(booking.amount * 0.2);
+          await Doctor.findByIdAndUpdate(booking.doctorId, {
+            $inc: {
+              'payoutLedger.totalGross': -booking.amount,
+              'payoutLedger.totalNet': -net,
+              'payoutLedger.totalCommission': -commission,
+              'payoutLedger.pendingPayout': -net,
+            },
+          });
+          logger.info(`Refund processed for booking ${booking._id}, payout ledger reversed`);
+        }
       }
     }
 

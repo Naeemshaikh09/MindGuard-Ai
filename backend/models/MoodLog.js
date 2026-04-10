@@ -56,6 +56,8 @@ const moodLogSchema = new mongoose.Schema(
       max: 10,
       default: 5,
     },
+    // v2 arch: data retention — 3 years for mood logs (DPDP Act 2023)
+    retentionExpiresAt: { type: Date, default: () => new Date(Date.now() + 3 * 365 * 24 * 60 * 60 * 1000) },
   },
   {
     timestamps: true,

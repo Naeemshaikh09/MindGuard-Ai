@@ -47,6 +47,7 @@ router.post('/register', registerLimiter, authController.register);
 router.post('/login', loginLimiter, authController.login);
 router.post('/google', authController.googleAuth);
 router.post('/refresh', authController.refreshToken);
+router.post('/logout', protect, authController.logout);
 router.get('/me', protect, authController.getMe);
 router.put('/profile', protect, authController.updateProfile);
 router.put('/onboarding', protect, authController.updateOnboarding);

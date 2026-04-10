@@ -59,8 +59,8 @@ const createBooking = async (req, res) => {
 
     // Send confirmation email + WhatsApp (async, don't block)
     sendConfirmationEmail(booking, doctor, req.user).catch(() => {});
-    // Only send WhatsApp if user has a phone number
-    if (req.user.phone) {
+    // Only send WhatsApp if user has a phone number AND has consented
+    if (req.user.phone && req.user.settings?.whatsappEnabled !== false) {
       sendBookingConfirmationWA(req.user.phone, {
         patientName: req.user.displayName,
         doctorName: doctor.name,

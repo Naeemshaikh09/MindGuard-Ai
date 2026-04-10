@@ -438,9 +438,18 @@ const sendMessage = async (req, res) => {
     const emotionResult = detectEmotions(actualMessage);
     const crisisResult = detectCrisis(actualMessage);
 
+    // v2 arch: consent gates — respect user privacy settings
+    const userSettings = req.user.settings || {};
+    const aiAnalysisEnabled = userSettings.aiAnalysisEnabled !== false;
+    const transcriptEnabled = userSettings.transcriptEnabled !== false;
+
     const userMessage = await ChatMessage.create({
-      userId, sessionId: currentSessionId, role: 'user', content: actualMessage,
-      sentiment, emotions: emotionResult.emotions, dominantEmotion: emotionResult.dominantEmotion,
+      userId, sessionId: currentSessionId, role: 'user',
+      // If transcript disabled, store placeholder instead of actual content
+      content: transcriptEnabled ? actualMessage : '[transcript disabled by user]',
+      sentiment: aiAnalysisEnabled ? sentiment : { score: 0, label: 'neutral' },
+      emotions: aiAnalysisEnabled ? emotionResult.emotions : {},
+      dominantEmotion: aiAnalysisEnabled ? emotionResult.dominantEmotion : 'neutral',
       crisisFlag: crisisResult.requiresIntervention, crisisLevel: crisisResult.level,
       metadata: { ...metadata, device: req.headers['user-agent'], ventMode: isVentMode, studentMode: isStudentMode },
     });
@@ -497,7 +506,7 @@ const sendMessage = async (req, res) => {
 
     await ChatSession.findOneAndUpdate({ userId, sessionId: currentSessionId }, { lastMessageAt: new Date() }, { upsert: true });
 
-    if (chatHistory.length > 0 && chatHistory.length % 4 === 0) {
+    if (chatHistory.length > 0 && chatHistory.length % 4 === 0 && aiAnalysisEnabled) {
       analyzeSession(userId, currentSessionId).catch(() => {});
     }
 

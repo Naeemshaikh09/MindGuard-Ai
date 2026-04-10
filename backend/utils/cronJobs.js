@@ -166,6 +166,7 @@ function startAllCronJobs() {
   startRelapseDetectionCron();
   startWelcomeEmailCron();
   startSubscriptionExpiryCheckCron();
+  startForumAIScreeningCron();
 
   // Daily backup at 2am IST
   const { scheduleBackup } = require('./backup');
@@ -335,4 +336,64 @@ function startSubscriptionExpiryCheckCron() {
     }
   }), { timezone: 'Asia/Kolkata' });
   logger.info('Subscription expiry check cron started (daily at 6am IST)');
+}
+
+// ─── Forum AI screening: every 5 min — screen new posts with Gemini ──────────
+// v2 arch: async AI content screening after publish (catches nuanced violations)
+function startForumAIScreeningCron() {
+  if (!process.env.GEMINI_API_KEY) return; // skip if AI not configured
+
+  cron.schedule('*/5 * * * *', safeAsync(async () => {
+    const ForumPost = require('../models/ForumPost');
+    const { GoogleGenerativeAI } = require('@google/generative-ai');
+
+    // Find posts published in last 6 min that haven't been AI-screened yet
+    const sixMinAgo = new Date(Date.now() - 6 * 60 * 1000);
+    const posts = await ForumPost.find({
+      moderationStatus: 'visible',
+      createdAt: { $gte: sixMinAgo },
+    }).limit(10).lean();
+
+    if (posts.length === 0) return;
+
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash-lite' });
+
+    for (const post of posts) {
+      try {
+        const prompt = `You are a content moderator for a mental health community platform in India.
+Review this forum post and return ONLY valid JSON, no markdown:
+{"safe":true,"reason":"","severity":"low"}
+
+severity must be: low, medium, or high
+Check for: medical advice ("take this medication"), off-platform solicitation, harassment, crisis content, spam.
+Do NOT flag general emotional sharing, venting, or seeking support — that is the purpose of this platform.
+
+Post: "${post.content.slice(0, 500)}"`;
+
+        const result = await model.generateContent(prompt);
+        const raw = result.response.text().replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+        const match = raw.match(/\{[\s\S]*\}/);
+        if (!match) continue;
+
+        const screening = JSON.parse(match[0]);
+
+        if (!screening.safe && screening.severity === 'high') {
+          await ForumPost.findByIdAndUpdate(post._id, {
+            moderationStatus: 'auto_hidden',
+            moderationReason: `ai_screen: ${screening.reason}`,
+          });
+          logger.warn(`Forum AI screen: auto-hidden post ${post._id} — ${screening.reason}`);
+        } else if (!screening.safe && screening.severity === 'medium') {
+          // Flag for review but keep visible
+          await ForumPost.findByIdAndUpdate(post._id, {
+            moderationReason: `ai_flag: ${screening.reason}`,
+          });
+          logger.info(`Forum AI screen: flagged post ${post._id} for review — ${screening.reason}`);
+        }
+      } catch { /* per-post errors are non-fatal */ }
+      await new Promise(r => setImmediate(r));
+    }
+  }), { timezone: 'Asia/Kolkata' });
+  logger.info('Forum AI screening cron started (every 5 min)');
 }

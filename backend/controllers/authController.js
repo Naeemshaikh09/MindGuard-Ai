@@ -7,8 +7,8 @@ const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const { generateOTP, sendOTPEmail, storeOTP, verifyOTP, isEmailConfigured } = require('../utils/emailService');
 const logger = require('../utils/logger');
-const { logAuthFailure } = require('../middleware/securityLogger');const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+const { logAuthFailure } = require('../middleware/securityLogger');const generateToken = (id, tokenVersion = 0) => {
+  return jwt.sign({ id, tokenVersion }, process.env.JWT_SECRET, {
     expiresIn: '7d',
   });
 };
@@ -83,7 +83,7 @@ const register = async (req, res) => {
       badges: ['first_step'],
     });
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
 
     return res.status(201).json({
@@ -154,7 +154,7 @@ const login = async (req, res) => {
       });
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
 
     return res.json({
@@ -355,6 +355,7 @@ const verifyOTPAndReset = async (req, res) => {
     }
 
     user.password = newPassword;
+    user.tokenVersion = (user.tokenVersion || 0) + 1; // invalidate all existing sessions
     await user.save(); // triggers bcrypt pre-save hook
 
     return res.json({ success: true, message: 'Password reset successfully. You can now login.' });
@@ -432,7 +433,7 @@ async function googleAuth(req, res) {
       await user.save();
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
 
     return res.json({
@@ -553,7 +554,7 @@ async function verifyPhoneOTP(req, res) {
       await User.findByIdAndUpdate(user._id, { phoneVerified: true, authMethod: 'phone' });
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
 
     return res.json({
@@ -641,6 +642,7 @@ module.exports = {
   login,
   googleAuth,
   refreshToken,
+  logout,
   getMe,
   updateProfile,
   deleteAccount,
@@ -654,6 +656,17 @@ module.exports = {
   getPrivacySettings,
   updatePrivacySettings,
 };
+
+// ─── POST /api/auth/logout ────────────────────────────────────────────────────
+// Increments tokenVersion — invalidates all existing JWTs across all devices
+async function logout(req, res) {
+  try {
+    await User.findByIdAndUpdate(req.user._id, { $inc: { tokenVersion: 1 } });
+    return res.json({ success: true, message: 'Logged out successfully.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
 
 // ─── POST /api/auth/refresh ───────────────────────────────────────────────────
 function refreshToken(req, res) {

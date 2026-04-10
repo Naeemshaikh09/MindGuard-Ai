@@ -11,6 +11,8 @@ const { startAllCronJobs } = require('./utils/cronJobs');
 const { ensureIndexes } = require('./utils/ensureIndexes');
 const logger = require('./utils/logger');
 
+const { requestTracer } = require('./middleware/requestTracer');
+
 connectDB();
 
 const app = express();
@@ -21,6 +23,9 @@ initSocket(server);
 
 // WAF — first line of defense (DDoS, path traversal, scanner detection)
 app.use(require('./middleware/waf'));
+
+// Request tracing — assigns X-Request-ID to every request
+app.use(requestTracer);
 
 // Security + middleware — hardened helmet with CSP
 app.use(helmet({

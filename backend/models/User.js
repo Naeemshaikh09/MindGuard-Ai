@@ -141,6 +141,9 @@ const userSchema = new mongoose.Schema(
     // 2FA (TOTP) — for admin accounts
     twoFactorSecret: { type: String, default: '' },
     twoFactorEnabled: { type: Boolean, default: false },
+    // v2 arch: tokenVersion for cross-device logout invalidation
+    // Increment on logout/password-change to invalidate all existing JWTs
+    tokenVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,
