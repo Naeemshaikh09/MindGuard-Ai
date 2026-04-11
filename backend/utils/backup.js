@@ -94,17 +94,10 @@ async function runBackup() {
 }
 
 // Add backup cron to cronJobs if called as module
+// NOTE: Scheduling is now handled by worker/jobs/backupJob.js + worker/scheduler.js
+// scheduleBackup is kept here only for backward compatibility but should not be used.
 function scheduleBackup(cron) {
-  // Daily at 2am
-  cron.schedule('0 2 * * *', async () => {
-    const result = await runBackup();
-    if (result.success) {
-      logger.info('BACKUP_CRON_OK: ' + result.filename);
-    } else {
-      logger.error('BACKUP_CRON_FAIL: ' + result.error);
-    }
-  });
-  logger.info('Backup cron scheduled (daily at 2am)');
+  logger.warn('scheduleBackup() is deprecated. Use worker/scheduler.js instead.');
 }
 
 // Run directly

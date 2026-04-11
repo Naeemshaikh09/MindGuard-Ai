@@ -7,8 +7,9 @@ const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const { connectDB, disconnectDB } = require('./config/db');
 const { initSocket } = require('./utils/socketHandler');
-const { startAllCronJobs } = require('./utils/cronJobs');
 const { ensureIndexes } = require('./utils/ensureIndexes');
+// NOTE: Background jobs are handled by the separate worker process (worker/index.js).
+// Do NOT import or start cronJobs here.
 const logger = require('./utils/logger');
 
 const { requestTracer } = require('./middleware/requestTracer');
@@ -157,7 +158,6 @@ app.use((req, res) => {
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   logger.info(`MindGuard AI Backend running on port ${PORT} [${process.env.NODE_ENV}]`);
-  startAllCronJobs();
   // Sync MongoDB indexes after startup (non-blocking)
   setImmediate(() => ensureIndexes().catch(() => {}));
 }).on('error', (err) => {
