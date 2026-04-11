@@ -89,9 +89,31 @@ app.use(
   })
 );
 
-// Body parsers FIRST
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+// Body parsers — 2mb limit (10mb was excessive for a mental health API with no body file uploads)
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// Content-Length validation — reject POST/PUT/PATCH with declared body > 2mb
+// and reject requests that declare a body but send nothing (Content-Length: 0 on POST)
+app.use((req, res, next) => {
+  const method = req.method;
+  const cl = req.headers['content-length'];
+  const ct = req.headers['content-type'] || '';
+
+  // Block oversized declared payloads before they're read
+  if (cl && parseInt(cl, 10) > 2 * 1024 * 1024) {
+    return res.status(413).json({ success: false, message: 'Request body too large' });
+  }
+
+  // On mutation methods with a JSON content-type, require a non-empty body
+  if (['POST', 'PUT', 'PATCH'].includes(method) && ct.includes('application/json')) {
+    if (cl === '0') {
+      return res.status(400).json({ success: false, message: 'Request body cannot be empty' });
+    }
+  }
+
+  next();
+});
 
 // Input sanitization
 app.use(require('./middleware/sanitize'));
@@ -109,9 +131,11 @@ app.use((req, res, next) => {
 app.use(require('./middleware/securityLogger').responseLogger);
 
 // Rate limiting after body parser — skip in test environment
+const { makeStore } = require('./utils/rateLimitStore');
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: process.env.NODE_ENV === 'test' ? 10000 : process.env.NODE_ENV === 'production' ? 300 : 2000,
+  store: makeStore('global'),
   skip: () => process.env.NODE_ENV === 'test',
   message: {
     success: false,

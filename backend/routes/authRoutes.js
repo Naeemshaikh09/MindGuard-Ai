@@ -3,13 +3,15 @@ const router = express.Router();
 const authController = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { makeStore } = require('../utils/rateLimitStore');
 
-// ─── Rate limiters ────────────────────────────────────────────────────────────
+// ─── Rate limiters (Redis-backed in production, in-memory fallback in dev) ───
 
 // Registration: 5 per IP per hour
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
+  store: makeStore('register'),
   keyGenerator: (req) => ipKeyGenerator(req),
   message: { success: false, message: 'Too many accounts created from this IP. Try again in an hour.' },
   standardHeaders: true, legacyHeaders: false,
@@ -19,6 +21,7 @@ const registerLimiter = rateLimit({
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  store: makeStore('login'),
   keyGenerator: (req) => ipKeyGenerator(req),
   message: { success: false, message: 'Too many login attempts. Please wait 15 minutes.' },
   standardHeaders: true, legacyHeaders: false,
@@ -28,6 +31,7 @@ const loginLimiter = rateLimit({
 const otpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 3,
+  store: makeStore('otp'),
   keyGenerator: (req) => ipKeyGenerator(req),
   message: { success: false, message: 'Too many OTP requests. Please wait 10 minutes.' },
   standardHeaders: true, legacyHeaders: false,
@@ -37,6 +41,7 @@ const otpLimiter = rateLimit({
 const resetLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
+  store: makeStore('reset'),
   keyGenerator: (req) => ipKeyGenerator(req),
   message: { success: false, message: 'Too many password reset attempts. Try again in an hour.' },
   standardHeaders: true, legacyHeaders: false,
@@ -46,6 +51,7 @@ const resetLimiter = rateLimit({
 const refreshLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
+  store: makeStore('refresh'),
   keyGenerator: (req) => ipKeyGenerator(req),
   message: { success: false, message: 'Too many token refresh attempts. Please wait.' },
   standardHeaders: true, legacyHeaders: false,

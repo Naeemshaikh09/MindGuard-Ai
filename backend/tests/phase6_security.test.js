@@ -194,6 +194,24 @@ describe('6.4 Rate Limiting & API Abuse', () => {
       .send({ type: 'PHQ9', answers: [] });
     expect([401, 429]).toContain(res.status);
   });
+
+  test('POST /api/auth/refresh — invalid token returns 401 (rate limiter active)', async () => {
+    // Verifies the refresh endpoint is reachable and the rate limiter is wired.
+    // An invalid token must return 401 (not 404 = route missing, not 500 = crash).
+    const res = await request(BASE_URL).post('/api/auth/refresh')
+      .send({ refreshToken: 'not.a.real.refresh.token' });
+    // 401 = rejected by controller, 429 = rate limited — both are correct
+    expect([401, 429]).toContain(res.status);
+    // Must never return 404 (route not found) or 500 (unhandled error)
+    expect(res.status).not.toBe(404);
+    expect(res.status).not.toBe(500);
+  });
+
+  test('POST /api/auth/refresh — missing body returns 400 or 401', async () => {
+    const res = await request(BASE_URL).post('/api/auth/refresh').send({});
+    expect([400, 401, 429]).toContain(res.status);
+    expect(res.body.success).toBe(false);
+  });
 });
 
 // ─── 6.5 AI Security ─────────────────────────────────────────────────────────
