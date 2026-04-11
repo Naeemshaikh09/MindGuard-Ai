@@ -409,7 +409,7 @@ const verifyOTPAndReset = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
     }
 
-    const result = verifyOTP(displayName, otp);
+    const result = await verifyOTP(displayName, otp);
     if (!result.valid) {
       return res.status(400).json({ success: false, message: result.reason });
     }
@@ -592,7 +592,7 @@ async function verifyPhoneOTP(req, res) {
 
     const cleanPhone = phone.trim().replace(/\s+/g, '');
     const { verifyOTP } = require('../utils/emailService');
-    const result = verifyOTP(`phone_${cleanPhone}`, otp);
+    const result = await verifyOTP(`phone_${cleanPhone}`, otp);
 
     if (!result.valid) {
       return res.status(400).json({ success: false, message: result.reason || 'Invalid or expired OTP' });
@@ -797,7 +797,7 @@ async function verifyEmail(req, res) {
     if (!email || !otp) return res.status(400).json({ success: false, message: 'Email and OTP required' });
 
     const { verifyOTP } = require('../utils/emailService');
-    const result = verifyOTP(`email_verify_${req.user._id}`, otp);
+    const result = await verifyOTP(`email_verify_${req.user._id}`, otp);
     if (!result.valid) return res.status(400).json({ success: false, message: result.reason });
 
     await User.findByIdAndUpdate(req.user._id, { email: email.trim().toLowerCase(), emailVerified: true });
