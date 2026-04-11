@@ -1,16 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import PageContainer from "@/components/layout/PageContainer";
 import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, ArrowRight, ArrowLeft, Brain } from "lucide-react";
+import { CheckCircle2, ArrowRight, ArrowLeft, Brain, Clock } from "lucide-react";
 import {
   PHQ9_QUESTIONS, GAD7_QUESTIONS, STRESS_QUESTIONS, SLEEP_QUESTIONS, BURNOUT_QUESTIONS,
-  ASSESSMENT_OPTIONS, getPHQSeverity, getGADSeverity, calculateWellnessScore,
+  ASSESSMENT_OPTIONS,
 } from "@/lib/assessment-data";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -29,6 +29,20 @@ export default function AssessmentPage() {
   const { t } = useLanguage();
   const [stage, setStage] = useState<Stage | "intro">("intro");
   const [submitting, setSubmitting] = useState(false);
+  // Cooldown: days since last PHQ-9 (recommended interval is 14 days)
+  const [daysSinceLast, setDaysSinceLast] = useState<number | null>(null);
+
+  useEffect(() => {
+    api.get("/assessment/latest")
+      .then(r => {
+        const phq9 = r.data.data.PHQ9;
+        if (phq9?.createdAt) {
+          const diff = Math.floor((Date.now() - new Date(phq9.createdAt).getTime()) / (1000 * 60 * 60 * 24));
+          setDaysSinceLast(diff);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const [answers, setAnswers] = useState<Record<Stage, number[]>>({
     phq:     Array(PHQ9_QUESTIONS.length).fill(-1),
@@ -43,15 +57,34 @@ export default function AssessmentPage() {
   const stageIdx = STAGES.findIndex(s => s.key === stage);
 
   const submit = async () => {
+    if (submitting) return;
     setSubmitting(true);
     try {
+      // Only PHQ9 + GAD7 are clinically scored and sent to backend.
+      const phqAnswers = answers.phq.map((a, i) => ({ questionIndex: i, answer: Math.max(0, a) }));
+      const gadAnswers = answers.gad.map((a, i) => ({ questionIndex: i, answer: Math.max(0, a) }));
       await Promise.allSettled([
-        api.post("/assessment/submit", { type: "PHQ9", answers: answers.phq.map((a, i) => ({ questionIndex: i, answer: a })) }),
-        api.post("/assessment/submit", { type: "GAD7", answers: answers.gad.map((a, i) => ({ questionIndex: i, answer: a })) }),
+        api.post("/assessment/submit", { type: "PHQ9", answers: phqAnswers }),
+        api.post("/assessment/submit", { type: "GAD7", answers: gadAnswers }),
       ]);
+      // Persist supplementary scores locally for display on results page
+      const stressScore = answers.stress.filter(a => a >= 0).reduce((s, a) => s + a, 0);
+      const sleepScore  = answers.sleep.filter(a => a >= 0).reduce((s, a) => s + a, 0);
+      const burnoutScore = answers.burnout.filter(a => a >= 0).reduce((s, a) => s + a, 0);
+      try {
+        localStorage.setItem("mg_supplementary_scores", JSON.stringify({
+          stress: stressScore,
+          sleep: sleepScore,
+          burnout: burnoutScore,
+          takenAt: new Date().toISOString(),
+        }));
+      } catch { /* storage unavailable */ }
       router.push("/assessment/results");
-    } catch { router.push("/assessment/results"); }
-    finally { setSubmitting(false); }
+    } catch {
+      router.push("/assessment/results");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleNext = () => {
@@ -109,7 +142,7 @@ export default function AssessmentPage() {
           <div className="mx-auto max-w-xl py-6">
 
             {stage === "intro" && (
-              <div className="card p-8 text-center">
+              <div data-testid="assessment-intro" className="card p-8 text-center">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
                   <Brain className="h-7 w-7 text-primary" />
                 </div>
@@ -137,12 +170,29 @@ export default function AssessmentPage() {
                   className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
                   {t("assess.start")} <ArrowRight className="h-4 w-4" />
                 </Button>
+
+                {/* Cooldown indicator — PHQ-9 is designed for 2-week intervals */}
+                {daysSinceLast !== null && daysSinceLast < 14 && (
+                  <div className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                    <Clock className="h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      Last taken {daysSinceLast === 0 ? "today" : `${daysSinceLast}d ago`} · PHQ-9 is most accurate after {14 - daysSinceLast}d
+                    </span>
+                  </div>
+                )}
+                {daysSinceLast !== null && daysSinceLast >= 14 && (
+                  <div className="mt-3 flex items-center justify-center gap-1.5 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>Good time to retake — last assessment was {daysSinceLast}d ago</span>
+                  </div>
+                )}
+
                 <p className="mt-3 text-[10px] text-slate-400">Takes about 5 minutes · 100% private · DPDP Act 2023 compliant</p>
               </div>
             )}
 
             {stage !== "intro" && currentStage && (
-              <div className="card p-6">
+              <div data-testid="assessment-question-card" className="card p-6">
                 {/* Overall progress */}
                 <div className="mb-5">
                   <div className="mb-1.5 flex items-center justify-between text-xs text-slate-400">
@@ -175,6 +225,7 @@ export default function AssessmentPage() {
                 <div className="space-y-2 mb-6">
                   {ASSESSMENT_OPTIONS.map(opt => (
                     <button key={opt.value} onClick={() => setAnswer(opt.value)}
+                      data-testid={`answer-option-${opt.value}`}
                       className={`w-full flex items-center justify-between rounded-xl border px-4 py-3 text-sm transition-all ${
                         currentAnswer === opt.value
                           ? "border-primary bg-primary/5 text-primary"
@@ -188,10 +239,12 @@ export default function AssessmentPage() {
 
                 <div className="flex gap-3">
                   <Button variant="outline" onClick={handleBack}
+                    data-testid="assessment-back-btn"
                     className="h-10 flex-1 rounded-xl text-xs border-slate-200 gap-1.5" style={{ fontWeight: 600 }}>
                     <ArrowLeft className="h-3.5 w-3.5" /> {t("assess.back")}
                   </Button>
                   <Button disabled={currentAnswer === -1 || submitting} onClick={handleNext}
+                    data-testid="assessment-next-btn"
                     className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-1.5" style={{ fontWeight: 700 }}>
                     {isLastQuestion ? (submitting ? t("assess.saving") : t("assess.results")) : t("assess.next")}
                     <ArrowRight className="h-3.5 w-3.5" />

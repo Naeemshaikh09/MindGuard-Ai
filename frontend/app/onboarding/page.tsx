@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { registerUser } from "@/lib/auth";
 import { setToken, setStoredUser, setRefreshToken } from "@/lib/storage";
+import { ONBOARDING_STEP_KEY } from "@/lib/storage";
 import api from "@/lib/api";
 
 // Cartoon-style SVG avatars — gender-based
@@ -38,7 +39,7 @@ const NEUTRAL_AVATARS = [
   { id: "n6", label: "Wanderer",      src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
 ];
 
-const STORAGE_KEY = "onboarding_step";
+const STORAGE_KEY = ONBOARDING_STEP_KEY;
 
 function getPasswordStrength(pw: string) {
   if (!pw) return { score: 0, label: "", color: "" };
@@ -253,7 +254,7 @@ export default function OnboardingPage() {
                 <div key={s} className={`h-1.5 flex-1 rounded-full transition-all ${step > i ? "bg-primary" : step === i + 1 ? "bg-primary/50" : "bg-slate-200"}`} />
               ))}
             </div>
-            <p className="text-xs text-slate-400">Step {step} of 3 — <span style={{ fontWeight: 600 }}>{STEPS[step - 1]}</span></p>
+            <p className="text-xs text-slate-400" data-testid="onboarding-step-indicator">Step {step} of 3 — <span style={{ fontWeight: 600 }}>{STEPS[step - 1]}</span></p>
           </div>
 
           {/* STEP 1: Avatar */}

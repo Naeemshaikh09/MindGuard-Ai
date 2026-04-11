@@ -1,13 +1,22 @@
-import MoodTrendChart from "@/components/charts/MoodTrendChart";
+"use client";
+
+import { memo, Suspense } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+
+// Lazy-load recharts-heavy chart to avoid blocking initial dashboard render
+const MoodTrendChart = dynamic(() => import("@/components/charts/MoodTrendChart"), {
+  ssr: false,
+  loading: () => <div className="skeleton h-[320px] w-full rounded-lg" />,
+});
 
 type TrendPreviewProps = {
   data: { day: string; score: number }[];
   isLoading?: boolean;
 };
 
-export default function TrendPreview({ data, isLoading }: TrendPreviewProps) {
+const TrendPreview = memo(function TrendPreview({ data, isLoading }: TrendPreviewProps) {
   const avg = data.length ? Math.round(data.reduce((s, d) => s + d.score, 0) / data.length * 10) / 10 : 0;
   const first = data[0]?.score || 0;
   const last = data[data.length - 1]?.score || 0;
@@ -45,10 +54,14 @@ export default function TrendPreview({ data, isLoading }: TrendPreviewProps) {
         </div>
       </div>
       {isLoading ? (
-        <div className="skeleton h-[200px] w-full rounded-lg" />
+        <div className="skeleton h-[320px] w-full rounded-lg" />
       ) : (
-        <MoodTrendChart data={data} />
+        <Suspense fallback={<div className="skeleton h-[320px] w-full rounded-lg" />}>
+          <MoodTrendChart data={data} />
+        </Suspense>
       )}
     </div>
   );
-}
+});
+
+export default TrendPreview;

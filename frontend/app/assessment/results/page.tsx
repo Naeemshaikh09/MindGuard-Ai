@@ -57,7 +57,20 @@ function AssessmentResultsContent() {
   const [gad7, setGad7] = useState<any>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [carePath, setCarePath] = useState<any>(null);
+  // Supplementary scores from localStorage (stress/sleep/burnout)
+  const [supplementary, setSupplementary] = useState<{ stress: number; sleep: number; burnout: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("mg_supplementary_scores");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        // Only show if taken within the last 2 hours (same session)
+        const age = Date.now() - new Date(parsed.takenAt).getTime();
+        if (age < 2 * 60 * 60 * 1000) setSupplementary(parsed);
+      }
+    } catch { /* ignore */ }
+  }, []);
 
   useEffect(() => {
     const load = async () => {
@@ -75,10 +88,8 @@ function AssessmentResultsContent() {
           setDoctors(doctorRes.value.data.data.doctors?.slice(0, 3) || []);
         }
 
-        // Auto-generate care path recommendation after assessment
-        api.post("/care-path/generate")
-          .then(r => setCarePath(r.data.data.recommendation))
-          .catch(() => {});
+        // Auto-generate care path recommendation after assessment (fire-and-forget)
+        api.post("/care-path/generate").catch(() => {});
       } catch { /* silent */ }
       finally { setLoading(false); }
     };
@@ -88,11 +99,13 @@ function AssessmentResultsContent() {
   const recommendedPath = getRecommendedPath(phq9?.severity || "minimal", gad7?.severity || "minimal");
   const phqScore = phq9?.totalScore ?? 0;
   const gadScore = gad7?.totalScore ?? 0;
-  const wellness = Math.max(0, 100 - (phqScore / 27) * 50 - (gadScore / 21) * 50);
+  // Clamp wellness between 0–100 and handle NaN
+  const rawWellness = 100 - (phqScore / 27) * 50 - (gadScore / 21) * 50;
+  const wellness = Math.max(0, Math.min(100, isNaN(rawWellness) ? 50 : rawWellness));
 
   return (
     <AuthGuard>
-      <main className="min-h-screen bg-slate-50/50 pb-16">
+      <main className="min-h-screen bg-slate-50/50 pb-16" data-testid="assessment-results-page">
         <Navbar />
         <PageContainer>
           <div className="py-6">
@@ -125,9 +138,22 @@ function AssessmentResultsContent() {
             </div>
 
             {loading ? (
-              <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-24 skeleton" />)}</div>
+              <div data-testid="results-loading" className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-24 skeleton" />)}</div>
+            ) : !phq9 && !gad7 ? (
+              <div data-testid="results-empty" className="card p-10 text-center max-w-sm mx-auto">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
+                  <Brain className="h-7 w-7 text-slate-400" />
+                </div>
+                <h2 className="text-base text-slate-900 mb-2" style={{ fontWeight: 700 }}>No assessment results yet</h2>
+                <p className="text-xs text-slate-500 mb-5">Complete a PHQ-9 and GAD-7 assessment to see your personalized results and care path.</p>
+                <Link href="/assessment">
+                  <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                    Take Assessment <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
             ) : (
-              <div className="grid gap-5 lg:grid-cols-2">
+              <div data-testid="results-content" className="grid gap-5 lg:grid-cols-2">
                 {/* Left: Scores */}
                 <div className="space-y-4">
                   {/* Score cards — all 5 assessments */}
@@ -166,6 +192,31 @@ function AssessmentResultsContent() {
                       <span>Needs Attention</span><span>Moderate</span><span>Good</span><span>Excellent</span>
                     </div>
                   </div>
+
+                  {/* Supplementary scores — stress/sleep/burnout from this session */}
+                  {supplementary && (
+                    <div className="card p-4">
+                      <p className="text-xs text-slate-700 mb-3" style={{ fontWeight: 700 }}>Supplementary Scores</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { label: "Stress", score: supplementary.stress, max: 12, barColor: "bg-amber-400" },
+                          { label: "Sleep",  score: supplementary.sleep,  max: 12, barColor: "bg-sky-400" },
+                          { label: "Burnout",score: supplementary.burnout,max: 12, barColor: "bg-rose-400" },
+                        ].map(s => (
+                          <div key={s.label} className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-center">
+                            <p className="text-[10px] text-slate-400 uppercase tracking-wide mb-1" style={{ fontWeight: 600 }}>{s.label}</p>
+                            <p className="text-lg text-slate-800" style={{ fontWeight: 900 }}>
+                              {s.score}<span className="text-[10px] text-slate-400">/{s.max}</span>
+                            </p>
+                            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200">
+                              <div className={`h-full rounded-full transition-all ${s.barColor}`} style={{ width: `${(s.score / s.max) * 100}%` }} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-2 text-[10px] text-slate-400">Supplementary context only — not clinically scored</p>
+                    </div>
+                  )}
 
                   {/* Recommendations from assessment */}
                   {(phq9?.recommendations?.length > 0 || gad7?.recommendations?.length > 0) && (

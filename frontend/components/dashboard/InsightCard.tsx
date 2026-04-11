@@ -1,16 +1,16 @@
 "use client";
 
 import { Info } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import Link from "next/link";
 
 type InsightCardProps = { phq9: any; gad7: any };
 
-export default function InsightCard({ phq9, gad7 }: InsightCardProps) {
+const InsightCard = memo(function InsightCard({ phq9, gad7 }: InsightCardProps) {
   const [showInfo, setShowInfo] = useState(false);
 
   return (
-    <div className="rounded-2xl border border-white bg-white p-4 shadow-sm">
+    <div data-testid="insight-card" className="rounded-2xl border border-white bg-white p-4 shadow-sm">
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm font-bold text-slate-700">Assessments</p>
         <button onClick={() => setShowInfo(v => !v)} className="text-slate-400 hover:text-primary transition-colors">
@@ -64,4 +64,6 @@ export default function InsightCard({ phq9, gad7 }: InsightCardProps) {
       )}
     </div>
   );
-}
+});
+
+export default InsightCard;

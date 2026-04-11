@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 import { Menu, X, ChevronDown, LogOut, Settings, LayoutDashboard, Bell, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PageContainer from "./PageContainer";
-import { getToken, getStoredUser } from "@/lib/storage";
 import { logoutUser } from "@/lib/auth";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/hooks/useAuth";
 
 const APP_LINKS = [
   { labelKey: "nav.dashboard", label: "Dashboard", href: "/dashboard" },
@@ -35,28 +35,24 @@ export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { language, setLanguage, t } = useLanguage();
+  const { user, isAuthenticated, logout } = useAuth();
 
   const [mounted, setMounted] = useState(false);
-  const [hasToken, setHasToken] = useState(false);
-  const [user, setUser] = useState<{ displayName?: string; avatar?: string; role?: string } | null>(null);
+  const hasToken = isAuthenticated;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  useEffect(() => {
-    setMounted(true);
-    setHasToken(!!getToken());
-    setUser(getStoredUser());
-  }, [pathname]);
+  useEffect(() => { setMounted(true); }, []);
 
   // Fetch unread notification count when logged in
   useEffect(() => {
-    if (!getToken()) return;
+    if (!hasToken) return;
     import("@/lib/api").then(({ default: api }) => {
       api.get("/notifications").then(r => setUnreadCount(r.data.data.unreadCount || 0)).catch(() => {});
     });
-  }, [pathname]);
+  }, [pathname, hasToken]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -66,8 +62,7 @@ export default function Navbar() {
 
   const handleLogout = () => {
     logoutUser();
-    setHasToken(false);
-    setUser(null);
+    logout();
     setMobileOpen(false);
     router.push("/");
   };

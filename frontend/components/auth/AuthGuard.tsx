@@ -12,13 +12,20 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const redirected = useRef(false);
 
   useEffect(() => {
+    // Reset on each pathname change — re-validates token when navigating
+    // between protected routes (e.g. after a token refresh).
+    setReady(false);
+    redirected.current = false;
+
     const token = getToken();
-    if (!token && !redirected.current) {
-      redirected.current = true;
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+    if (!token) {
+      if (!redirected.current) {
+        redirected.current = true;
+        router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+      }
+      // Don't return here — keep ready=false so spinner shows until navigation completes
       return;
     }
-    if (!token) return;
 
     // v2 arch: validate token server-side on mount (catches tokenVersion mismatch)
     api.get("/auth/me")

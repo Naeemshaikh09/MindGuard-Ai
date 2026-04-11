@@ -87,7 +87,7 @@ export default function ProgressPage() {
 
   return (
     <AuthGuard>
-      <main className="min-h-screen bg-slate-50/50 pb-16">
+      <main className="min-h-screen bg-slate-50/50 pb-16" data-testid="progress-page">
         <Navbar />
         <PageContainer>
           <div className="py-6 space-y-5">
@@ -100,15 +100,12 @@ export default function ProgressPage() {
               <div className="flex items-center gap-2">
                 <button onClick={async () => {
                   try {
-                    const { getToken } = await import("@/lib/storage");
-                    const token = getToken();
-                    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/export/my-data`, {
-                      headers: { Authorization: `Bearer ${token}` },
-                    });
-                    const blob = await res.blob();
-                    const url = URL.createObjectURL(blob);
+                    const res = await api.get("/export/my-data", { responseType: "blob" });
+                    const url = URL.createObjectURL(res.data);
                     const a = document.createElement("a");
-                    a.href = url; a.download = `mindguard-progress-${Date.now()}.json`; a.click();
+                    a.href = url;
+                    a.download = `mindguard-progress-${Date.now()}.json`;
+                    a.click();
                     URL.revokeObjectURL(url);
                   } catch { /* silent */ }
                 }} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 transition-colors" style={{ fontWeight: 600 }}>
@@ -145,8 +142,28 @@ export default function ProgressPage() {
                 {/* OVERVIEW TAB */}
                 {tab === "overview" && (
                   <div className="space-y-4">
+                    {/* Zero-state: no sessions, no assessments, no mood data */}
+                    {summaries.length === 0 && assessmentTrends.length === 0 && moodTrends.length === 0 && (
+                      <div data-testid="progress-empty-state" className="card p-10 text-center">
+                        <TrendingUp className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                        <p className="text-sm text-slate-700 mb-1" style={{ fontWeight: 700 }}>Your journey starts here</p>
+                        <p className="text-xs text-slate-500 mb-5">Take an assessment, log your mood, or book a session to start tracking your progress.</p>
+                        <div className="flex items-center justify-center gap-2 flex-wrap">
+                          <Link href="/assessment">
+                            <Button size="sm" className="h-9 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand" style={{ fontWeight: 700 }}>
+                              Take Assessment
+                            </Button>
+                          </Link>
+                          <Link href="/dashboard">
+                            <Button size="sm" variant="outline" className="h-9 rounded-xl px-4 text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                              Log Mood
+                            </Button>
+                          </Link>
+                        </div>
+                      </div>
+                    )}
                     {/* Summary stats */}
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div data-testid="progress-overview-stats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                       {[
                         { label: "Sessions", value: summaries.length, icon: Calendar, color: "text-indigo-600 bg-indigo-50" },
                         { label: "Current Risk", value: latestRisk, icon: AlertTriangle, color: latestRisk === "low" ? "text-emerald-600 bg-emerald-50" : "text-amber-600 bg-amber-50" },

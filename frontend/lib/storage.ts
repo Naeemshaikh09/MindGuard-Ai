@@ -1,6 +1,7 @@
 export const TOKEN_KEY = "mindguard_token";
 export const REFRESH_TOKEN_KEY = "mindguard_refresh_token";
 export const USER_KEY = "mindguard_user";
+export const ONBOARDING_STEP_KEY = "onboarding_step";
 
 export function setToken(token: string) {
   if (typeof window !== "undefined") localStorage.setItem(TOKEN_KEY, token);
@@ -41,5 +42,6 @@ export function clearStorage() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(ONBOARDING_STEP_KEY);
   }
 }

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { LayoutDashboard, MessageSquare, BookOpen, Calendar, MoreHorizontal, X, Users, IndianRupee, User, Bell } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { hapticLight } from "@/lib/haptic";
+import { TOKEN_KEY, USER_KEY } from "@/lib/storage";
 
 const NAV_ITEMS = [
   { href: "/dashboard",  icon: LayoutDashboard, label: "Home" },
@@ -48,7 +49,7 @@ export default function BottomNav() {
   useEffect(() => {
     setMounted(true);
     try {
-      const stored = localStorage.getItem("mindguard_user");
+      const stored = localStorage.getItem(USER_KEY);
       if (stored) {
         const u = JSON.parse(stored);
         setIsDoctor(u?.role === "doctor");
@@ -86,7 +87,7 @@ export default function BottomNav() {
     "/developer",
   ];
 
-  const token = localStorage.getItem("mindguard_token");
+  const token = localStorage.getItem(TOKEN_KEY);
   if (!token || hideOn.includes(pathname) || pathname.startsWith("/session/")) return null;
 
   const isActive = (href: string) => {

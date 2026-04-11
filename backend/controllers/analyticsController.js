@@ -78,6 +78,10 @@ const getDashboardStats = async (req, res) => {
     const userId = req.user._id;
     const user = await User.findById(userId).select('-password');
 
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 

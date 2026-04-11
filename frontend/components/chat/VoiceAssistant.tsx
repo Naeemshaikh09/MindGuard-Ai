@@ -1,9 +1,9 @@
 "use client";
 
+// v3 — all forward refs correct, no hoisting issues, stable callbacks
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Volume2, VolumeX, X, Waves } from "lucide-react";
 
-// ─── TYPES ────────────────────────────────────────────────────────────────────
 export type VoiceStatus = "idle" | "listening" | "processing" | "speaking" | "error" | "unsupported";
 
 type Props = {
@@ -13,10 +13,9 @@ type Props = {
   onClose: () => void;
 };
 
-// ─── LANGUAGE DETECTION (mirrors backend — deeply trained) ───────────────────
+// ─── LANGUAGE DETECTION ───────────────────────────────────────────────────────
 function detectLang(text: string) {
   const lower = text.toLowerCase().trim();
-
   if (/[\u0900-\u097F]/.test(text)) {
     const mr = ["आहे","नाही","मला","तुम्ही","आपण","काय","कसे","मी","हे","ते","आणि","पण","होय","नको","सांगा","वाटते"];
     const hi = ["है","नहीं","मुझे","आप","क्या","कैसे","मैं","हूं","हो","था","और","पर","यह","वह","बहुत","अच्छा","ठीक","बताओ"];
@@ -25,7 +24,6 @@ function detectLang(text: string) {
     if (ms > hs) return { code: "mr", recogLang: "mr-IN", label: "मराठी" };
     return { code: "hi", recogLang: "hi-IN", label: "हिंदी" };
   }
-
   const hinglish = [
     "yaar","bhai","kya","nahi","haan","theek","accha","bol","kar","raha","karo",
     "mujhe","tujhe","tera","mera","aur","bas","suno","dekho","bata","lagta",
@@ -38,11 +36,10 @@ function detectLang(text: string) {
   const words = lower.split(/\s+/);
   const matches = hinglish.filter(w => words.includes(w) || lower.includes(w)).length;
   if (matches >= 1) return { code: "hinglish", recogLang: "hi-IN", label: "Hinglish" };
-
   return { code: "en", recogLang: "en-IN", label: "English" };
 }
 
-// ─── PROACTIVE QUESTIONS (when user is silent) ────────────────────────────────
+// ─── PROACTIVE QUESTIONS ──────────────────────────────────────────────────────
 const PROACTIVE = {
   en: [
     "Hey, I'm here with you. How are you feeling right now?",
@@ -74,13 +71,11 @@ const PROACTIVE = {
   ],
 };
 
-// ─── INDIAN ACCENT VOICE SELECTOR ────────────────────────────────────────────
+// ─── VOICE SELECTOR ───────────────────────────────────────────────────────────
 function getJarvisVoice(voiceLang: string): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
-  const code = voiceLang.split("-")[0]; // "hi", "mr", "en"
-
+  const code = voiceLang.split("-")[0];
   if (code === "hi" || code === "mr") {
-    // Priority order for Indian Hindi male voice
     const priority = [
       (v: SpeechSynthesisVoice) => v.lang === "hi-IN" && v.name.toLowerCase().includes("hemant"),
       (v: SpeechSynthesisVoice) => v.lang === "hi-IN" && v.name.toLowerCase().includes("google"),
@@ -89,14 +84,9 @@ function getJarvisVoice(voiceLang: string): SpeechSynthesisVoice | null {
       (v: SpeechSynthesisVoice) => v.lang === "mr-IN",
       (v: SpeechSynthesisVoice) => v.lang.startsWith("hi"),
     ];
-    for (const fn of priority) {
-      const found = voices.find(fn);
-      if (found) return found;
-    }
+    for (const fn of priority) { const f = voices.find(fn); if (f) return f; }
     return null;
   }
-
-  // English — deep Indian-accented male voice
   const priority = [
     (v: SpeechSynthesisVoice) => v.lang === "en-IN" && v.name.toLowerCase().includes("google"),
     (v: SpeechSynthesisVoice) => v.lang === "en-IN",
@@ -106,37 +96,127 @@ function getJarvisVoice(voiceLang: string): SpeechSynthesisVoice | null {
     (v: SpeechSynthesisVoice) => v.lang.startsWith("en") && v.name.toLowerCase().includes("male"),
     (v: SpeechSynthesisVoice) => v.lang.startsWith("en"),
   ];
-  for (const fn of priority) {
-    const found = voices.find(fn);
-    if (found) return found;
-  }
+  for (const fn of priority) { const f = voices.find(fn); if (f) return f; }
   return null;
 }
 
-// ─── MAIN COMPONENT ───────────────────────────────────────────────────────────
+// ─── COMPONENT ────────────────────────────────────────────────────────────────
 export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, onClose }: Props) {
-  const [status, setStatus] = useState<VoiceStatus>("idle");
+  const [status, setStatus]           = useState<VoiceStatus>("idle");
   const [transcript, setTranscript]   = useState("");
   const [isMuted, setIsMuted]         = useState(false);
   const [voicesReady, setVoicesReady] = useState(false);
   const [lastSpoken, setLastSpoken]   = useState("");
-  const [lang, setLang] = useState({ code: "en", recogLang: "en-IN", label: "English" });
+  const [lang, setLang]               = useState({ code: "en", recogLang: "en-IN", label: "English" });
   const [proactiveIdx, setProactiveIdx] = useState(0);
 
-  const recognitionRef  = useRef<any>(null);
-  const synthRef        = useRef<SpeechSynthesis | null>(null);
-  const silenceTimer    = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const proactiveTimer  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isListening     = useRef(false);
-  const isSpeaking      = useRef(false);
-  const statusRef       = useRef<VoiceStatus>("idle");
+  const recognitionRef = useRef<any>(null);
+  const synthRef       = useRef<SpeechSynthesis | null>(null);
+  const silenceTimer   = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const proactiveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isListening    = useRef(false);
+  const isSpeaking     = useRef(false);
+  const statusRef      = useRef<VoiceStatus>("idle");
 
-  const setStatusSafe = (s: VoiceStatus) => {
+  // Stable value refs — avoid stale closures in timers
+  const langRef         = useRef(lang);
+  const proactiveIdxRef = useRef(proactiveIdx);
+  useEffect(() => { langRef.current = lang; }, [lang]);
+  useEffect(() => { proactiveIdxRef.current = proactiveIdx; }, [proactiveIdx]);
+
+  // Forward refs — break circular dependencies between hooks defined in order
+  const startListeningRef    = useRef<() => void>(() => {});
+  const stopListeningRef     = useRef<() => void>(() => {});
+  const scheduleProactiveRef = useRef<() => void>(() => {});
+
+  const setStatusSafe = useCallback((s: VoiceStatus) => {
     statusRef.current = s;
     setStatus(s);
-  };
+  }, []);
 
-  // ─── INIT ──────────────────────────────────────────────────────────────────
+  // ─── clearProactive — defined first, used by stopListening and scheduleProactive ──
+  const clearProactive = useCallback(() => {
+    if (proactiveTimer.current) clearTimeout(proactiveTimer.current);
+  }, []);
+
+  // ─── speakText — defined before scheduleProactive which depends on it ─────
+  const speakText = useCallback((text: string, voiceLang: string) => {
+    if (!synthRef.current) return;
+    synthRef.current.cancel();
+    isSpeaking.current = true;
+
+    const clean = text
+      .replace(/\*\*(.*?)\*\*/g, "$1")
+      .replace(/\*(.*?)\*/g, "$1")
+      .replace(/📞|💙|🧠|✨|🌱|💜|😊|😌|😐|😔|😰|🔥|💎|🌟|🌈|🎭|🌻|🐬|🦉|🌙/g, "")
+      .replace(/\n+/g, ". ")
+      .replace(/\.{2,}/g, ".")
+      .trim();
+
+    const utt = new SpeechSynthesisUtterance(clean);
+    utt.lang = voiceLang;
+    const isIndian = voiceLang === "hi-IN" || voiceLang === "mr-IN";
+    utt.rate   = isIndian ? 0.82 : 0.88;
+    utt.pitch  = isIndian ? 0.90 : 0.85;
+    utt.volume = 1;
+
+    if (voicesReady) {
+      const v = getJarvisVoice(voiceLang);
+      if (v) utt.voice = v;
+    }
+
+    utt.onstart = () => { isSpeaking.current = true; setStatusSafe("speaking"); };
+    utt.onend   = () => {
+      isSpeaking.current = false;
+      setStatusSafe("idle");
+      // Use forward ref — startListening is defined after speakText
+      setTimeout(() => startListeningRef.current(), 500);
+    };
+    utt.onerror = () => { isSpeaking.current = false; setStatusSafe("idle"); };
+
+    synthRef.current.speak(utt);
+  }, [voicesReady, setStatusSafe]);
+
+  // ─── scheduleProactive — depends on speakText ─────────────────────────────
+  const scheduleProactive = useCallback(() => {
+    clearProactive();
+    proactiveTimer.current = setTimeout(() => {
+      if (statusRef.current === "listening" && !isSpeaking.current) {
+        const currentLang = langRef.current;
+        const currentIdx  = proactiveIdxRef.current;
+        const questions   = PROACTIVE[currentLang.code as keyof typeof PROACTIVE] || PROACTIVE.en;
+        const q = questions[currentIdx % questions.length];
+        setProactiveIdx(i => i + 1);
+        speakText(q, currentLang.recogLang);
+      }
+    }, 8000);
+  }, [clearProactive, speakText]);
+
+  // ─── startListening — stable, reads from refs ─────────────────────────────
+  const startListening = useCallback(() => {
+    if (!recognitionRef.current || isListening.current || isSpeaking.current) return;
+    synthRef.current?.cancel();
+    setTranscript("");
+    try {
+      recognitionRef.current.lang = langRef.current.recogLang;
+      recognitionRef.current.start();
+    } catch (_) {}
+  }, []);
+
+  // ─── stopListening — depends on clearProactive ────────────────────────────
+  const stopListening = useCallback(() => {
+    clearProactive();
+    if (!recognitionRef.current) return;
+    try { recognitionRef.current.stop(); } catch (_) {}
+    isListening.current = false;
+  }, [clearProactive]);
+
+  // Keep all forward refs in sync after their definitions
+  useEffect(() => { startListeningRef.current    = startListening;    }, [startListening]);
+  useEffect(() => { stopListeningRef.current     = stopListening;     }, [stopListening]);
+  useEffect(() => { scheduleProactiveRef.current = scheduleProactive; }, [scheduleProactive]);
+
+  // ─── INIT ─────────────────────────────────────────────────────────────────
   useEffect(() => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) { setStatusSafe("unsupported"); return; }
@@ -151,13 +231,13 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
     rec.continuous      = true;
     rec.interimResults  = true;
     rec.maxAlternatives = 1;
-    rec.lang            = "hi-IN"; // broad Indian recognition
+    rec.lang            = "hi-IN";
 
     rec.onstart = () => {
       isListening.current = true;
       setStatusSafe("listening");
       setTranscript("");
-      scheduleProactive();
+      scheduleProactiveRef.current();
     };
 
     rec.onresult = (e: any) => {
@@ -179,7 +259,7 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
       if (silenceTimer.current) clearTimeout(silenceTimer.current);
       if (final.trim()) {
         silenceTimer.current = setTimeout(() => {
-          stopListening();
+          stopListeningRef.current();
           setStatusSafe("processing");
           onTranscript(final.trim());
           setTranscript("");
@@ -200,9 +280,9 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
     };
 
     recognitionRef.current = rec;
-
-    // Auto-start listening immediately on mount
-    setTimeout(() => startListening(), 300);
+    // Use forward ref — startListening defined before this useEffect but
+    // the ref is guaranteed to be populated by the sync useEffect above
+    setTimeout(() => startListeningRef.current(), 300);
 
     return () => {
       rec.abort();
@@ -210,95 +290,22 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
       window.speechSynthesis.removeEventListener("voiceschanged", loadVoices);
       clearProactive();
     };
-  }, []);
+  }, [setStatusSafe, clearProactive, onTranscript]);
 
-  // ─── PROACTIVE SILENCE QUESTIONS ──────────────────────────────────────────
-  const scheduleProactive = useCallback(() => {
-    clearProactive();
-    proactiveTimer.current = setTimeout(() => {
-      if (statusRef.current === "listening" && !isSpeaking.current) {
-        const questions = PROACTIVE[lang.code as keyof typeof PROACTIVE] || PROACTIVE.en;
-        const q = questions[proactiveIdx % questions.length];
-        setProactiveIdx(i => i + 1);
-        speakText(q, lang.recogLang);
-      }
-    }, 8000); // 8s of silence → ask a question
-  }, [lang, proactiveIdx]);
-
-  const clearProactive = () => {
-    if (proactiveTimer.current) clearTimeout(proactiveTimer.current);
-  };
-
-  // ─── SPEAK AI RESPONSE ─────────────────────────────────────────────────────
+  // ─── SPEAK AI RESPONSE ────────────────────────────────────────────────────
   useEffect(() => {
     if (!aiResponse || isMuted || !voicesReady || aiResponse === lastSpoken || isAiTyping) return;
     setLastSpoken(aiResponse);
-    speakText(aiResponse, lang.recogLang);
-  }, [aiResponse, isAiTyping, isMuted, voicesReady]);
+    speakText(aiResponse, langRef.current.recogLang);
+  }, [aiResponse, isAiTyping, isMuted, voicesReady, speakText]);
 
   useEffect(() => {
     if (!isAiTyping && statusRef.current === "processing") {
       setStatusSafe("speaking");
     }
-  }, [isAiTyping]);
+  }, [isAiTyping, setStatusSafe]);
 
-  const speakText = useCallback((text: string, voiceLang: string) => {
-    if (!synthRef.current) return;
-    synthRef.current.cancel();
-    isSpeaking.current = true;
-
-    // Clean text for natural speech
-    const clean = text
-      .replace(/\*\*(.*?)\*\*/g, "$1")
-      .replace(/\*(.*?)\*/g, "$1")
-      .replace(/📞|💙|🧠|✨|🌱|💜|😊|😌|😐|😔|😰|🔥|💎|🌟|🌈|🎭|🌻|🐬|🦉|🌙/g, "")
-      .replace(/\n+/g, ". ")
-      .replace(/\.{2,}/g, ".")
-      .trim();
-
-    const utt = new SpeechSynthesisUtterance(clean);
-    utt.lang = voiceLang;
-
-    // Indian Hindi/Marathi: slower rate, natural Indian cadence
-    const isIndian = voiceLang === "hi-IN" || voiceLang === "mr-IN";
-    utt.rate   = isIndian ? 0.82 : 0.88;  // slower for Hindi = more natural
-    utt.pitch  = isIndian ? 0.90 : 0.85;  // slightly higher for Hindi naturalness
-    utt.volume = 1;
-
-    if (voicesReady) {
-      const v = getJarvisVoice(voiceLang);
-      if (v) utt.voice = v;
-    }
-
-    utt.onstart = () => { isSpeaking.current = true; setStatusSafe("speaking"); };
-    utt.onend   = () => {
-      isSpeaking.current = false;
-      setStatusSafe("idle");
-      setTimeout(() => startListening(), 500);
-    };
-    utt.onerror = () => { isSpeaking.current = false; setStatusSafe("idle"); };
-
-    synthRef.current.speak(utt);
-  }, [voicesReady]);
-
-  const startListening = useCallback(() => {
-    if (!recognitionRef.current || isListening.current || isSpeaking.current) return;
-    synthRef.current?.cancel();
-    setTranscript("");
-    try {
-      // Always set lang before starting — picks up latest detected language
-      recognitionRef.current.lang = lang.recogLang;
-      recognitionRef.current.start();
-    } catch (_) {}
-  }, [lang.recogLang]);
-
-  const stopListening = useCallback(() => {
-    clearProactive();
-    if (!recognitionRef.current) return;
-    try { recognitionRef.current.stop(); } catch (_) {}
-    isListening.current = false;
-  }, []);
-
+  // ─── HANDLERS ─────────────────────────────────────────────────────────────
   const handleMicToggle = () => {
     if (status === "listening") { stopListening(); setStatusSafe("idle"); }
     else if (status === "idle" || status === "error") startListening();
@@ -316,14 +323,14 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
 
   if (status === "unsupported") return null;
 
-  // ─── STATUS CONFIG ─────────────────────────────────────────────────────────
+  // ─── STATUS CONFIG ────────────────────────────────────────────────────────
   const cfg = {
-    idle:       { label: "Tap mic to speak",      color: "text-slate-500",   glow: "",                        ring: "ring-slate-200",    bg: "bg-slate-100"    },
-    listening:  { label: "Listening...",           color: "text-emerald-600", glow: "shadow-emerald-200",      ring: "ring-emerald-400",  bg: "bg-emerald-50"   },
-    processing: { label: "Understanding you...",   color: "text-indigo-600",  glow: "shadow-indigo-200",       ring: "ring-indigo-400",   bg: "bg-indigo-50"    },
-    speaking:   { label: "Speaking...",            color: "text-violet-600",  glow: "shadow-violet-200",       ring: "ring-violet-400",   bg: "bg-violet-50"    },
-    error:      { label: "Mic error — try again",  color: "text-rose-500",    glow: "",                        ring: "ring-rose-300",     bg: "bg-rose-50"      },
-    unsupported:{ label: "Not supported",          color: "text-slate-400",   glow: "",                        ring: "ring-slate-200",    bg: "bg-slate-100"    },
+    idle:        { label: "Tap mic to speak",     color: "text-slate-500",   glow: "",               ring: "ring-slate-200",   bg: "bg-slate-100"  },
+    listening:   { label: "Listening...",          color: "text-emerald-600", glow: "shadow-emerald-200", ring: "ring-emerald-400", bg: "bg-emerald-50" },
+    processing:  { label: "Understanding you...",  color: "text-indigo-600",  glow: "shadow-indigo-200",  ring: "ring-indigo-400",  bg: "bg-indigo-50"  },
+    speaking:    { label: "Speaking...",           color: "text-violet-600",  glow: "shadow-violet-200",  ring: "ring-violet-400",  bg: "bg-violet-50"  },
+    error:       { label: "Mic error — try again", color: "text-rose-500",    glow: "",               ring: "ring-rose-300",    bg: "bg-rose-50"    },
+    unsupported: { label: "Not supported",         color: "text-slate-400",   glow: "",               ring: "ring-slate-200",   bg: "bg-slate-100"  },
   }[status];
 
   const BARS = [18, 10, 28, 14, 32, 8, 24, 16, 30, 12, 26, 20];
@@ -331,7 +338,7 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
 
   return (
     <div className="flex flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-2xl shadow-slate-200/60">
-      {/* ── HEADER ── */}
+      {/* HEADER */}
       <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-violet-50 to-indigo-50 px-5 py-4">
         <div className="flex items-center gap-3">
           <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 shadow-lg shadow-violet-200">
@@ -345,9 +352,7 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
           </div>
           <div>
             <p className="text-sm font-bold text-slate-900">MindGuard Voice</p>
-            <p className="text-xs font-semibold text-slate-400">
-              {lang.label} &nbsp;·&nbsp; {cfg.label}
-            </p>
+            <p className="text-xs font-semibold text-slate-400">{lang.label} &nbsp;·&nbsp; {cfg.label}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -358,16 +363,13 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
           >
             {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
-          <button
-            onClick={handleClose}
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition-all hover:bg-slate-200"
-          >
+          <button onClick={handleClose} className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition-all hover:bg-slate-200">
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* ── MAIN ── */}
+      {/* MAIN */}
       <div className="flex flex-col items-center px-6 py-7">
         {/* Mic orb */}
         <button
@@ -400,10 +402,7 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
                 : status === "speaking" ? "bg-violet-400"
                 : "bg-slate-200"
               }`}
-              style={{
-                height: isActive ? `${h}px` : "5px",
-                transitionDelay: `${i * 45}ms`,
-              }}
+              style={{ height: isActive ? `${h}px` : "5px", transitionDelay: `${i * 45}ms` }}
             />
           ))}
         </div>
@@ -423,7 +422,7 @@ export default function VoiceAssistant({ onTranscript, aiResponse, isAiTyping, o
 
         {/* Language pills */}
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {(["English","हिंदी","मराठी","Hinglish"] as const).map((l) => (
+          {(["English", "हिंदी", "मराठी", "Hinglish"] as const).map((l) => (
             <span
               key={l}
               className={`rounded-full px-3 py-1 text-xs font-bold transition-all ${

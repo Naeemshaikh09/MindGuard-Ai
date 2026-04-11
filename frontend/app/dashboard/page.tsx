@@ -193,6 +193,7 @@ export default function DashboardPage() {
     } catch { /* silent */ }
   }, []);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadDashboard(); loadAnalysis(); loadUpcomingSession(); }, []);
 
   const trendData = data?.weeklyMoods?.length
@@ -205,13 +206,13 @@ export default function DashboardPage() {
 
   return (
     <AuthGuard>
-      <main className="min-h-screen bg-slate-50/50">
+      <main className="min-h-screen bg-slate-50/50" data-testid="dashboard-page">
         <Navbar />
         <PageContainer>
           <div className="py-6 space-y-4">
 
             {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600 flex items-center justify-between">
+              <div data-testid="dashboard-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600 flex items-center justify-between">
                 <span>{error}</span>
                 <button onClick={loadDashboard} className="text-red-500 hover:text-red-700 underline ml-3" style={{ fontWeight: 600 }}>Retry</button>
               </div>
@@ -220,7 +221,7 @@ export default function DashboardPage() {
             {/* Header */}
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-xs text-slate-400 uppercase tracking-widest" style={{ fontWeight: 600 }}>{greeting}</p>
+                <p data-testid="dashboard-greeting" className="text-xs text-slate-400 uppercase tracking-widest" style={{ fontWeight: 600 }}>{greeting}</p>
                 <h1 className="text-xl text-slate-900 flex items-center gap-2" style={{ fontWeight: 800 }}>
                   {data?.user?.avatar && (data.user.avatar.startsWith("http") || data.user.avatar.startsWith("data:")) ? (
                     <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full overflow-hidden bg-slate-100">
@@ -248,7 +249,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Action Center */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div data-testid="dashboard-quick-actions" className="rounded-2xl border border-slate-200 bg-white p-5">
               <p className="mb-3 text-xs text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>What would you like to do?</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
@@ -269,7 +270,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Stat cards */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div data-testid="dashboard-stat-cards" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {loading ? (
                 [1,2,3,4].map(i => <div key={i} className="card h-24 skeleton" />)
               ) : [
@@ -298,7 +299,7 @@ export default function DashboardPage() {
               {/* Left 2 cols */}
               <div className="space-y-4 lg:col-span-2">
                 {/* Wellness bar */}
-                <div className="card p-5">
+                <div data-testid="wellness-score-bar" className="card p-5">
                   <p className="mb-2 flex items-center justify-between">
                     <span className="text-sm text-slate-700" style={{ fontWeight: 700 }}>{t("dash.wellness")}</span>
                     <span className="text-sm text-primary" style={{ fontWeight: 800 }}>{score}/100</span>
