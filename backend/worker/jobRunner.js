@@ -9,9 +9,15 @@ const HEARTBEAT_TTL_SECONDS = 7 * 24 * 60 * 60; // keep last-run for 7 days
 
 // Lazy-load redis so worker can start even if Redis is unavailable
 let _redis = null;
+let _redisLoaded = false;
 function getRedis() {
-  if (!_redis) {
-    try { _redis = require('../utils/redisClient'); } catch { _redis = null; }
+  if (!_redisLoaded) {
+    try {
+      _redis = require('../utils/redisClient');
+    } catch {
+      _redis = null;
+    }
+    _redisLoaded = true;
   }
   return _redis;
 }

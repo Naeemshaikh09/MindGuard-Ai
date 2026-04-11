@@ -5,8 +5,9 @@
 
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 
+const logger = require('./logger');
+
 if (process.env.WORKER_ENABLED === 'false') {
-  const logger = require('./logger');
   logger.warn('Worker disabled via WORKER_ENABLED=false. Exiting.');
   process.exit(0);
 }
@@ -14,7 +15,6 @@ if (process.env.WORKER_ENABLED === 'false') {
 const { connectDB, disconnectDB } = require('../config/db');
 const { ensureIndexes } = require('../utils/ensureIndexes');
 const { startScheduler } = require('./scheduler');
-const logger = require('./logger');
 
 async function startWorker() {
   logger.info('MindGuard Worker starting...');

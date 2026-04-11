@@ -42,8 +42,9 @@ async function runBackup() {
 
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri) {
-    logger.error('BACKUP_FAIL: MONGODB_URI not set');
-    process.exit(1);
+    const msg = 'BACKUP_FAIL: MONGODB_URI not set';
+    logger.error(msg);
+    return { success: false, error: 'MONGODB_URI not set' };
   }
 
   const filename = getBackupFilename();

@@ -118,7 +118,7 @@ router.get('/bookings/stats', protect, requireAdmin, async (req, res) => {
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]);
     const stats = counts.reduce((acc, c) => { acc[c._id] = c.count; return acc; }, {});
-    const total = Object.values(stats).reduce((a, b) => (a as number) + (b as number), 0);
+    const total = Object.values(stats).reduce((a, b) => Number(a) + Number(b), 0);
     return res.json({ success: true, data: { stats, total } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
