@@ -37,7 +37,7 @@ const RISK_COLOR: Record<string, string> = {
   critical: "bg-red-50 text-red-700", high: "bg-orange-50 text-orange-700",
   moderate: "bg-amber-50 text-amber-700", low: "bg-emerald-50 text-emerald-700",
 };
-const TABS = ["overview", "doctors", "reports", "crisis", "moderation", "coupons", "users"] as const;
+const TABS = ["overview", "doctors", "bookings", "reports", "crisis", "moderation", "coupons", "users"] as const;
 type Tab = typeof TABS[number];
 
 export default function AdminPage() {
@@ -51,6 +51,9 @@ export default function AdminPage() {
   const [moderationPosts, setModerationPosts] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
+  const [adminBookings, setAdminBookings] = useState<any[]>([]);
+  const [adminBookingsTotal, setAdminBookingsTotal] = useState(0);
+  const [adminBookingsFilter, setAdminBookingsFilter] = useState("all");
   const [userSearch, setUserSearch] = useState("");
   const [userRisk, setUserRisk] = useState("");
   const [newCoupon, setNewCoupon] = useState({ code: "", discountType: "percent", discountValue: "10", maxUses: "100", description: "", expiresAt: "" });
@@ -61,7 +64,10 @@ export default function AdminPage() {
   useEffect(() => {
     const user = getStoredUser();
     const adminName = process.env.NEXT_PUBLIC_ADMIN_USERNAME || "admin";
-    if (!user || (user.role !== "admin" && user.displayName !== adminName)) { router.push("/dashboard"); return; }
+    if (!user || (user.role !== "admin" && user.role !== "developer" && user.displayName !== adminName)) {
+      router.push("/dashboard");
+      return;
+    }
     loadStats();
   }, []);
 
@@ -71,6 +77,13 @@ export default function AdminPage() {
     if (tab === "crisis") loadCrisisAlerts();
     if (tab === "moderation") api.get("/admin/forum/moderation-queue?status=auto_hidden").then(r => setModerationPosts(r.data.data.posts || [])).catch(() => {});
     if (tab === "coupons") api.get("/coupons").then(r => setCoupons(r.data.data.coupons || [])).catch(() => {});
+    if (tab === "bookings") {
+      const params = adminBookingsFilter !== "all" ? `?status=${adminBookingsFilter}` : "";
+      api.get(`/admin/bookings${params}`).then(r => {
+        setAdminBookings(r.data.data.bookings || []);
+        setAdminBookingsTotal(r.data.data.total || 0);
+      }).catch(() => {});
+    }
     if (tab === "users") {
       const params = new URLSearchParams();
       if (userSearch) params.set("search", userSearch);
@@ -82,8 +95,13 @@ export default function AdminPage() {
   const loadStats = async () => {
     try { const res = await api.get("/admin/stats"); setStats(res.data.data); }
     catch (e: any) {
+      if (e?.response?.status === 403 && !e?.response?.data?.requires2FASetup) {
+        // Not an admin — redirect
+        router.push("/dashboard");
+        return;
+      }
       if (e?.response?.data?.requires2FASetup) {
-        setError("Admin accounts require 2FA. Go to Settings → Two-Factor Authentication to enable it.");
+        setError("2FA_REQUIRED");
       } else {
         setError(e?.response?.data?.message || "Failed to load stats");
       }
@@ -158,14 +176,25 @@ export default function AdminPage() {
               </a>
             </div>
 
-            {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600">{error}</div>}
+            {error === "2FA_REQUIRED" ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4" data-testid="admin-2fa-required">
+                <p className="text-sm text-amber-800 mb-2" style={{ fontWeight: 700 }}>Two-Factor Authentication Required</p>
+                <p className="text-xs text-amber-700 mb-3">Admin accounts must have 2FA enabled. Set it up in Settings to access the admin dashboard.</p>
+                <a href="/settings" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs text-white hover:bg-amber-700 transition-colors" style={{ fontWeight: 700 }}>
+                  Go to Settings → Enable 2FA
+                </a>
+              </div>
+            ) : error ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600" data-testid="admin-error">{error}</div>
+            ) : null}
 
             {/* Tabs */}
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap" data-testid="admin-tabs">
               {TABS.map(t => (
                 <button key={t} onClick={() => setTab(t)}
                   className={`rounded-full px-4 py-1.5 text-xs capitalize transition-all ${tab === t ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
-                  style={{ fontWeight: tab === t ? 700 : 500 }}>
+                  style={{ fontWeight: tab === t ? 700 : 500 }}
+                  data-testid={`admin-tab-${t}`}>
                   {t}
                 </button>
               ))}
@@ -174,7 +203,7 @@ export default function AdminPage() {
             {/* OVERVIEW */}
             {tab === "overview" && stats && (
               <>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" data-testid="admin-stats-grid">
                   {[
                     { label: "Total Users", value: stats.overview.totalUsers, icon: <Users className="h-4 w-4" />, color: "bg-indigo-50 text-indigo-600" },
                     { label: "Active Today", value: stats.overview.activeToday, icon: <Users className="h-4 w-4" />, color: "bg-emerald-50 text-emerald-600" },
@@ -276,10 +305,84 @@ export default function AdminPage() {
 
             {/* DOCTORS APPROVAL — 3-Layer Verification */}
             {tab === "doctors" && (
-              <DoctorVerificationPanel
-                pendingDoctors={pendingDoctors}
-                onRefresh={loadPendingDoctors}
-              />
+              <div data-testid="admin-doctors-panel">
+                <DoctorVerificationPanel
+                  pendingDoctors={pendingDoctors}
+                  onRefresh={loadPendingDoctors}
+                />
+              </div>
+            )}
+
+            {/* BOOKINGS OVERVIEW */}
+            {tab === "bookings" && (
+              <div className="space-y-4" data-testid="admin-bookings-panel">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <p className="text-xs text-slate-500">{adminBookingsTotal} total bookings</p>
+                  <div className="flex gap-2 flex-wrap">
+                    {["all", "upcoming", "completed", "cancelled", "draft"].map(s => (
+                      <button key={s} onClick={() => {
+                        setAdminBookingsFilter(s);
+                        const params = s !== "all" ? `?status=${s}` : "";
+                        api.get(`/admin/bookings${params}`).then(r => {
+                          setAdminBookings(r.data.data.bookings || []);
+                          setAdminBookingsTotal(r.data.data.total || 0);
+                        }).catch(() => {});
+                      }}
+                        className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${adminBookingsFilter === s ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                        style={{ fontWeight: adminBookingsFilter === s ? 700 : 500 }}
+                        data-testid={`admin-bookings-filter-${s}`}>
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {adminBookings.length === 0 ? (
+                  <div className="card p-10 text-center" data-testid="admin-bookings-empty">
+                    <BookOpen className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+                    <p className="text-sm text-slate-400">No bookings found.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2" data-testid="admin-bookings-list">
+                    {adminBookings.map((b: any) => (
+                      <div key={b._id} className="card p-4 flex items-start justify-between gap-4" data-testid={`admin-booking-${b._id}`}>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap mb-1">
+                            <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>
+                              {b.userId?.displayName || "User"} → {b.doctorId?.name || "Doctor"}
+                            </p>
+                            <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${
+                              b.status === "upcoming" ? "bg-blue-50 border-blue-200 text-blue-700" :
+                              b.status === "completed" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
+                              b.status === "cancelled" ? "bg-red-50 border-red-200 text-red-600" :
+                              b.status === "draft" ? "bg-slate-50 border-slate-200 text-slate-500" :
+                              "bg-amber-50 border-amber-200 text-amber-700"
+                            }`} style={{ fontWeight: 600 }}>
+                              {b.status}
+                            </span>
+                            <span className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                              b.paymentStatus === "paid" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
+                              b.paymentStatus === "pending" ? "bg-amber-50 border-amber-200 text-amber-700" :
+                              "bg-red-50 border-red-200 text-red-600"
+                            }`} style={{ fontWeight: 600 }}>
+                              {b.paymentStatus}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-3 text-[10px] text-slate-400">
+                            <span>{b.date} at {b.time}</span>
+                            <span>·</span>
+                            <span>{b.duration}min · {b.mode}</span>
+                            <span>·</span>
+                            <span className="text-slate-700" style={{ fontWeight: 600 }}>₹{b.amount}</span>
+                            {b.invoiceId && <><span>·</span><span className="font-mono">{b.invoiceId}</span></>}
+                          </div>
+                        </div>
+                        <p className="text-[10px] text-slate-400 shrink-0">{new Date(b.createdAt).toLocaleDateString("en-IN")}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             {/* REPORTS */}
@@ -557,9 +660,9 @@ export default function AdminPage() {
                     <p className="text-sm text-slate-400">No users found. Use search to find users.</p>
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-2" data-testid="admin-users-list">
                     {users.map((u: any) => (
-                      <div key={u._id} className="card p-4 flex items-center justify-between gap-4">
+                      <div key={u._id} className="card p-4 flex items-center justify-between gap-4" data-testid={`admin-user-${u._id}`}>
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
                             {u.avatar && (u.avatar.startsWith("http") || u.avatar.startsWith("data:")) ? (

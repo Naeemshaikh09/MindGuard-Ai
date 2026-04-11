@@ -102,4 +102,36 @@ router.get('/crisis-spike', protect, require2FA, async (req, res) => {
   }
 });
 
+// ─── GET /api/admin/bookings ──────────────────────────────────────────────────
+// Basic booking overview for admin — status filter, pagination
+router.get('/bookings', protect, require2FA, async (req, res) => {
+  try {
+    const { isAdmin } = require('../controllers/adminController');
+    if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+
+    const Booking = require('../models/Booking');
+    const { status, page = 1 } = req.query;
+    const limit = 20;
+    const filter = {};
+    if (status && status !== 'all') filter.status = status;
+    // Exclude drafts from admin view
+    if (!filter.status) filter.status = { $ne: 'draft' };
+
+    const [bookings, total] = await Promise.all([
+      Booking.find(filter)
+        .sort('-createdAt')
+        .skip((Number(page) - 1) * limit)
+        .limit(limit)
+        .populate('userId', 'displayName')
+        .populate('doctorId', 'name category')
+        .lean(),
+      Booking.countDocuments(filter),
+    ]);
+
+    return res.json({ success: true, data: { bookings, total, page: Number(page) } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;
