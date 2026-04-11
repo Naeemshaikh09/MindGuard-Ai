@@ -46,6 +46,15 @@ function getNext7Days() {
   return days;
 }
 
+// Compute Google Calendar end datetime string safely (handles minute overflow)
+function calendarEndTime(date: string, startTime: string, durationMin: number): string {
+  const [h, m] = startTime.split(":").map(Number);
+  const totalMin = h * 60 + m + durationMin;
+  const endH = Math.floor(totalMin / 60) % 24;
+  const endM = totalMin % 60;
+  return `${date.replace(/-/g, "")}T${String(endH).padStart(2, "0")}${String(endM).padStart(2, "0")}00`;
+}
+
 export default function BookSessionPage() {
   return (
     <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>}>
@@ -79,8 +88,18 @@ function BookSessionContent() {
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponApplied, setCouponApplied] = useState(false);
   const [couponLoading, setCouponLoading] = useState(false);
+  const [paidTotal, setPaidTotal] = useState(0);
+  const [countdown, setCountdown] = useState(5);
 
   const days = getNext7Days();
+
+  // Auto-redirect to /bookings after 5s on confirmation screen
+  useEffect(() => {
+    if (step !== "confirm") return;
+    if (countdown <= 0) { router.push("/bookings"); return; }
+    const t = setTimeout(() => setCountdown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [step, countdown, router]);
 
   useEffect(() => {
     const load = async () => {
@@ -151,6 +170,9 @@ function BookSessionContent() {
         if (couponApplied && couponCode.trim()) {
           await api.post("/coupons/apply", { code: couponCode }).catch(() => {});
         }
+        setPaidTotal(total);
+        // Store for optimistic UI on /bookings
+        try { sessionStorage.setItem("mg_new_booking", JSON.stringify({ ...booking, _id: booking.id, status: "upcoming", paymentStatus: "paid", amount: total })); } catch { /* ignore */ }
         setStep("confirm");
         return;
       }
@@ -188,6 +210,9 @@ function BookSessionContent() {
             if (couponApplied && couponCode.trim()) {
               await api.post("/coupons/apply", { code: couponCode }).catch(() => {});
             }
+            setPaidTotal(total);
+            // Store for optimistic UI on /bookings
+            try { sessionStorage.setItem("mg_new_booking", JSON.stringify({ ...booking, _id: booking.id, status: "upcoming", paymentStatus: "paid", amount: total })); } catch { /* ignore */ }
             setStep("confirm");
           } catch {
             setError("Payment verification failed. Please contact support.");
@@ -227,7 +252,7 @@ function BookSessionContent() {
             </div>
 
             {/* Progress */}
-            <div className="mb-6 flex items-center gap-2">
+            <div className="mb-6 flex items-center gap-2" data-testid="booking-progress">
               {(["slot", "details", "payment", "confirm"] as Step[]).map((s, i) => (
                 <div key={s} className={`h-1.5 flex-1 rounded-full transition-all ${["slot","details","payment","confirm"].indexOf(step) >= i ? "bg-primary" : "bg-slate-200"}`} />
               ))}
@@ -235,7 +260,7 @@ function BookSessionContent() {
 
             {/* Step: Slot Selection */}
             {step === "slot" && (
-              <div className="card p-6 space-y-5">
+              <div className="card p-6 space-y-5" data-testid="booking-step-slot">
                 <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Choose Date & Time</p>
 
                 {/* Date picker */}
@@ -302,7 +327,8 @@ function BookSessionContent() {
                 </div>
 
                 <Button onClick={() => setStep("details")} disabled={!selectedDate || !selectedTime}
-                  className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+                  className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}
+                  data-testid="booking-slot-continue">
                   Continue <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -310,7 +336,7 @@ function BookSessionContent() {
 
             {/* Step: Details */}
             {step === "details" && (
-              <div className="card p-6 space-y-5">
+              <div className="card p-6 space-y-5" data-testid="booking-step-details">
                 <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Session Details</p>
 
                 {/* Summary */}
@@ -346,7 +372,8 @@ function BookSessionContent() {
 
                 <div className="flex gap-3">
                   <Button variant="outline" onClick={() => setStep("slot")} className="h-10 flex-1 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>Back</Button>
-                  <Button onClick={handleBook} disabled={loading} className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                  <Button onClick={handleBook} disabled={loading} className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}
+                    data-testid="booking-confirm-btn">
                     {loading ? "Booking..." : "Confirm & Pay"}
                   </Button>
                 </div>
@@ -355,7 +382,7 @@ function BookSessionContent() {
 
             {/* Step: Payment */}
             {step === "payment" && booking && (
-              <div className="card p-6 space-y-5">
+              <div className="card p-6 space-y-5" data-testid="booking-step-payment">
                 <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Payment</p>
 
                 {/* Order summary */}
@@ -432,7 +459,8 @@ function BookSessionContent() {
 
                 {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
 
-                <Button onClick={handlePay} disabled={loading} className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+                <Button onClick={handlePay} disabled={loading} className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}
+                  data-testid="booking-pay-btn">
                   <CreditCard className="h-4 w-4" />
                   {loading ? "Processing..." : `Pay ₹${total}`}
                 </Button>
@@ -441,7 +469,7 @@ function BookSessionContent() {
 
             {/* Step: Confirmation */}
             {step === "confirm" && booking && (
-              <div className="card p-8 text-center">
+              <div className="card p-8 text-center" data-testid="booking-step-confirm">
                 <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50">
                   <CheckCircle2 className="h-8 w-8 text-emerald-500" />
                 </div>
@@ -467,24 +495,31 @@ function BookSessionContent() {
                   </div>
                   <div className="flex justify-between text-xs">
                     <span className="text-slate-500">Amount Paid</span>
-                    <span className="text-emerald-600" style={{ fontWeight: 700 }}>₹{booking.amount}</span>
+                    <span className="text-emerald-600" style={{ fontWeight: 700 }}>₹{paidTotal || booking.amount}</span>
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-3">
                   {/* Add to Calendar */}
-                  <a href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Therapy+Session+with+${encodeURIComponent(booking.doctor.name)}&dates=${booking.date.replace(/-/g, "")}T${booking.time.replace(":", "")}00/${booking.date.replace(/-/g, "")}T${String(Number(booking.time.split(":")[0]) + Math.floor(booking.duration / 60)).padStart(2, "0")}${String((Number(booking.time.split(":")[1]) + booking.duration % 60) % 60).padStart(2, "0")}00&details=MindGuard+Care+Session&location=${booking.sessionLink}`}
+                  <a href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Therapy+Session+with+${encodeURIComponent(booking.doctor.name)}&dates=${booking.date.replace(/-/g, "")}T${booking.time.replace(":", "")}00/${calendarEndTime(booking.date, booking.time, booking.duration)}&details=MindGuard+Care+Session&location=${booking.sessionLink}`}
                     target="_blank" rel="noopener noreferrer">
                     <Button variant="outline" className="w-full h-10 rounded-xl text-sm border-slate-200 gap-2" style={{ fontWeight: 600 }}>
                       <Calendar className="h-4 w-4" /> Add to Google Calendar
                     </Button>
                   </a>
+                  <Link href="/bookings" data-testid="view-sessions-link">
+                    <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                      View My Sessions
+                    </Button>
+                  </Link>
                   <Button variant="outline" onClick={() => router.push("/dashboard")} className="w-full h-10 rounded-xl text-sm border-slate-200" style={{ fontWeight: 600 }}>
                     Go to Dashboard
                   </Button>
                 </div>
 
-                <p className="mt-4 text-[10px] text-slate-400">A confirmation has been logged. Check your dashboard for session details.</p>
+                <p className="mt-4 text-[10px] text-slate-400">
+                  Redirecting to your sessions in {countdown}s...
+                </p>
               </div>
             )}
           </div>

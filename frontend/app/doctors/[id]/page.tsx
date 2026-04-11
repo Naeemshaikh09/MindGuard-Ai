@@ -307,7 +307,8 @@ export default function DoctorProfilePage() {
                 </div>
 
                 <Link href={`/doctors/${doctor._id}/book`}>
-                  <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                  <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}
+                    data-testid="book-session-btn">
                     Book Session
                   </Button>
                 </Link>

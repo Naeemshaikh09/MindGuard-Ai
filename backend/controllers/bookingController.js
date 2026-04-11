@@ -1,18 +1,17 @@
 const Booking = require('../models/Booking');
 const Doctor = require('../models/Doctor');
-const User = require('../models/User');
-const { sendOTPEmail, sendBookingConfirmationEmail, isEmailConfigured } = require('../utils/emailService');
+const { sendBookingConfirmationEmail, isEmailConfigured } = require('../utils/emailService');
 const { sendBookingConfirmationWA } = require('./whatsappController');
 const { createNotification } = require('./notificationController');
 
 // Generate a simple session room ID
 function generateRoomId() {
-  return `mg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  return `mg_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 }
 
 // Generate invoice ID
 function generateInvoiceId() {
-  return `INV-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+  return `INV-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
 }
 
 // ─── POST /api/bookings/create ────────────────────────────────────────────────
@@ -29,6 +28,7 @@ const createBooking = async (req, res) => {
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
     // Atomic slot lock — prevents race condition on simultaneous bookings
+    // Only confirmed (upcoming/in_progress) bookings block a slot; drafts do not
     const slotConflict = await Booking.findOne({
       doctorId, date, time, status: { $in: ['upcoming', 'in_progress'] },
     });
@@ -47,7 +47,7 @@ const createBooking = async (req, res) => {
       userId, doctorId, date, time, duration, mode, language, reason,
       amount, paymentStatus: 'pending', paymentMethod: 'mock',
       sessionLink: '', sessionRoomId: roomId, invoiceId,
-      status: 'upcoming',
+      status: 'draft',
     });
 
     // Update session link to include bookingId for SOAP notes
@@ -118,10 +118,12 @@ const processPayment = async (req, res) => {
     if (booking.paymentStatus === 'paid') return res.json({ success: true, message: 'Already paid', data: { booking } });
 
     // Mock payment — in production integrate Razorpay
+    // Also promote draft → upcoming on payment
     await Booking.findByIdAndUpdate(booking._id, {
       paymentStatus: 'paid',
       paymentMethod: method,
       paymentId: transactionId || `mock_${Date.now()}`,
+      status: booking.status === 'draft' ? 'upcoming' : booking.status,
     });
 
     // Update doctor payout ledger
@@ -154,6 +156,8 @@ const getMyBookings = async (req, res) => {
     const { status, page = 1 } = req.query;
     const filter = { userId: req.user._id };
     if (status) filter.status = status;
+    // Exclude draft (unpaid/abandoned) bookings from user-facing list
+    else filter.status = { $ne: 'draft' };
 
     const bookings = await Booking.find(filter)
       .sort('-createdAt')
@@ -266,7 +270,8 @@ const cancelBooking = async (req, res) => {
         ? 'Session cancelled. Refund will be processed within 5-7 business days.'
         : 'Session cancelled successfully.';
 
-    return res.json({ success: true, message, data: { refundEligible, isWithin24Hours } });  } catch (err) {
+    return res.json({ success: true, message, data: { refundEligible, isWithin24Hours } });
+  } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -289,7 +294,7 @@ const rescheduleBooking = async (req, res) => {
 
     // Update session link with new room if using Daily.co
     try {
-      const { createRoom, createToken } = require('../utils/dailyco');
+      const { createRoom } = require('../utils/dailyco');
       const room = await createRoom(booking._id.toString());
       const newLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/session/${room.name}?bookingId=${booking._id}`;
       await Booking.findByIdAndUpdate(booking._id, { sessionLink: newLink, sessionRoomId: room.name });

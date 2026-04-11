@@ -11,7 +11,7 @@ import { Calendar, Clock, Video, Phone, MessageSquare, CheckCircle2, XCircle, Al
 import { toast } from "@/lib/toast";
 import { useLanguage } from "@/context/LanguageContext";
 import SessionJoinButton from "@/components/bookings/SessionJoinButton";
-import { hapticLight, hapticSuccess, hapticError } from "@/lib/haptic";
+import { hapticSuccess, hapticError } from "@/lib/haptic";
 
 // ─── Reschedule Button ────────────────────────────────────────────────────────
 function RescheduleButton({ bookingId, doctorId, onRescheduled }: { bookingId: string; doctorId?: string; onRescheduled: () => void }) {
@@ -170,10 +170,27 @@ export default function BookingsPage() {
     try {
       const params = filter !== "all" ? `?status=${filter}` : "";
       const res = await api.get(`/bookings/my${params}`);
-      setBookings(res.data.data.bookings || []);
+      const fetched: BookingItem[] = res.data.data.bookings || [];
+      // Clear optimistic booking once real data arrives
+      try { sessionStorage.removeItem("mg_new_booking"); } catch { /* ignore */ }
+      setBookings(fetched);
     } catch { /* silent */ }
     finally { setLoading(false); }
   };
+
+  // Optimistic: show newly booked session immediately before API responds
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("mg_new_booking");
+      if (raw && filter === "all") {
+        const optimistic = JSON.parse(raw) as BookingItem;
+        setBookings(prev => {
+          if (prev.some(b => b._id === optimistic._id)) return prev;
+          return [optimistic, ...prev];
+        });
+      }
+    } catch { /* ignore */ }
+  }, [filter]);
 
   useEffect(() => { load(); }, [filter]);
 
@@ -213,7 +230,8 @@ export default function BookingsPage() {
                 <p className="text-xs text-slate-500">All your therapy session bookings</p>
               </div>
               <Link href="/doctors">
-                <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                <Button size="sm" className="h-8 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}
+                  data-testid="book-new-session-btn">
                   Book New Session
                 </Button>
               </Link>
@@ -235,11 +253,12 @@ export default function BookingsPage() {
             )}
 
             {/* Filter tabs */}
-            <div className="mb-4 flex gap-2">
+            <div className="mb-4 flex gap-2" data-testid="booking-filter-tabs">
               {["all", "upcoming", "completed", "cancelled"].map(f => (
                 <button key={f} onClick={() => setFilter(f)}
                   className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${filter === f ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
-                  style={{ fontWeight: filter === f ? 700 : 500 }}>
+                  style={{ fontWeight: filter === f ? 700 : 500 }}
+                  data-testid={`filter-${f}`}>
                   {f === "upcoming" ? t("book.upcoming") : f === "completed" ? t("book.completed") : f === "cancelled" ? t("book.cancelled") : f}
                 </button>
               ))}
@@ -267,9 +286,9 @@ export default function BookingsPage() {
                 </Link>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3" data-testid="bookings-list">
                 {bookings.map(b => (
-                  <div key={b._id} className="card overflow-hidden">
+                  <div key={b._id} className="card overflow-hidden" data-testid={`booking-card-${b._id}`}>
                     {/* Status bar */}
                     <div className={`h-1 w-full ${b.status === "upcoming" ? "bg-blue-400" : b.status === "completed" ? "bg-emerald-400" : b.status === "in_progress" ? "bg-amber-400" : "bg-slate-200"}`} />
                     <div className="p-5">

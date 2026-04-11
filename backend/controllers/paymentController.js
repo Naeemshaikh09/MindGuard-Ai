@@ -106,11 +106,12 @@ const verifyPayment = async (req, res) => {
       }
     }
 
-    // Mark booking as paid
+    // Mark booking as paid and promote draft → upcoming
     await Booking.findByIdAndUpdate(bookingId, {
       paymentStatus: 'paid',
       paymentMethod: isMock ? 'mock' : 'razorpay',
       paymentId: razorpay_payment_id || `mock_${Date.now()}`,
+      $set: { status: booking.status === 'draft' ? 'upcoming' : booking.status },
     });
 
     // Update doctor payout ledger
@@ -205,9 +206,10 @@ async function razorpayBookingWebhook(req, res) {
         }
 
         // Atomic update — only marks paid if not already paid (prevents double-processing)
+        // Also promotes draft → upcoming
         const booking = await Booking.findOneAndUpdate(
           { _id: bookingId, paymentStatus: { $ne: 'paid' } },
-          { paymentStatus: 'paid', paymentMethod: 'razorpay', paymentId: payment.id },
+          { paymentStatus: 'paid', paymentMethod: 'razorpay', paymentId: payment.id, $set: { status: 'upcoming' } },
           { returnDocument: 'after' }
         );
 

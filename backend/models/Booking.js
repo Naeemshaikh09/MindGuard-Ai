@@ -24,7 +24,8 @@ const bookingSchema = new mongoose.Schema(
     invoiceId: { type: String, default: '' },
 
     // Session
-    status: { type: String, enum: ['upcoming', 'in_progress', 'completed', 'cancelled', 'no_show'], default: 'upcoming' },
+    // 'draft' = created but payment not yet completed; transitions to 'upcoming' after payment verify
+    status: { type: String, enum: ['draft', 'upcoming', 'in_progress', 'completed', 'cancelled', 'no_show'], default: 'draft' },
     sessionLink: { type: String, default: '' },
     sessionRoomId: { type: String, default: '' },
 

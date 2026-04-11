@@ -307,7 +307,8 @@ function DoctorsContent() {
                         </Button>
                       </Link>
                       <Link href={`/doctors/${doc._id}/book${isFollowUp ? "?followUp=true" : ""}`}>
-                        <Button size="sm" className="h-8 rounded-xl px-3 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                        <Button size="sm" className="h-8 rounded-xl px-3 text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}
+                          data-testid={`book-btn-${doc._id}`}>
                           Book
                         </Button>
                       </Link>
