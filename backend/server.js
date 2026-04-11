@@ -128,19 +128,66 @@ app.use('/api/care-path', require('./routes/carePathRoutes'));
 app.use('/api/programs', require('./routes/recoveryRoutes'));
 app.use('/whatsapp', require('./routes/whatsappRoutes'));
 
-// Health — used by load balancers, uptime monitors, and deployment readiness checks
+// ─── Health + Readiness endpoints ────────────────────────────────────────────
 const DB_STATES = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+
+/**
+ * GET /api/health — liveness probe
+ * Returns 200 as long as the process is alive and the event loop is running.
+ * Used by: load balancers, uptime monitors (UptimeRobot, Pingdom).
+ * Does NOT check DB — a slow DB should not kill the process.
+ */
 app.get('/api/health', (req, res) => {
   const dbState = mongoose.connection.readyState;
-  const dbStatus = DB_STATES[dbState] || 'unknown';
-  const isReady = dbState === 1;
-  res.status(isReady ? 200 : 503).json({
-    status: isReady ? 'ok' : 'degraded',
+  res.status(200).json({
+    status: 'ok',
     service: 'mindguard-api',
     env: process.env.NODE_ENV || 'development',
-    db: dbStatus,
-    timestamp: new Date().toISOString(),
+    db: DB_STATES[dbState] || 'unknown',
     uptime: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+    ...(req.traceId && { traceId: req.traceId }),
+  });
+});
+
+/**
+ * GET /api/ready — readiness probe
+ * Returns 200 only when ALL critical dependencies are reachable.
+ * Returns 503 if DB is not connected or Redis ping fails (when Redis is configured).
+ * Used by: Kubernetes readinessProbe, Railway/Render health gates, deployment smoke tests.
+ */
+app.get('/api/ready', async (req, res) => {
+  const checks = {};
+  let allReady = true;
+
+  // DB check
+  const dbState = mongoose.connection.readyState;
+  checks.db = { status: dbState === 1 ? 'ok' : 'not_ready', state: DB_STATES[dbState] || 'unknown' };
+  if (dbState !== 1) allReady = false;
+
+  // Redis check (optional — only checked if REDIS_URL is configured)
+  if (process.env.REDIS_URL) {
+    try {
+      const redis = require('./utils/redisClient');
+      const pong = await Promise.race([
+        redis.ping(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2000)),
+      ]);
+      checks.redis = { status: pong === 'PONG' ? 'ok' : 'not_ready' };
+      if (pong !== 'PONG') allReady = false;
+    } catch (err) {
+      checks.redis = { status: 'not_ready', error: err.message };
+      allReady = false;
+    }
+  } else {
+    checks.redis = { status: 'skipped', note: 'REDIS_URL not configured' };
+  }
+
+  res.status(allReady ? 200 : 503).json({
+    status: allReady ? 'ready' : 'not_ready',
+    service: 'mindguard-api',
+    checks,
+    timestamp: new Date().toISOString(),
     ...(req.traceId && { traceId: req.traceId }),
   });
 });

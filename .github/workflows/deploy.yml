@@ -99,6 +99,48 @@ jobs:
           console.log('.env.example contains all required keys');
           "
 
+  # ─── Integration tests against Atlas (runs only when secret is available) ──
+  integration:
+    name: Integration Tests (Atlas)
+    runs-on: ubuntu-latest
+    # Only run on push to main (not on PRs from forks — secrets not available there)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend]
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run integration tests
+        # Skips gracefully if MONGODB_URI secret is not set
+        run: |
+          if [ -z "$MONGODB_URI" ]; then
+            echo "MONGODB_URI secret not set — skipping integration tests"
+            exit 0
+          fi
+          npm run test:phase4 && npm run test:phase5
+        env:
+          NODE_ENV: test
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'test_secret_for_ci_only_min_32_chars_padding' }}
+          JWT_REFRESH_SECRET: ${{ secrets.JWT_REFRESH_SECRET || 'test_refresh_secret_for_ci_only_min_32_chars' }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }}
+          FRONTEND_URL: 'http://localhost:3000'
+          ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME || 'test_admin' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || '' }}
+
   # ─── Docker smoke build (backend only — fast check) ───────────────────────
   docker-build:
     name: Docker Build Check

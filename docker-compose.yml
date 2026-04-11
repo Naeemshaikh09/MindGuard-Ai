@@ -2,7 +2,10 @@ version: '3.9'
 
 # Local development / staging compose
 # Production: use managed services (Railway, Render, Heroku) with env vars set via dashboard
-# Usage: docker compose up --build
+# Usage:
+#   cp backend/.env.example backend/.env   # fill in your values
+#   echo "REDIS_PASSWORD=changeme_strong_password" >> backend/.env
+#   docker compose up --build
 
 services:
   api:
@@ -15,8 +18,10 @@ services:
       - ./backend/.env
     environment:
       NODE_ENV: production
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme_strong_password}@redis:6379
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:5000/api/health']
@@ -38,8 +43,10 @@ services:
       NODE_ENV: production
       WORKER_ENABLED: 'true'
       WORKER_HEALTH_PORT: '5001'
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme_strong_password}@redis:6379
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://localhost:5001/health']
@@ -51,9 +58,21 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379'   # bind to localhost only — not exposed publicly
     restart: unless-stopped
-    command: redis-server --save 60 1 --loglevel warning
+    # AUTH password via env — set REDIS_PASSWORD in your shell or .env
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:-changeme_strong_password}
+      --save 60 1
+      --loglevel warning
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', '${REDIS_PASSWORD:-changeme_strong_password}', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - redis_data:/data
 
   frontend:
     build:
@@ -69,5 +88,9 @@ services:
     ports:
       - '3000:3000'
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  redis_data:
