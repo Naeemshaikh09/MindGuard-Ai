@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const User = require('../models/User');
 const MoodLog = require('../models/MoodLog');
 const ChatMessage = require('../models/ChatMessage');
@@ -6,10 +7,15 @@ const Assessment = require('../models/Assessment');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const { generateOTP, sendOTPEmail, storeOTP, verifyOTP, isEmailConfigured } = require('../utils/emailService');
+const redis = require('../utils/redisClient');
 const logger = require('../utils/logger');
-const { logAuthFailure } = require('../middleware/securityLogger');const generateToken = (id, tokenVersion = 0) => {
+const { logAuthFailure } = require('../middleware/securityLogger');
+
+const REFRESH_TTL = 30 * 24 * 60 * 60; // 30 days in seconds
+
+const generateToken = (id, tokenVersion = 0) => {
   return jwt.sign({ id, tokenVersion }, process.env.JWT_SECRET, {
-    expiresIn: '7d',
+    expiresIn: '15m', // reduced from 7d — critical security fix
   });
 };
 
@@ -18,6 +24,17 @@ const generateRefreshToken = (id) => {
     expiresIn: '30d',
   });
 };
+
+// Store SHA-256 hash of refresh token in Redis
+async function storeRefreshToken(userId, refreshToken) {
+  const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+  await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
+}
+
+// Delete refresh token from Redis on logout
+async function deleteRefreshToken(userId) {
+  await redis.del(`rt:${userId}`).catch(() => {});
+}
 
 const register = async (req, res) => {
   try {
@@ -85,6 +102,7 @@ const register = async (req, res) => {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
 
     return res.status(201).json({
       success: true,
@@ -156,6 +174,7 @@ const login = async (req, res) => {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
 
     // Track last login for account activity display
     User.findByIdAndUpdate(user._id, {
@@ -341,9 +360,12 @@ const requestPasswordReset = async (req, res) => {
     const otp = generateOTP();
     storeOTP(user.displayName, otp);
 
-    // Dev mode — email not configured, return OTP directly
+    // Dev mode — email not configured, return OTP directly (NEVER in production)
     if (!isEmailConfigured()) {
       logger.debug(`DEV OTP for ${displayName}: ${otp}`);
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Email service not configured. Contact support.' });
+      }
       return res.json({
         success: true,
         message: 'Email not configured — OTP shown below for development testing.',
@@ -357,7 +379,10 @@ const requestPasswordReset = async (req, res) => {
       await sendOTPEmail(email, user.displayName, otp);
     } catch (emailErr) {
       logger.error('Email send error: ' + emailErr.message);
-      // Fall back to dev mode — show OTP in response so user isn't blocked
+      // In production, don't expose OTP — return generic error
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Email delivery failed. Please try again or contact support.' });
+      }
       return res.json({
         success: true,
         message: 'Email delivery failed — OTP shown below. Fix email credentials in .env to send real emails.',
@@ -475,6 +500,7 @@ async function googleAuth(req, res) {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
 
     return res.json({
       success: true,
@@ -596,6 +622,7 @@ async function verifyPhoneOTP(req, res) {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
 
     return res.json({
       success: true,
@@ -705,6 +732,7 @@ module.exports = {
 async function logout(req, res) {
   try {
     await User.findByIdAndUpdate(req.user._id, { $inc: { tokenVersion: 1 } });
+    await deleteRefreshToken(req.user._id);
     return res.json({ success: true, message: 'Logged out successfully.' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -712,7 +740,7 @@ async function logout(req, res) {
 }
 
 // ─── POST /api/auth/refresh ───────────────────────────────────────────────────
-function refreshToken(req, res) {
+async function refreshToken(req, res) {
   try {
     const { refreshToken: token } = req.body;
     if (!token) return res.status(400).json({ success: false, message: 'Refresh token required' });
@@ -721,8 +749,19 @@ function refreshToken(req, res) {
     const decoded = jwt.verify(token, secret);
     if (decoded.type !== 'refresh') throw new Error('Invalid token type');
 
-    const newAccessToken = generateToken(decoded.id);
+    // Validate hash against Redis — prevents use of stolen/logged-out tokens
+    const storedHash = await redis.get(`rt:${decoded.id}`);
+    if (storedHash) {
+      const incomingHash = crypto.createHash('sha256').update(token).digest('hex');
+      if (incomingHash !== storedHash) {
+        return res.status(401).json({ success: false, message: 'Refresh token revoked. Please log in again.' });
+      }
+    }
+
+    const user = await User.findById(decoded.id).select('tokenVersion');
+    const newAccessToken = generateToken(decoded.id, user?.tokenVersion || 0);
     const newRefreshToken = generateRefreshToken(decoded.id);
+    await storeRefreshToken(decoded.id, newRefreshToken);
 
     return res.json({ success: true, data: { token: newAccessToken, refreshToken: newRefreshToken } });
   } catch {

@@ -1,8 +1,8 @@
 const nodemailer = require('nodemailer');
 const logger = require('./logger');
+const redis = require('./redisClient');
 
-// In-memory OTP store (use Redis in production)
-const otpStore = new Map();
+const OTP_TTL = 600; // 10 minutes in seconds
 
 function generateOTP() {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -125,22 +125,16 @@ async function sendSessionSummaryEmail(toEmail, { patientName, doctorName, date,
   });
 }
 
-function storeOTP(displayName, otp) {
-  otpStore.set(displayName.toLowerCase(), {
-    otp,
-    expiresAt: Date.now() + 10 * 60 * 1000,
-  });
+function storeOTP(key, otp) {
+  // Store in Redis with 10-minute TTL (async, fire-and-forget)
+  redis.set(`otp:${key.toLowerCase()}`, otp, 'EX', OTP_TTL).catch(() => {});
 }
 
-function verifyOTP(displayName, otp) {
-  const record = otpStore.get(displayName.toLowerCase());
-  if (!record) return { valid: false, reason: 'OTP not found or expired' };
-  if (Date.now() > record.expiresAt) {
-    otpStore.delete(displayName.toLowerCase());
-    return { valid: false, reason: 'OTP expired. Please request a new one.' };
-  }
-  if (record.otp !== otp) return { valid: false, reason: 'Invalid OTP. Please check and try again.' };
-  otpStore.delete(displayName.toLowerCase());
+async function verifyOTP(key, otp) {
+  const stored = await redis.get(`otp:${key.toLowerCase()}`);
+  if (!stored) return { valid: false, reason: 'OTP not found or expired' };
+  if (stored !== otp) return { valid: false, reason: 'Invalid OTP. Please check and try again.' };
+  await redis.del(`otp:${key.toLowerCase()}`).catch(() => {});
   return { valid: true };
 }
 

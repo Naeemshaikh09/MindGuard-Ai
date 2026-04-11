@@ -1,13 +1,25 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const Doctor = require('../models/Doctor');
 const User = require('../models/User');
+const redis = require('../utils/redisClient');
+const logger = require('../utils/logger');
+
+const LOCKOUT_MAX = 5;
+const LOCKOUT_TTL = 30 * 60; // 30 minutes in seconds
+const REFRESH_TTL = 30 * 24 * 60 * 60; // 30 days
 
 const generateToken = (id, role = 'doctor') =>
-  jwt.sign({ id, role }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  jwt.sign({ id, role }, process.env.JWT_SECRET, { expiresIn: '1h' }); // 1h for doctors (was 7d)
 
 const generateRefreshToken = (id) =>
   jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', { expiresIn: '30d' });
+
+async function storeRefreshToken(userId, refreshToken) {
+  const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
+  await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
+}
 
 // ─── POST /api/doctor-auth/register ──────────────────────────────────────────
 // Links a doctor registration to a User account for login
@@ -37,6 +49,7 @@ const doctorRegisterAuth = async (req, res) => {
 
     const token = generateToken(user._id, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
     return res.status(201).json({
       success: true,
       message: 'Doctor account created. You can now login.',
@@ -53,9 +66,25 @@ const doctorLogin = async (req, res) => {
     const { email, password } = req.body;
     if (!email || !password) return res.status(400).json({ success: false, message: 'Email and password required' });
 
+    const emailKey = email.toLowerCase().trim();
+
+    // Check lockout
+    const lockKey = `doctor_lockout:${emailKey}`;
+    const attempts = parseInt(await redis.get(lockKey) || '0', 10);
+    if (attempts >= LOCKOUT_MAX) {
+      const ttl = await redis.ttl(lockKey);
+      return res.status(429).json({
+        success: false,
+        message: `Account locked due to too many failed attempts. Try again in ${Math.ceil(ttl / 60)} minutes.`,
+      });
+    }
+
     // Find doctor by email
-    const doctor = await Doctor.findOne({ email: email.toLowerCase().trim() });
-    if (!doctor) return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    const doctor = await Doctor.findOne({ email: emailKey });
+    if (!doctor) {
+      await redis.incr(lockKey); await redis.expire(lockKey, LOCKOUT_TTL);
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    }
 
     // Find linked user account
     const user = await User.findOne({ linkedDoctorId: doctor._id });
@@ -69,10 +98,23 @@ const doctorLogin = async (req, res) => {
     }
 
     const isMatch = await user.comparePassword(password);
-    if (!isMatch) return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    if (!isMatch) {
+      const newAttempts = await redis.incr(lockKey);
+      await redis.expire(lockKey, LOCKOUT_TTL);
+      const remaining = LOCKOUT_MAX - newAttempts;
+      if (remaining <= 0) {
+        logger.warn(`Doctor account locked: ${emailKey}`);
+        return res.status(429).json({ success: false, message: `Account locked for 30 minutes after too many failed attempts.` });
+      }
+      return res.status(401).json({ success: false, message: `Invalid email or password. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.` });
+    }
+
+    // Successful login — clear lockout counter
+    await redis.del(lockKey).catch(() => {});
 
     const token = generateToken(user._id, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
 
     // v2 arch: track last login for account activity
     User.findByIdAndUpdate(user._id, {
@@ -144,6 +186,7 @@ const setupPassword = async (req, res) => {
 
     const token = generateToken(user._id, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
+    await storeRefreshToken(user._id, refreshToken);
     return res.json({
       success: true,
       message: 'Password set successfully. You can now login.',
