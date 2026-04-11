@@ -2,18 +2,24 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { require2FA } = require('../controllers/twoFactorController');
-const { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail } = require('../controllers/adminController');
+const { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail, isAdmin } = require('../controllers/adminController');
 const { verifyDoctor, getAdminDoctors } = require('../controllers/doctorController');
 
-// All admin routes require auth + 2FA (when enabled)
-router.get('/stats', protect, require2FA, getAdminStats);
+// requireAdmin — role check only, no 2FA gate (safe for read-only overview)
+const requireAdmin = (req, res, next) => {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  next();
+};
+
+// Stats uses requireAdmin (no 2FA) so overview loads even before 2FA is set up
+router.get('/stats', protect, requireAdmin, getAdminStats);
+// All other admin routes keep require2FA
 router.get('/users', protect, require2FA, getUsers);
 router.get('/recent-activity', protect, require2FA, getRecentActivity);
 router.delete('/forum/:postId', protect, require2FA, deleteForumPost);
 router.get('/crisis-alerts', protect, require2FA, getCrisisAlerts);
 router.get('/doctors', protect, require2FA, getAdminDoctors);
 router.put('/doctors/:id/verify', protect, require2FA, verifyDoctor);
-// 3-layer verification endpoints
 router.get('/doctors/:id/verification', protect, require2FA, getDoctorVerificationDetail);
 router.put('/doctors/:id/verification-layer', protect, require2FA, updateDoctorVerificationLayer);
 
@@ -102,20 +108,56 @@ router.get('/crisis-spike', protect, require2FA, async (req, res) => {
   }
 });
 
+// ─── GET /api/admin/bookings/stats ───────────────────────────────────────────
+// Counts by status — used for overview summary card
+router.get('/bookings/stats', protect, requireAdmin, async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const counts = await Booking.aggregate([
+      { $match: { status: { $ne: 'draft' } } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]);
+    const stats = counts.reduce((acc, c) => { acc[c._id] = c.count; return acc; }, {});
+    const total = Object.values(stats).reduce((a, b) => (a as number) + (b as number), 0);
+    return res.json({ success: true, data: { stats, total } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // ─── GET /api/admin/bookings ──────────────────────────────────────────────────
-// Basic booking overview for admin — status filter, pagination
+// Booking overview — status filter, search by user/doctor name, pagination
 router.get('/bookings', protect, require2FA, async (req, res) => {
   try {
-    const { isAdmin } = require('../controllers/adminController');
     if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
 
     const Booking = require('../models/Booking');
-    const { status, page = 1 } = req.query;
+    const User = require('../models/User');
+    const Doctor = require('../models/Doctor');
+    const { status, page = 1, search } = req.query;
     const limit = 20;
+
+    // Build base filter
     const filter = {};
     if (status && status !== 'all') filter.status = status;
-    // Exclude drafts from admin view
-    if (!filter.status) filter.status = { $ne: 'draft' };
+    else filter.status = { $ne: 'draft' };
+
+    // Search by user displayName or doctor name
+    if (search) {
+      const [matchingUsers, matchingDoctors] = await Promise.all([
+        User.find({ displayName: { $regex: search, $options: 'i' } }).select('_id').lean(),
+        Doctor.find({ name: { $regex: search, $options: 'i' } }).select('_id').lean(),
+      ]);
+      const userIds = matchingUsers.map(u => u._id);
+      const doctorIds = matchingDoctors.map(d => d._id);
+      filter.$or = [
+        ...(userIds.length ? [{ userId: { $in: userIds } }] : []),
+        ...(doctorIds.length ? [{ doctorId: { $in: doctorIds } }] : []),
+      ];
+      if (!filter.$or.length) {
+        return res.json({ success: true, data: { bookings: [], total: 0, page: 1, totalPages: 0 } });
+      }
+    }
 
     const [bookings, total] = await Promise.all([
       Booking.find(filter)
@@ -128,7 +170,7 @@ router.get('/bookings', protect, require2FA, async (req, res) => {
       Booking.countDocuments(filter),
     ]);
 
-    return res.json({ success: true, data: { bookings, total, page: Number(page) } });
+    return res.json({ success: true, data: { bookings, total, page: Number(page), totalPages: Math.ceil(total / limit) } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

@@ -54,6 +54,10 @@ export default function AdminPage() {
   const [adminBookings, setAdminBookings] = useState<any[]>([]);
   const [adminBookingsTotal, setAdminBookingsTotal] = useState(0);
   const [adminBookingsFilter, setAdminBookingsFilter] = useState("all");
+  const [adminBookingsPage, setAdminBookingsPage] = useState(1);
+  const [adminBookingsTotalPages, setAdminBookingsTotalPages] = useState(1);
+  const [adminBookingsSearch, setAdminBookingsSearch] = useState("");
+  const [adminBookingStats, setAdminBookingStats] = useState<Record<string, number>>({});
   const [userSearch, setUserSearch] = useState("");
   const [userRisk, setUserRisk] = useState("");
   const [newCoupon, setNewCoupon] = useState({ code: "", discountType: "percent", discountValue: "10", maxUses: "100", description: "", expiresAt: "" });
@@ -77,34 +81,31 @@ export default function AdminPage() {
     if (tab === "crisis") loadCrisisAlerts();
     if (tab === "moderation") api.get("/admin/forum/moderation-queue?status=auto_hidden").then(r => setModerationPosts(r.data.data.posts || [])).catch(() => {});
     if (tab === "coupons") api.get("/coupons").then(r => setCoupons(r.data.data.coupons || [])).catch(() => {});
-    if (tab === "bookings") {
-      const params = adminBookingsFilter !== "all" ? `?status=${adminBookingsFilter}` : "";
-      api.get(`/admin/bookings${params}`).then(r => {
-        setAdminBookings(r.data.data.bookings || []);
-        setAdminBookingsTotal(r.data.data.total || 0);
-      }).catch(() => {});
-    }
+    if (tab === "bookings") { setAdminBookingsPage(1); loadAdminBookings(adminBookingsFilter, 1, adminBookingsSearch); }
     if (tab === "users") {
-      const params = new URLSearchParams();
-      if (userSearch) params.set("search", userSearch);
-      if (userRisk) params.set("risk", userRisk);
-      api.get(`/admin/users?${params}`).then(r => setUsers(r.data.data.users || [])).catch(() => {});
+      // Auto-load first page on tab switch
+      api.get("/admin/users").then(r => setUsers(r.data.data.users || [])).catch(() => {});
+    }
+    if (tab === "overview") {
+      // Fetch booking stats for overview summary card
+      api.get("/admin/bookings/stats").then(r => setAdminBookingStats(r.data.data.stats || {})).catch(() => {});
     }
   }, [tab]);
 
   const loadStats = async () => {
-    try { const res = await api.get("/admin/stats"); setStats(res.data.data); }
+    try {
+      const [statsRes] = await Promise.all([
+        api.get("/admin/stats"),
+        api.get("/admin/bookings/stats").then(r => setAdminBookingStats(r.data.data.stats || {})).catch(() => {}),
+      ]);
+      setStats(statsRes.data.data);
+    }
     catch (e: any) {
-      if (e?.response?.status === 403 && !e?.response?.data?.requires2FASetup) {
-        // Not an admin — redirect
+      if (e?.response?.status === 403) {
         router.push("/dashboard");
         return;
       }
-      if (e?.response?.data?.requires2FASetup) {
-        setError("2FA_REQUIRED");
-      } else {
-        setError(e?.response?.data?.message || "Failed to load stats");
-      }
+      setError(e?.response?.data?.message || "Failed to load stats");
     }
     finally { setLoading(false); }
   };
@@ -112,6 +113,18 @@ export default function AdminPage() {
   const loadPendingDoctors = async () => {
     try { const res = await api.get("/admin/doctors?status=pending"); setPendingDoctors(res.data.data.doctors || []); }
     catch { /* silent */ }
+  };
+
+  const loadAdminBookings = async (filter = adminBookingsFilter, page = adminBookingsPage, search = adminBookingsSearch) => {
+    const params = new URLSearchParams({ page: String(page) });
+    if (filter !== "all") params.set("status", filter);
+    if (search.trim()) params.set("search", search.trim());
+    try {
+      const res = await api.get(`/admin/bookings?${params}`);
+      setAdminBookings(res.data.data.bookings || []);
+      setAdminBookingsTotal(res.data.data.total || 0);
+      setAdminBookingsTotalPages(res.data.data.totalPages || 1);
+    } catch { /* silent */ }
   };
 
   const loadReports = async () => {
@@ -179,7 +192,7 @@ export default function AdminPage() {
             {error === "2FA_REQUIRED" ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-4" data-testid="admin-2fa-required">
                 <p className="text-sm text-amber-800 mb-2" style={{ fontWeight: 700 }}>Two-Factor Authentication Required</p>
-                <p className="text-xs text-amber-700 mb-3">Admin accounts must have 2FA enabled. Set it up in Settings to access the admin dashboard.</p>
+                <p className="text-xs text-amber-700 mb-3">This section requires 2FA. Set it up in Settings to access it.</p>
                 <a href="/settings" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs text-white hover:bg-amber-700 transition-colors" style={{ fontWeight: 700 }}>
                   Go to Settings → Enable 2FA
                 </a>
@@ -250,6 +263,27 @@ export default function AdminPage() {
                   ))}
                 </div>
 
+                {/* Booking status breakdown */}
+                {Object.keys(adminBookingStats).length > 0 && (
+                  <div className="card p-5" data-testid="admin-booking-stats-card">
+                    <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Booking Status Breakdown</p>
+                    <div className="flex flex-wrap gap-3">
+                      {[
+                        { key: "upcoming", label: "Upcoming", color: "bg-blue-50 border-blue-200 text-blue-700" },
+                        { key: "completed", label: "Completed", color: "bg-emerald-50 border-emerald-200 text-emerald-700" },
+                        { key: "cancelled", label: "Cancelled", color: "bg-red-50 border-red-200 text-red-600" },
+                        { key: "in_progress", label: "In Progress", color: "bg-amber-50 border-amber-200 text-amber-700" },
+                        { key: "no_show", label: "No Show", color: "bg-slate-50 border-slate-200 text-slate-500" },
+                      ].map(s => adminBookingStats[s.key] ? (
+                        <div key={s.key} className={`rounded-xl border px-4 py-3 text-center ${s.color}`}>
+                          <p className="text-2xl" style={{ fontWeight: 900 }}>{adminBookingStats[s.key]}</p>
+                          <p className="text-xs" style={{ fontWeight: 600 }}>{s.label}</p>
+                        </div>
+                      ) : null)}
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid gap-4 lg:grid-cols-2">
                   <div className="card p-5">
                     <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Risk Distribution</p>
@@ -316,22 +350,35 @@ export default function AdminPage() {
             {/* BOOKINGS OVERVIEW */}
             {tab === "bookings" && (
               <div className="space-y-4" data-testid="admin-bookings-panel">
+                {/* Search + filter row */}
+                <div className="flex flex-wrap gap-2 items-center">
+                  <input
+                    value={adminBookingsSearch}
+                    onChange={e => setAdminBookingsSearch(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") { setAdminBookingsPage(1); loadAdminBookings(adminBookingsFilter, 1, adminBookingsSearch); } }}
+                    placeholder="Search by user or doctor name..."
+                    className="flex-1 min-w-[180px] h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary"
+                  />
+                  <Button size="sm" onClick={() => { setAdminBookingsPage(1); loadAdminBookings(adminBookingsFilter, 1, adminBookingsSearch); }}
+                    className="h-9 rounded-xl px-4 text-xs gradient-brand border-0" style={{ fontWeight: 700 }}>
+                    Search
+                  </Button>
+                </div>
+
+                {/* Status filter chips */}
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <p className="text-xs text-slate-500">{adminBookingsTotal} total bookings</p>
+                  <p className="text-xs text-slate-500">{adminBookingsTotal} bookings · page {adminBookingsPage} of {adminBookingsTotalPages}</p>
                   <div className="flex gap-2 flex-wrap">
-                    {["all", "upcoming", "completed", "cancelled", "draft"].map(s => (
+                    {["all", "upcoming", "completed", "cancelled", "in_progress"].map(s => (
                       <button key={s} onClick={() => {
                         setAdminBookingsFilter(s);
-                        const params = s !== "all" ? `?status=${s}` : "";
-                        api.get(`/admin/bookings${params}`).then(r => {
-                          setAdminBookings(r.data.data.bookings || []);
-                          setAdminBookingsTotal(r.data.data.total || 0);
-                        }).catch(() => {});
+                        setAdminBookingsPage(1);
+                        loadAdminBookings(s, 1, adminBookingsSearch);
                       }}
                         className={`rounded-full px-3 py-1 text-xs capitalize transition-all ${adminBookingsFilter === s ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
                         style={{ fontWeight: adminBookingsFilter === s ? 700 : 500 }}
                         data-testid={`admin-bookings-filter-${s}`}>
-                        {s}
+                        {s.replace("_", " ")}
                       </button>
                     ))}
                   </div>
@@ -343,44 +390,63 @@ export default function AdminPage() {
                     <p className="text-sm text-slate-400">No bookings found.</p>
                   </div>
                 ) : (
-                  <div className="space-y-2" data-testid="admin-bookings-list">
-                    {adminBookings.map((b: any) => (
-                      <div key={b._id} className="card p-4 flex items-start justify-between gap-4" data-testid={`admin-booking-${b._id}`}>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>
-                              {b.userId?.displayName || "User"} → {b.doctorId?.name || "Doctor"}
-                            </p>
-                            <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${
-                              b.status === "upcoming" ? "bg-blue-50 border-blue-200 text-blue-700" :
-                              b.status === "completed" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
-                              b.status === "cancelled" ? "bg-red-50 border-red-200 text-red-600" :
-                              b.status === "draft" ? "bg-slate-50 border-slate-200 text-slate-500" :
-                              "bg-amber-50 border-amber-200 text-amber-700"
-                            }`} style={{ fontWeight: 600 }}>
-                              {b.status}
-                            </span>
-                            <span className={`rounded-full border px-2 py-0.5 text-[10px] ${
-                              b.paymentStatus === "paid" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
-                              b.paymentStatus === "pending" ? "bg-amber-50 border-amber-200 text-amber-700" :
-                              "bg-red-50 border-red-200 text-red-600"
-                            }`} style={{ fontWeight: 600 }}>
-                              {b.paymentStatus}
-                            </span>
+                  <>
+                    <div className="space-y-2" data-testid="admin-bookings-list">
+                      {adminBookings.map((b: any) => (
+                        <div key={b._id} className="card p-4 flex items-start justify-between gap-4" data-testid={`admin-booking-${b._id}`}>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>
+                                {b.userId?.displayName || "User"} → {b.doctorId?.name || "Doctor"}
+                              </p>
+                              <span className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${
+                                b.status === "upcoming" ? "bg-blue-50 border-blue-200 text-blue-700" :
+                                b.status === "completed" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
+                                b.status === "cancelled" ? "bg-red-50 border-red-200 text-red-600" :
+                                b.status === "in_progress" ? "bg-amber-50 border-amber-200 text-amber-700" :
+                                "bg-slate-50 border-slate-200 text-slate-500"
+                              }`} style={{ fontWeight: 600 }}>
+                                {b.status.replace("_", " ")}
+                              </span>
+                              <span className={`rounded-full border px-2 py-0.5 text-[10px] ${
+                                b.paymentStatus === "paid" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
+                                b.paymentStatus === "pending" ? "bg-amber-50 border-amber-200 text-amber-700" :
+                                "bg-red-50 border-red-200 text-red-600"
+                              }`} style={{ fontWeight: 600 }}>
+                                {b.paymentStatus}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-3 text-[10px] text-slate-400">
+                              <span>{b.date} at {b.time}</span>
+                              <span>·</span>
+                              <span>{b.duration}min · {b.mode}</span>
+                              <span>·</span>
+                              <span className="text-slate-700" style={{ fontWeight: 600 }}>₹{b.amount}</span>
+                              {b.invoiceId && <><span>·</span><span className="font-mono">{b.invoiceId}</span></>}
+                            </div>
                           </div>
-                          <div className="flex flex-wrap gap-3 text-[10px] text-slate-400">
-                            <span>{b.date} at {b.time}</span>
-                            <span>·</span>
-                            <span>{b.duration}min · {b.mode}</span>
-                            <span>·</span>
-                            <span className="text-slate-700" style={{ fontWeight: 600 }}>₹{b.amount}</span>
-                            {b.invoiceId && <><span>·</span><span className="font-mono">{b.invoiceId}</span></>}
-                          </div>
+                          <p className="text-[10px] text-slate-400 shrink-0">{new Date(b.createdAt).toLocaleDateString("en-IN")}</p>
                         </div>
-                        <p className="text-[10px] text-slate-400 shrink-0">{new Date(b.createdAt).toLocaleDateString("en-IN")}</p>
+                      ))}
+                    </div>
+
+                    {/* Pagination */}
+                    {adminBookingsTotalPages > 1 && (
+                      <div className="flex items-center justify-center gap-2" data-testid="admin-bookings-pagination">
+                        <Button variant="outline" size="sm" disabled={adminBookingsPage <= 1}
+                          onClick={() => { const p = adminBookingsPage - 1; setAdminBookingsPage(p); loadAdminBookings(adminBookingsFilter, p, adminBookingsSearch); }}
+                          className="h-8 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                          Previous
+                        </Button>
+                        <span className="text-xs text-slate-500">Page {adminBookingsPage} of {adminBookingsTotalPages}</span>
+                        <Button variant="outline" size="sm" disabled={adminBookingsPage >= adminBookingsTotalPages}
+                          onClick={() => { const p = adminBookingsPage + 1; setAdminBookingsPage(p); loadAdminBookings(adminBookingsFilter, p, adminBookingsSearch); }}
+                          className="h-8 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                          Next
+                        </Button>
                       </div>
-                    ))}
-                  </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -634,9 +700,23 @@ export default function AdminPage() {
               <div className="space-y-4">
                 <div className="flex gap-2">
                   <input value={userSearch} onChange={e => setUserSearch(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === "Enter") {
+                        const params = new URLSearchParams();
+                        if (userSearch) params.set("search", userSearch);
+                        if (userRisk) params.set("risk", userRisk);
+                        api.get(`/admin/users?${params}`).then(r => setUsers(r.data.data.users || [])).catch(() => {});
+                      }
+                    }}
                     placeholder="Search by username..."
                     className="flex-1 h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary" />
-                  <select value={userRisk} onChange={e => setUserRisk(e.target.value)}
+                  <select value={userRisk} onChange={e => {
+                    setUserRisk(e.target.value);
+                    const params = new URLSearchParams();
+                    if (userSearch) params.set("search", userSearch);
+                    if (e.target.value) params.set("risk", e.target.value);
+                    api.get(`/admin/users?${params}`).then(r => setUsers(r.data.data.users || [])).catch(() => {});
+                  }}
                     className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
                     <option value="">All Risk Levels</option>
                     <option value="low">Low</option>
@@ -657,7 +737,7 @@ export default function AdminPage() {
                 {users.length === 0 ? (
                   <div className="card p-10 text-center">
                     <Users className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                    <p className="text-sm text-slate-400">No users found. Use search to find users.</p>
+                    <p className="text-sm text-slate-400">No users found.</p>
                   </div>
                 ) : (
                   <div className="space-y-2" data-testid="admin-users-list">
