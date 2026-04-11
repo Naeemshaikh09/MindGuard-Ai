@@ -97,7 +97,7 @@ async function runBackup() {
 // Add backup cron to cronJobs if called as module
 // NOTE: Scheduling is now handled by worker/jobs/backupJob.js + worker/scheduler.js
 // scheduleBackup is kept here only for backward compatibility but should not be used.
-function scheduleBackup(cron) {
+function scheduleBackup(_cron) {
   logger.warn('scheduleBackup() is deprecated. Use worker/scheduler.js instead.');
 }
 
