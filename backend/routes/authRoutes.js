@@ -42,11 +42,20 @@ const resetLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
+// Refresh token: 20 per IP per 15 min — prevents token refresh abuse
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => ipKeyGenerator(req),
+  message: { success: false, message: 'Too many token refresh attempts. Please wait.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
 // ─── Routes ───────────────────────────────────────────────────────────────────
 router.post('/register', registerLimiter, authController.register);
 router.post('/login', loginLimiter, authController.login);
 router.post('/google', authController.googleAuth);
-router.post('/refresh', authController.refreshToken);
+router.post('/refresh', refreshLimiter, authController.refreshToken);
 router.post('/logout', protect, authController.logout);
 router.get('/me', protect, authController.getMe);
 router.put('/profile', protect, authController.updateProfile);

@@ -45,7 +45,6 @@ const register = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Display name and password are required',
-        receivedBody: body,
       });
     }
 

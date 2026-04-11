@@ -10,6 +10,8 @@ const REQUIRED_IN_PRODUCTION = [
   'JWT_REFRESH_SECRET',
   'ENCRYPTION_KEY',
   'FRONTEND_URL',
+  'GEMINI_API_KEY',
+  'ALERT_EMAIL',
 ];
 
 // Warn if these look like placeholder/dev values in production

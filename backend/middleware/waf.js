@@ -120,6 +120,12 @@ setInterval(() => {
       ipRegistrationCounts.delete(ip);
     }
   }
+  // Cleanup stale payment failure entries (older than 1 hour)
+  for (const [key, data] of paymentFailureCounts.entries()) {
+    if (now - (data.lastAttempt || 0) > 60 * 60 * 1000) {
+      paymentFailureCounts.delete(key);
+    }
+  }
 }, 5 * 60 * 1000);
 
 module.exports = wafMiddleware;

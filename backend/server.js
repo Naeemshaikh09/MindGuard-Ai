@@ -4,6 +4,11 @@ require('dotenv').config(); // MUST be first
 const { validateEnv } = require('./utils/validateEnv');
 validateEnv();
 
+// ─── HTTPS redirect — production only ────────────────────────────────────────
+// Must be applied before any route handlers. Handles reverse-proxy forwarding.
+// Note: Railway/Render/Heroku set X-Forwarded-Proto; trust proxy must be enabled.
+
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -22,6 +27,22 @@ connectDB();
 
 const app = express();
 const server = require('http').createServer(app);
+
+// Trust reverse proxy (Railway, Render, Heroku, Nginx) — required for req.secure and req.ip
+app.set('trust proxy', 1);
+
+// HTTPS redirect — production only
+if (process.env.NODE_ENV === 'production') {
+  app.use((req, res, next) => {
+    if (!req.secure && req.headers['x-forwarded-proto'] !== 'https') {
+      return res.redirect(301, `https://${req.get('host')}${req.url}`);
+    }
+    next();
+  });
+}
+
+// Request timeout — 30s to prevent slowloris / hung connections
+server.setTimeout(30000);
 
 // Initialize Socket.io
 initSocket(server);

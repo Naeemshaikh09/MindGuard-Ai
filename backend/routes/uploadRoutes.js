@@ -34,6 +34,14 @@ router.post(
       const doctor = await Doctor.findById(doctorId);
       if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
+      // Authorization: only the linked user or an admin can upload documents for this doctor
+      const isAdmin = req.user.role === 'admin';
+      const isLinkedDoctor = req.user.role === 'doctor' &&
+        req.user.linkedDoctorId?.toString() === doctorId.toString();
+      if (!isAdmin && !isLinkedDoctor) {
+        return res.status(403).json({ success: false, message: 'Not authorized to upload documents for this doctor' });
+      }
+
       const files = req.files || {};
       const updates = {};
 
