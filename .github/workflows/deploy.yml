@@ -41,7 +41,7 @@ jobs:
           NEXT_PUBLIC_ADMIN_USERNAME: ${{ secrets.NEXT_PUBLIC_ADMIN_USERNAME || 'admin' }}
           NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '' }}
 
-  # ─── Backend: Syntax check ─────────────────────────────────────────────────
+  # ─── Backend: Syntax check + env validation ────────────────────────────────
   backend:
     name: Backend Check
     runs-on: ubuntu-latest
@@ -79,5 +79,35 @@ jobs:
           "
         env:
           NODE_ENV: test
-          JWT_SECRET: test_secret_for_ci_only
+          JWT_SECRET: test_secret_for_ci_only_min_32_chars_padding
+          JWT_REFRESH_SECRET: test_refresh_secret_for_ci_only_min_32_chars
           MONGODB_URI: ''
+          ENCRYPTION_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          FRONTEND_URL: 'http://localhost:3000'
+
+      - name: Validate env example is complete
+        run: |
+          node -e "
+          const fs = require('fs');
+          const example = fs.readFileSync('.env.example', 'utf8');
+          const required = ['MONGODB_URI','JWT_SECRET','JWT_REFRESH_SECRET','ENCRYPTION_KEY','FRONTEND_URL','PORT','NODE_ENV'];
+          const missing = required.filter(k => !example.includes(k));
+          if (missing.length > 0) {
+            console.error('Missing from .env.example:', missing.join(', '));
+            process.exit(1);
+          }
+          console.log('.env.example contains all required keys');
+          "
+
+  # ─── Docker smoke build (backend only — fast check) ───────────────────────
+  docker-build:
+    name: Docker Build Check
+    runs-on: ubuntu-latest
+    needs: [backend]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend Docker image
+        run: docker build -t mindguard-api:ci ./backend
+        working-directory: mindguard-ai

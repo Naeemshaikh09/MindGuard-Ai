@@ -45,6 +45,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Standalone output enables minimal Docker image (copies only required files)
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   // Skip type checking and linting during dev builds for speed
   typescript: { ignoreBuildErrors: false },
   eslint: { ignoreDuringBuilds: false },

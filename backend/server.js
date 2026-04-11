@@ -1,5 +1,9 @@
 require('dotenv').config(); // MUST be first
 
+// Validate environment before anything else
+const { validateEnv } = require('./utils/validateEnv');
+validateEnv();
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -124,14 +128,20 @@ app.use('/api/care-path', require('./routes/carePathRoutes'));
 app.use('/api/programs', require('./routes/recoveryRoutes'));
 app.use('/whatsapp', require('./routes/whatsappRoutes'));
 
-// Health
+// Health — used by load balancers, uptime monitors, and deployment readiness checks
+const DB_STATES = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
 app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    message: 'MindGuard AI Backend is running! 🧠💙',
-    dbState: mongoose.connection.readyState,
+  const dbState = mongoose.connection.readyState;
+  const dbStatus = DB_STATES[dbState] || 'unknown';
+  const isReady = dbState === 1;
+  res.status(isReady ? 200 : 503).json({
+    status: isReady ? 'ok' : 'degraded',
+    service: 'mindguard-api',
+    env: process.env.NODE_ENV || 'development',
+    db: dbStatus,
     timestamp: new Date().toISOString(),
-    traceId: req.traceId || null,
+    uptime: Math.floor(process.uptime()),
+    ...(req.traceId && { traceId: req.traceId }),
   });
 });
 
@@ -169,4 +179,22 @@ process.on('SIGINT', async () => {
   logger.info('Shutting down server...');
   await disconnectDB();
   server.close(() => process.exit(0));
+});
+
+process.on('SIGTERM', async () => {
+  logger.info('Server received SIGTERM, shutting down...');
+  await disconnectDB();
+  server.close(() => process.exit(0));
+});
+
+// Catch unhandled promise rejections — log and exit so the process manager can restart
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled rejection: ' + (reason?.message || reason));
+  // In production, exit so the process manager (PM2/Heroku/Railway) restarts cleanly
+  if (process.env.NODE_ENV === 'production') process.exit(1);
+});
+
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught exception: ' + err.message);
+  process.exit(1);
 });

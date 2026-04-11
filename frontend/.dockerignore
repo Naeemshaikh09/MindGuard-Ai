@@ -1,0 +1,13 @@
+.env
+.env.*
+node_modules
+npm-debug.log*
+.next
+out
+.git
+.gitignore
+README.md
+Dockerfile
+tests/
+*.spec.ts
+*.test.ts
