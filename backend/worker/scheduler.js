@@ -57,4 +57,19 @@ function startScheduler() {
   logger.info('All jobs scheduled. Worker is running.');
 }
 
-module.exports = { startScheduler };
+// All registered job names — used by /api/admin/worker-status to query Redis heartbeats
+const JOB_NAMES = [
+  'sessionReminder',
+  'welcomeEmail',
+  'forumAIScreening',
+  'subscriptionExpiry',
+  'relapseDetection',
+  'weeklyReport',
+  'followUpReminder',
+  'aiCheckIn',
+  'backup',
+  'dataRetention',
+  'monthlyReconciliation',
+];
+
+module.exports = { startScheduler, JOB_NAMES };

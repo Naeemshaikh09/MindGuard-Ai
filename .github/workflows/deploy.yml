@@ -65,7 +65,7 @@ jobs:
       - name: Check all files load
         run: |
           node -e "
-          const dirs=['controllers','routes','middleware','utils','models'];
+          const dirs=['controllers','routes','middleware','utils','models','worker','worker/jobs'];
           let ok=0,err=0;
           dirs.forEach(d=>{
             try{require('fs').readdirSync('./'+d).forEach(f=>{

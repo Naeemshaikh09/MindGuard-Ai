@@ -176,4 +176,17 @@ router.get('/bookings', protect, require2FA, async (req, res) => {
   }
 });
 
+// ─── GET /api/admin/worker-status ────────────────────────────────────────────
+// Returns last-run timestamp and status for each background job (reads Redis heartbeats)
+router.get('/worker-status', protect, requireAdmin, async (req, res) => {
+  try {
+    const { getJobStatuses } = require('../worker/jobRunner');
+    const { JOB_NAMES } = require('../worker/scheduler');
+    const statuses = await getJobStatuses(JOB_NAMES);
+    return res.json({ success: true, data: { jobs: statuses, workerEnabled: process.env.WORKER_ENABLED !== 'false' } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;

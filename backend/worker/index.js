@@ -1,8 +1,15 @@
 // worker/index.js — standalone worker process entry point
 // Run independently: node worker/index.js
 // Or via npm: npm run worker
+// Set WORKER_ENABLED=false to disable all background jobs (e.g. staging env)
 
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+
+if (process.env.WORKER_ENABLED === 'false') {
+  const logger = require('./logger');
+  logger.warn('Worker disabled via WORKER_ENABLED=false. Exiting.');
+  process.exit(0);
+}
 
 const { connectDB, disconnectDB } = require('../config/db');
 const { ensureIndexes } = require('../utils/ensureIndexes');
