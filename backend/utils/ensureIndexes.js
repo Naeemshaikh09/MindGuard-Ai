@@ -16,6 +16,7 @@ async function ensureIndexes() {
     const models = [
       require('../models/User'),
       require('../models/Doctor'),
+      require('../models/DoctorVerificationEvent'),
       require('../models/Booking'),
       require('../models/ChatMessage'),
       require('../models/ChatSession'),

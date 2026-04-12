@@ -948,18 +948,18 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
                     <p className="text-xs text-slate-700 mb-2" style={{ fontWeight: 700 }}>Uploaded Documents</p>
                     <div className="flex flex-wrap gap-2">
                       {[
-                        { label: "Degree Certificate", url: doc.documents.degreeCertificate },
-                        { label: "Registration Proof", url: doc.documents.registrationProof },
-                        { label: "Government ID", url: doc.documents.governmentId },
-                        { label: "PAN Card", url: doc.documents.panCard },
+                        { label: "Degree Certificate", field: "degreeCertificate", url: doc.documents.degreeCertificate },
+                        { label: "Registration Proof", field: "registrationProof", url: doc.documents.registrationProof },
+                        { label: "Government ID", field: "governmentId", url: doc.documents.governmentId },
+                        { label: "PAN Card", field: "panCard", url: doc.documents.panCard },
                       ].map(d => (
-                        <a key={d.label} href={d.url || "#"} target="_blank" rel="noopener noreferrer"
-                          className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[10px] transition-colors ${d.url ? "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10" : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"}`}
-                          style={{ fontWeight: 600 }}
-                          onClick={e => { if (!d.url) e.preventDefault(); }}>
-                          <FileText className="h-3 w-3" /> {d.label}
-                          {!d.url && " (not uploaded)"}
-                        </a>
+                        <SignedDocButton
+                          key={d.field}
+                          label={d.label}
+                          fieldName={d.field}
+                          doctorId={doc._id}
+                          hasDoc={!!d.url}
+                        />
                       ))}
                     </div>
                   </div>
@@ -970,6 +970,7 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
                   title="Layer 1 — Identity Verification"
                   icon={<Shield className="h-4 w-4 text-blue-500" />}
                   status={idStatus}
+                  layerKey="identity"
                   checks={[
                     { label: "Aadhaar / Govt ID submitted", done: doc.identityVerification?.aadhaarSubmitted },
                     { label: "PAN submitted", done: doc.identityVerification?.panSubmitted },
@@ -988,6 +989,7 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
                   title="Layer 2 — Credential Verification"
                   icon={<Award className="h-4 w-4 text-violet-500" />}
                   status={credStatus}
+                  layerKey="credential"
                   checks={[
                     { label: "Degree certificate verified", done: doc.credentialVerification?.degreeVerified },
                     { label: "Registration number verified", done: doc.credentialVerification?.registrationVerified },
@@ -1023,13 +1025,15 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
                     <Button size="sm"
                       disabled={idStatus !== "verified" || credStatus !== "verified" || saving === `${doc._id}_platform`}
                       onClick={() => updateLayer(doc._id, "platform", "verified")}
-                      className="h-8 rounded-xl px-4 text-xs bg-emerald-500 hover:bg-emerald-600 text-white border-0 disabled:opacity-40" style={{ fontWeight: 700 }}>
+                      className="h-8 rounded-xl px-4 text-xs bg-emerald-500 hover:bg-emerald-600 text-white border-0 disabled:opacity-40" style={{ fontWeight: 700 }}
+                      data-testid="verification-layer-3-approve">
                       {saving === `${doc._id}_platform` ? "Approving..." : "✓ Approve & Go Live"}
                     </Button>
                     <Button size="sm" variant="outline"
                       disabled={saving === `${doc._id}_platform`}
                       onClick={() => updateLayer(doc._id, "platform", "rejected")}
-                      className="h-8 rounded-xl px-4 text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                      className="h-8 rounded-xl px-4 text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}
+                      data-testid="verification-layer-3-reject">
                       Reject
                     </Button>
                     <Button size="sm" variant="outline"
@@ -1046,7 +1050,8 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
                         } catch (e: any) { toast.error(e?.response?.data?.message || "Failed"); }
                         finally { setSaving(null); }
                       }}
-                      className="h-8 rounded-xl px-4 text-xs border-amber-200 text-amber-600 hover:bg-amber-50" style={{ fontWeight: 600 }}>
+                      className="h-8 rounded-xl px-4 text-xs border-amber-200 text-amber-600 hover:bg-amber-50" style={{ fontWeight: 600 }}
+                      data-testid="verification-layer-3-request-correction">
                       Request Correction
                     </Button>
                   </div>
@@ -1063,10 +1068,50 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
   );
 }
 
+// ─── SignedDocButton — fetches a 15-min signed URL on demand ─────────────────
+// Never stores or displays raw Cloudinary URLs. Spec: tasks.md 9.2
+function SignedDocButton({ label, fieldName, doctorId, hasDoc }: {
+  label: string; fieldName: string; doctorId: string; hasDoc: boolean;
+}) {
+  const [loading, setLoading] = useState(false);
+
+  const openDoc = async () => {
+    if (!hasDoc) return;
+    setLoading(true);
+    try {
+      const res = await api.get(`/admin/doctors/${doctorId}/documents/${fieldName}`);
+      const { signedUrl } = res.data.data;
+      window.open(signedUrl, '_blank', 'noopener,noreferrer');
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Failed to load document. Please retry.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <button
+      onClick={openDoc}
+      disabled={!hasDoc || loading}
+      className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[10px] transition-colors ${
+        hasDoc
+          ? "border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 cursor-pointer"
+          : "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+      }`}
+      style={{ fontWeight: 600 }}
+      data-testid={`doc-view-${fieldName}`}
+    >
+      <FileText className="h-3 w-3" />
+      {loading ? "Loading..." : label}
+      {!hasDoc && " (not uploaded)"}
+    </button>
+  );
+}
+
 function VerificationLayerCard({
-  title, icon, status, checks, notes, onNotesChange, onVerify, onReject, saving,
+  title, icon, status, layerKey, checks, notes, onNotesChange, onVerify, onReject, saving,
 }: {
-  title: string; icon: React.ReactNode; status: string;
+  title: string; icon: React.ReactNode; status: string; layerKey: string;
   checks: { label: string; done?: boolean }[];
   notes: string; onNotesChange: (v: string) => void;
   onVerify: () => void; onReject: () => void; saving: boolean;
@@ -1105,11 +1150,13 @@ function VerificationLayerCard({
       />
       <div className="flex gap-2">
         <Button size="sm" disabled={saving} onClick={onVerify}
-          className="h-7 rounded-lg px-3 text-[10px] bg-emerald-500 hover:bg-emerald-600 text-white border-0" style={{ fontWeight: 700 }}>
+          className="h-7 rounded-lg px-3 text-[10px] bg-emerald-500 hover:bg-emerald-600 text-white border-0" style={{ fontWeight: 700 }}
+          data-testid={`verification-layer-${layerKey}-approve`}>
           {saving ? "..." : "✓ Verify"}
         </Button>
         <Button size="sm" variant="outline" disabled={saving} onClick={onReject}
-          className="h-7 rounded-lg px-3 text-[10px] border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+          className="h-7 rounded-lg px-3 text-[10px] border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}
+          data-testid={`verification-layer-${layerKey}-reject`}>
           ✕ Reject
         </Button>
       </div>

@@ -144,7 +144,7 @@ const requireVerifiedDoctor = async (req, res, next) => {
   }
 };
 
-module.exports = { protect, requireRole, requireVerifiedDoctor, requireAdminReauth };
+module.exports = { protect, requireRole, requireVerifiedDoctor, requireAdminReauth, requireAdminRole };
 
 // ─── requireAdminReauth ───────────────────────────────────────────────────────
 // For sensitive admin actions (doctor approval, bulk export, payout approval).
@@ -212,4 +212,42 @@ async function requireAdminReauth(req, res, next) {
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
+}
+
+// ─── requireAdminRole ─────────────────────────────────────────────────────────
+// Role-based access control for admin console endpoints.
+// Spec: admin-console/design.md — requireAdminRole middleware
+// Backward compat: 'admin' → 'super_admin', 'developer' → 'developer_ops'
+//
+// Usage: requireAdminRole(['verification_admin', 'super_admin'])
+// super_admin always passes regardless of allowedRoles list.
+function requireAdminRole(allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ success: false, message: 'Not authenticated' });
+    }
+
+    const raw = req.user.role;
+    // Normalize legacy roles for backward compatibility
+    const role = raw === 'admin' ? 'super_admin'
+      : raw === 'developer' ? 'developer_ops'
+      : raw;
+
+    // super_admin bypasses all role checks
+    if (role === 'super_admin') {
+      req.adminRole = role;
+      return next();
+    }
+
+    if (!allowedRoles.includes(role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted. You do not have permission for this section.',
+        // Never reveal what the restricted data contains (spec: admin-console/design.md)
+      });
+    }
+
+    req.adminRole = role;
+    next();
+  };
 }

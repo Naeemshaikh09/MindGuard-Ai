@@ -6,6 +6,7 @@ const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const Doctor = require('../models/Doctor');
 const AuditLog = require('../models/AuditLog');
+const DoctorVerificationEvent = require('../models/DoctorVerificationEvent');
 const { logAdminAction } = require('../middleware/securityLogger');
 
 // ─── Email helper (non-blocking) ─────────────────────────────────────────────
@@ -20,6 +21,33 @@ async function sendDoctorEmail(to, subject, html) {
     });
     await transporter.sendMail({ from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`, to, subject, html });
   } catch { /* non-blocking */ }
+}
+
+// ─── Verification event helper ────────────────────────────────────────────────
+// Writes to BOTH the embedded verificationHistory array (backward compat) AND
+// the separate DoctorVerificationEvent collection (unbounded growth protection).
+// Spec: admin-console/design.md — DoctorVerificationEvent Model
+async function recordVerificationEvent(doctor, { layer, fromStatus, toStatus, adminId, adminDisplayName, notes, ipAddress }) {
+  // 1. Append to embedded array (backward compat — existing queries still work)
+  doctor.verificationHistory.push({
+    status: toStatus,
+    adminId,
+    timestamp: new Date(),
+    notes: notes || `${layer} → ${toStatus}`,
+  });
+
+  // 2. Write to separate collection (non-blocking — don't fail the main action if this fails)
+  DoctorVerificationEvent.create({
+    doctorId: doctor._id,
+    layer,
+    fromStatus: fromStatus || '',
+    toStatus,
+    adminId,
+    adminDisplayName: adminDisplayName || '',
+    notes: notes || '',
+    ipAddress: ipAddress || '',
+    timestamp: new Date(),
+  }).catch(() => {});
 }
 
 // Admin check — uses role field (preferred) with displayName fallback
@@ -347,11 +375,14 @@ async function approveLayer1(req, res) {
     if (doctor.verificationStatus === 'pending') {
       doctor.verificationStatus = 'under_review';
     }
-    doctor.verificationHistory.push({
-      status: doctor.verificationStatus,
+    await recordVerificationEvent(doctor, {
+      layer: 'identity',
+      fromStatus: 'pending',
+      toStatus: doctor.verificationStatus,
       adminId: req.user._id,
-      timestamp: new Date(),
+      adminDisplayName: req.user.displayName || '',
       notes: notes || 'Layer 1 (Identity) approved.',
+      ipAddress: req.ip,
     });
     await doctor.save();
 
@@ -393,11 +424,14 @@ async function approveLayer2(req, res) {
 
     doctor.credentialVerification.credentialStatus = 'verified';
     doctor.credentialVerification.credentialNotes = notes;
-    doctor.verificationHistory.push({
-      status: doctor.verificationStatus,
+    await recordVerificationEvent(doctor, {
+      layer: 'credential',
+      fromStatus: 'pending',
+      toStatus: doctor.verificationStatus,
       adminId: req.user._id,
-      timestamp: new Date(),
+      adminDisplayName: req.user.displayName || '',
       notes: notes || 'Layer 2 (Credentials) approved.',
+      ipAddress: req.ip,
     });
     await doctor.save();
 
@@ -446,11 +480,14 @@ async function approveDoctor(req, res) {
     doctor.platformApproval.adminReviewed = true;
     doctor.platformApproval.approvedBy = req.user._id.toString();
     doctor.platformApproval.approvalNotes = notes;
-    doctor.verificationHistory.push({
-      status: 'approved',
+    await recordVerificationEvent(doctor, {
+      layer: 'platform',
+      fromStatus: 'under_review',
+      toStatus: 'approved',
       adminId: req.user._id,
-      timestamp: new Date(),
+      adminDisplayName: req.user.displayName || '',
       notes: notes || 'All 3 layers verified. Doctor approved.',
+      ipAddress: req.ip,
     });
     await doctor.save();
 
@@ -498,11 +535,14 @@ async function rejectDoctor(req, res) {
     doctor.verificationStatus = 'rejected';
     doctor.isVerified = false;
     doctor.verificationNotes = reason;
-    doctor.verificationHistory.push({
-      status: 'rejected',
+    await recordVerificationEvent(doctor, {
+      layer: 'overall',
+      fromStatus: doctor.verificationStatus,
+      toStatus: 'rejected',
       adminId: req.user._id,
-      timestamp: new Date(),
+      adminDisplayName: req.user.displayName || '',
       notes: reason,
+      ipAddress: req.ip,
     });
     await doctor.save();
 
@@ -543,11 +583,14 @@ async function requestCorrection(req, res) {
 
     doctor.verificationStatus = 'needs_correction';
     doctor.verificationNotes = correctionRequest;
-    doctor.verificationHistory.push({
-      status: 'needs_correction',
+    await recordVerificationEvent(doctor, {
+      layer: 'overall',
+      fromStatus: doctor.verificationStatus,
+      toStatus: 'needs_correction',
       adminId: req.user._id,
-      timestamp: new Date(),
+      adminDisplayName: req.user.displayName || '',
       notes: correctionRequest,
+      ipAddress: req.ip,
     });
     await doctor.save();
 
