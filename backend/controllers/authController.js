@@ -173,6 +173,15 @@ const login = async (req, res) => {
       });
     }
 
+    // Block suspended accounts from logging in (spec Req 4.6)
+    if (user.isSuspended) {
+      logAuthFailure(req, 'account_suspended');
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been suspended. Please contact support.',
+      });
+    }
+
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);

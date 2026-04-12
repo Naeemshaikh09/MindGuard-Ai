@@ -161,6 +161,11 @@ const userSchema = new mongoose.Schema(
     lastLoginAt: { type: Date },
     lastLoginDevice: { type: String }, // user-agent hash
     lastLoginIP: { type: String },
+    // Admin console: account suspension and inactivity deactivation (spec Req 4.6, 1.10)
+    isSuspended: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
+    // Admin console: forum ban (spec Req 6.4)
+    forumBannedUntil: { type: Date, default: null },
     // v2 arch: feature flags (runtime, no redeploy needed)
     featureFlags: {
       voiceAssistant: { type: Boolean, default: false },

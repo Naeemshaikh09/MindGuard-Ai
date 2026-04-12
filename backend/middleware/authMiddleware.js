@@ -28,6 +28,14 @@ const protect = async (req, res, next) => {
       });
     }
 
+    // Block suspended accounts (spec Req 4.6)
+    if (req.user.isSuspended) {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been suspended.',
+      });
+    }
+
     // tokenVersion check — invalidates tokens after logout/password-change
     if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== (req.user.tokenVersion || 0)) {
       try {

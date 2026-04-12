@@ -33,8 +33,9 @@ export default function AdminNotificationTray() {
     if (!token) return;
 
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-    // SSE doesn't support custom headers — pass token as query param (backend should validate)
-    const url = `${apiBase}/admin/alerts/stream`;
+    // EventSource doesn't support Authorization headers — token passed as query param
+    // Backend validates it via JWT on the SSE route
+    const url = `${apiBase}/admin/alerts/stream?token=${encodeURIComponent(token)}`;
 
     try {
       const es = new EventSource(url);

@@ -28,7 +28,6 @@ const requireAdmin = (req, res, next) => {
 // Stats uses requireAdmin (no 2FA) so overview loads even before 2FA is set up
 router.get('/stats', protect, requireAdmin, getAdminStats);
 // Standard admin routes — require 2FA token in header
-router.get('/users', protect, require2FA, getUsers);
 router.get('/recent-activity', protect, require2FA, getRecentActivity);
 router.delete('/forum/:postId', protect, require2FA, deleteForumPost);
 router.get('/crisis-alerts', protect, require2FA, getCrisisAlerts);
@@ -278,7 +277,7 @@ router.get('/worker-status', protect, requireAdmin, async (req, res) => {
 // ─── User Management Routes ───────────────────────────────────────────────────
 // Spec: admin-console/requirements.md — Requirement 4
 // MUST be registered BEFORE /:id routes to avoid conflicts
-router.get('/users', protect, require2FA, getUsers);
+router.get('/users', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getUsers);
 router.get('/users/:id', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getUserAdminProfile);
 router.post('/users/:id/suspend', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), requireAdminReauth, suspendUser);
 router.post('/users/:id/unsuspend', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), requireAdminReauth, unsuspendUser);
@@ -329,22 +328,42 @@ router.get('/audit', protect, require2FA, requireAdminRole(['super_admin']), asy
 
 // ─── SSE Alert Stream ─────────────────────────────────────────────────────────
 // Spec: admin-console/requirements.md — Requirement 2.4, 13.8
-// Spec: admin-console/design.md — SSE alert stream
-router.get('/alerts/stream', protect, requireAdmin, (req, res) => {
+// EventSource doesn't support custom headers — token validated from query param
+router.get('/alerts/stream', async (req, res) => {
   const { registerClient, removeClient } = require('../utils/adminAlertStream');
+  const jwt = require('jsonwebtoken');
+  const User = require('../models/User');
+
+  // Validate token from query param (EventSource can't send Authorization header)
+  const token = req.query.token;
+  if (!token) return res.status(401).json({ success: false, message: 'Token required' });
+
+  let user;
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    user = await User.findById(decoded.id).select('role twoFactorEnabled lastActiveAt tokenVersion');
+    if (!user) return res.status(401).end();
+    // tokenVersion check
+    if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== (user.tokenVersion || 0)) {
+      return res.status(401).end();
+    }
+    const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
+    if (!ADMIN_ROLES.has(user.role)) return res.status(403).end();
+  } catch {
+    return res.status(401).end();
+  }
+
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
+  res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
-  // Send initial heartbeat
   res.write(`data: ${JSON.stringify({ type: 'connected', message: 'Admin alert stream connected' })}\n\n`);
 
-  const adminId = req.user._id.toString();
+  const adminId = user._id.toString();
   registerClient(adminId, res);
 
-  // Heartbeat every 30s to keep connection alive
   const heartbeat = setInterval(() => {
     try { res.write(': heartbeat\n\n'); } catch { clearInterval(heartbeat); }
   }, 30000);
@@ -353,29 +372,6 @@ router.get('/alerts/stream', protect, requireAdmin, (req, res) => {
     clearInterval(heartbeat);
     removeClient(adminId);
   });
-});
-
-// ─── Audit Log Routes ─────────────────────────────────────────────────────────
-// Spec: admin-console/requirements.md — Requirement 11
-router.get('/audit', protect, require2FA, requireAdminRole(['super_admin']), async (req, res) => {
-  try {
-    const AuditLog = require('../models/AuditLog');
-    const { page = 1, action, resource, adminId, severity } = req.query;
-    const limit = 20;
-    const filter = {};
-    if (action) filter.action = { $regex: action, $options: 'i' };
-    if (resource) filter.affectedResourceType = resource;
-    if (adminId) filter.adminId = adminId;
-    if (severity) filter.severity = severity;
-
-    const [logs, total] = await Promise.all([
-      AuditLog.find(filter).sort({ createdAt: -1 }).skip((Number(page) - 1) * limit).limit(limit).lean(),
-      AuditLog.countDocuments(filter),
-    ]);
-    return res.json({ success: true, data: { logs, total, page: Number(page), totalPages: Math.ceil(total / limit) } });
-  } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
-  }
 });
 
 // ─── Booking Admin Actions ────────────────────────────────────────────────────

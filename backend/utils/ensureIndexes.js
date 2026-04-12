@@ -36,6 +36,7 @@ async function ensureIndexes() {
       require('../models/SessionSummary'),
       require('../models/IntakeForm'),
       require('../models/Report'),
+      require('../models/UserAdminNote'),
       require('../models/RecoveryProgram').RecoveryProgram,
       require('../models/RecoveryProgram').UserProgramProgress,
     ];
