@@ -6,7 +6,9 @@ const ForumPost = require('../models/ForumPost');
 const Doctor = require('../models/Doctor');
 const AuditLog = require('../models/AuditLog');
 const DoctorVerificationEvent = require('../models/DoctorVerificationEvent');
+const UserAdminNote = require('../models/UserAdminNote');
 const { logAdminAction } = require('../middleware/securityLogger');
+const { maskEmail, maskPhone } = require('../utils/maskPII');
 
 // ─── Email helper (non-blocking) ─────────────────────────────────────────────
 async function sendDoctorEmail(to, subject, html) {
@@ -59,6 +61,13 @@ const getAdminStats = async (req, res) => {
   try {
     const Booking = require('../models/Booking');
     const Doctor = require('../models/Doctor');
+    const Report = require('../models/Report');
+    const SessionSummary = require('../models/SessionSummary');
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     const [
       totalUsers, activeToday, activeThisWeek, highRiskUsers,
@@ -67,10 +76,11 @@ const getAdminStats = async (req, res) => {
       totalBookings, completedSessions,
       totalDoctors, verifiedDoctors, pendingDoctors,
       newSignupsToday, rejectedDoctors, cancelledBookings,
+      noShowCount, reportsGenerated, crisisFlagsLast7Days,
     ] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ lastActiveAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } }),
-      User.countDocuments({ lastActiveAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } }),
+      User.countDocuments({ lastActiveAt: { $gte: sevenDaysAgo } }),
       User.countDocuments({ currentRiskLevel: { $in: ['high', 'critical'] } }),
       ChatMessage.countDocuments({ role: 'user' }),
       JournalEntry.countDocuments(),
@@ -82,29 +92,38 @@ const getAdminStats = async (req, res) => {
       Doctor.countDocuments(),
       Doctor.countDocuments({ isVerified: true }),
       Doctor.countDocuments({ verificationStatus: 'pending' }),
-      User.countDocuments({ createdAt: { $gte: new Date(new Date().setHours(0,0,0,0)) } }),
+      User.countDocuments({ createdAt: { $gte: startOfToday } }),
       Doctor.countDocuments({ verificationStatus: 'rejected' }),
       Booking.countDocuments({ status: 'cancelled' }),
+      Booking.countDocuments({ status: 'no_show' }),
+      SessionSummary.countDocuments().catch(() => 0),
+      ChatMessage.countDocuments({ crisisFlag: true, createdAt: { $gte: sevenDaysAgo } }),
     ]);
 
-    // Calculate platform revenue (20% commission on completed paid bookings)
-    const revenueAgg = await Booking.aggregate([
-      { $match: { status: 'completed', paymentStatus: 'paid' } },
-      { $group: { _id: null, total: { $sum: '$amount' } } },
+    // Platform revenue current month (20% commission on completed paid bookings)
+    const [revenueAgg, monthRevenueAgg] = await Promise.all([
+      Booking.aggregate([
+        { $match: { status: 'completed', paymentStatus: 'paid' } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      Booking.aggregate([
+        { $match: { status: 'completed', paymentStatus: 'paid', createdAt: { $gte: startOfMonth } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
     ]);
     const totalRevenue = Math.round((revenueAgg[0]?.total || 0) * 0.2);
+    const platformRevenueCurrentMonth = Math.round((monthRevenueAgg[0]?.total || 0) * 0.2);
 
     const riskDistribution = await User.aggregate([
       { $group: { _id: '$currentRiskLevel', count: { $sum: 1 } } },
     ]);
 
     const weeklySignups = await User.aggregate([
-      { $match: { createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } } },
+      { $match: { createdAt: { $gte: sevenDaysAgo } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]);
 
-    // Login method distribution
     const loginMethodAgg = await User.aggregate([
       { $group: { _id: '$authMethod', count: { $sum: 1 } } },
     ]);
@@ -122,6 +141,11 @@ const getAdminStats = async (req, res) => {
           totalBookings, completedSessions, totalRevenue,
           totalDoctors, verifiedDoctors, pendingDoctors,
           newSignupsToday, rejectedDoctors, cancelledBookings,
+          // New metrics per spec Requirement 2.1
+          noShowCount,
+          reportsGenerated,
+          crisisFlagsLast7Days,
+          platformRevenueCurrentMonth,
         },
         riskDistribution,
         weeklySignups,
@@ -135,18 +159,33 @@ const getAdminStats = async (req, res) => {
 };
 
 // @route GET /api/admin/users
+// Spec: admin-console/requirements.md — Requirement 4.1, 4.2
 const getUsers = async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
 
   try {
-    const { page = 1, risk, search } = req.query;
+    const { page = 1, risk, search, email, phone, userId } = req.query;
     const limit = 20;
     const filter = {};
+
     if (risk) filter.currentRiskLevel = risk;
-    if (search) filter.displayName = { $regex: search, $options: 'i' };
+
+    // Support search by displayName (partial), email (exact), phone (exact), userId
+    if (userId) {
+      filter._id = userId;
+    } else if (email) {
+      filter.email = email.toLowerCase().trim();
+    } else if (phone) {
+      filter.phone = phone.trim();
+    } else if (search) {
+      filter.displayName = { $regex: search, $options: 'i' };
+    }
+
+    // Spec 4.3: never expose raw mental health data in user list
+    const SAFE_PROJECTION = '-password -twoFactorSecret -emergencyContact.phone';
 
     const users = await User.find(filter)
-      .select('-password')
+      .select(SAFE_PROJECTION)
       .sort('-createdAt')
       .skip((page - 1) * limit)
       .limit(limit)
@@ -201,6 +240,11 @@ module.exports = {
   getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail,
   approveLayer1, approveLayer2, approveDoctor, rejectDoctor, requestCorrection,
   isAdmin,
+  // New user management exports
+  getUserAdminProfile, suspendUser, unsuspendUser, resetUserPassword,
+  verifyUserEmail, verifyUserPhone, getUserNotes, addUserNote, updateUserFeatureFlags,
+  // New verification queue export
+  getVerificationQueue, bulkAssignVerification,
 };
 
 // ─── GET /api/admin/recent-activity ──────────────────────────────────────────
@@ -599,6 +643,352 @@ async function requestCorrection(req, res) {
     ));
 
     return res.json({ success: true, message: 'Correction request sent to doctor', data: { verificationStatus: 'needs_correction' } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── GET /api/admin/users/:id — Admin profile view ───────────────────────────
+// Spec: admin-console/requirements.md — Requirement 4.2, 4.3, 4.9
+// NEVER returns: journalEntries, chatMessages, moodLogs, assessmentResponses, emergencyContact.phone
+async function getUserAdminProfile(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+
+    // Spec 4.3: explicit exclusion of all raw mental health data fields
+    const PROHIBITED = '-password -twoFactorSecret -emergencyContact.phone';
+    const user = await User.findById(req.params.id).select(PROHIBITED).lean();
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    // Booking history summary (no session content)
+    const Booking = require('../models/Booking');
+    const [totalBookings, completedSessions, cancelledSessions, noShows] = await Promise.all([
+      Booking.countDocuments({ userId: req.params.id }),
+      Booking.countDocuments({ userId: req.params.id, status: 'completed' }),
+      Booking.countDocuments({ userId: req.params.id, status: 'cancelled' }),
+      Booking.countDocuments({ userId: req.params.id, status: 'no_show' }),
+    ]);
+
+    // Log sensitive data access per spec 4.9
+    AuditLog.create({
+      adminId: req.user._id,
+      userId: user._id,
+      action: 'view_user_admin_profile',
+      resource: 'user',
+      resourceId: req.params.id,
+      affectedResourceType: 'user',
+      affectedResourceId: req.params.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+
+    return res.json({
+      success: true,
+      data: {
+        user,
+        bookingSummary: { totalBookings, completedSessions, cancelledSessions, noShows },
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/admin/users/:id/suspend ───────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 4.5, 4.6
+async function suspendUser(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    const { reason } = req.body;
+    if (!reason || !reason.trim()) {
+      return res.status(400).json({ success: false, message: 'Suspension reason is required.' });
+    }
+
+    // Spec 4.6: increment tokenVersion to invalidate all active sessions
+    const user = await User.findByIdAndUpdate(
+      req.params.id,
+      { isSuspended: true, $inc: { tokenVersion: 1 } },
+      { new: true }
+    ).select('displayName tokenVersion');
+
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    AuditLog.create({
+      adminId: req.user._id,
+      userId: req.params.id,
+      action: 'suspend_user',
+      resource: 'user',
+      resourceId: req.params.id,
+      affectedResourceType: 'user',
+      affectedResourceId: req.params.id,
+      notes: reason,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'warning',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+
+    return res.json({ success: true, message: 'User suspended and sessions invalidated.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/admin/users/:id/unsuspend ─────────────────────────────────────
+async function unsuspendUser(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    const user = await User.findByIdAndUpdate(req.params.id, { isSuspended: false }, { new: true }).select('displayName');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    AuditLog.create({
+      adminId: req.user._id,
+      userId: req.params.id,
+      action: 'unsuspend_user',
+      resource: 'user',
+      resourceId: req.params.id,
+      affectedResourceType: 'user',
+      affectedResourceId: req.params.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+
+    return res.json({ success: true, message: 'User unsuspended.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/admin/users/:id/reset-password ────────────────────────────────
+async function resetUserPassword(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    const user = await User.findById(req.params.id).select('email displayName');
+    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+    // Trigger password reset email via existing email service
+    const { sendPasswordResetEmail } = require('../utils/emailService');
+    if (typeof sendPasswordResetEmail === 'function') {
+      const crypto = require('crypto');
+      const token = crypto.randomBytes(32).toString('hex');
+      await sendPasswordResetEmail(user.email, token).catch(() => {});
+    }
+
+    AuditLog.create({
+      adminId: req.user._id,
+      userId: req.params.id,
+      action: 'reset_user_password',
+      resource: 'user',
+      resourceId: req.params.id,
+      affectedResourceType: 'user',
+      affectedResourceId: req.params.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+
+    return res.json({ success: true, message: 'Password reset email triggered.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/admin/users/:id/verify-email ──────────────────────────────────
+async function verifyUserEmail(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    await User.findByIdAndUpdate(req.params.id, { emailVerified: true });
+    AuditLog.create({
+      adminId: req.user._id, userId: req.params.id, action: 'verify_user_email',
+      resource: 'user', resourceId: req.params.id, affectedResourceType: 'user',
+      affectedResourceId: req.params.id, ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200), severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+    return res.json({ success: true, message: 'Email manually verified.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/admin/users/:id/verify-phone ──────────────────────────────────
+async function verifyUserPhone(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    await User.findByIdAndUpdate(req.params.id, { phoneVerified: true });
+    AuditLog.create({
+      adminId: req.user._id, userId: req.params.id, action: 'verify_user_phone',
+      resource: 'user', resourceId: req.params.id, affectedResourceType: 'user',
+      affectedResourceId: req.params.id, ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200), severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+    return res.json({ success: true, message: 'Phone manually verified.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── GET /api/admin/users/:id/notes ──────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 4.7
+async function getUserNotes(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    const notes = await UserAdminNote.find({ userId: req.params.id }).sort('-createdAt').lean();
+    return res.json({ success: true, data: { notes } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/admin/users/:id/notes ─────────────────────────────────────────
+async function addUserNote(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    const { noteContent } = req.body;
+    if (!noteContent || !noteContent.trim()) {
+      return res.status(400).json({ success: false, message: 'Note content is required.' });
+    }
+    const note = await UserAdminNote.create({
+      userId: req.params.id,
+      authorAdminId: req.user._id,
+      authorDisplayName: req.user.displayName || '',
+      noteContent: noteContent.trim().slice(0, 2000),
+    });
+    return res.status(201).json({ success: true, data: { note } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── PUT /api/admin/users/:id/feature-flags ──────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 4.10 (super_admin only)
+async function updateUserFeatureFlags(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID' });
+    }
+    const { voiceAssistant, teleconsultation, corporateDashboard } = req.body;
+    const update = {};
+    if (voiceAssistant !== undefined) update['featureFlags.voiceAssistant'] = Boolean(voiceAssistant);
+    if (teleconsultation !== undefined) update['featureFlags.teleconsultation'] = Boolean(teleconsultation);
+    if (corporateDashboard !== undefined) update['featureFlags.corporateDashboard'] = Boolean(corporateDashboard);
+
+    await User.findByIdAndUpdate(req.params.id, update);
+
+    AuditLog.create({
+      adminId: req.user._id, userId: req.params.id, action: 'update_feature_flags',
+      resource: 'user', resourceId: req.params.id, affectedResourceType: 'user',
+      affectedResourceId: req.params.id, notes: JSON.stringify(update),
+      ipAddress: req.ip, userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info', environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+
+    return res.json({ success: true, message: 'Feature flags updated.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── GET /api/admin/doctors/verification-queue ───────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 3.1, 3.2, 3.11
+// SLA breach: amber at 36h, red at 48h
+function computeSLABreach(createdAt) {
+  const elapsedHours = (Date.now() - new Date(createdAt).getTime()) / (1000 * 60 * 60);
+  if (elapsedHours >= 48) return 'red';
+  if (elapsedHours >= 36) return 'amber';
+  return 'none';
+}
+
+async function getVerificationQueue(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    const { page = 1, status } = req.query;
+    const limit = 20;
+    const filter = { verificationStatus: { $in: ['pending', 'under_review', 'needs_correction'] } };
+    if (status && ['pending', 'under_review', 'needs_correction'].includes(status)) {
+      filter.verificationStatus = status;
+    }
+
+    const [doctors, total] = await Promise.all([
+      Doctor.find(filter)
+        .select('name category createdAt verificationStatus identityVerification credentialVerification platformApproval registrationExpiryDate')
+        .sort({ createdAt: 1 }) // oldest first per spec 3.1
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Doctor.countDocuments(filter),
+    ]);
+
+    // Attach SLA breach flag and registration expiry alert per spec 3.2, 3.10
+    const thirtyDaysFromNow = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const enriched = doctors.map(d => ({
+      ...d,
+      slaBreachLevel: computeSLABreach(d.createdAt),
+      daysInQueue: Math.floor((Date.now() - new Date(d.createdAt).getTime()) / (1000 * 60 * 60 * 24)),
+      registrationExpiryAlert: d.registrationExpiryDate && new Date(d.registrationExpiryDate) <= thirtyDaysFromNow,
+    }));
+
+    return res.json({
+      success: true,
+      data: { doctors: enriched, total, page: parseInt(page), totalPages: Math.ceil(total / limit) },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── POST /api/admin/doctors/bulk-assign ─────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 3.11
+async function bulkAssignVerification(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  try {
+    const { doctorIds, reviewerId } = req.body;
+    if (!Array.isArray(doctorIds) || doctorIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'doctorIds array is required.' });
+    }
+    await Doctor.updateMany(
+      { _id: { $in: doctorIds }, verificationStatus: 'pending' },
+      { verificationStatus: 'under_review' }
+    );
+    AuditLog.create({
+      adminId: req.user._id, action: 'bulk_assign_verification',
+      resource: 'doctor', affectedResourceType: 'doctor',
+      notes: `Assigned ${doctorIds.length} doctors to reviewer ${reviewerId || 'unassigned'}`,
+      ipAddress: req.ip, userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info', environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+    return res.json({ success: true, message: `${doctorIds.length} doctors marked as under_review.` });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

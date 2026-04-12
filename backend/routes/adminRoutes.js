@@ -2,13 +2,22 @@ const express = require('express');
 const router = express.Router();
 const { protect, requireAdminReauth, requireAdminRole } = require('../middleware/authMiddleware');
 const { require2FA } = require('../controllers/twoFactorController');
+const { autoAuditLog } = require('../middleware/autoAuditLog');
 const {
   getAdminStats, getUsers, deleteForumPost, getCrisisAlerts,
   getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail,
   approveLayer1, approveLayer2, approveDoctor, rejectDoctor, requestCorrection,
   isAdmin,
+  // New user management
+  getUserAdminProfile, suspendUser, unsuspendUser, resetUserPassword,
+  verifyUserEmail, verifyUserPhone, getUserNotes, addUserNote, updateUserFeatureFlags,
+  // New verification queue
+  getVerificationQueue, bulkAssignVerification,
 } = require('../controllers/adminController');
 const { verifyDoctor, getAdminDoctors } = require('../controllers/doctorController');
+
+// Apply automatic audit logging to all mutating admin routes
+router.use(autoAuditLog);
 
 // requireAdmin — role check only, no 2FA gate (safe for read-only overview)
 const requireAdmin = (req, res, next) => {
@@ -261,6 +270,58 @@ router.get('/worker-status', protect, requireAdmin, async (req, res) => {
     const { JOB_NAMES } = require('../worker/scheduler');
     const statuses = await getJobStatuses(JOB_NAMES);
     return res.json({ success: true, data: { jobs: statuses, workerEnabled: process.env.WORKER_ENABLED !== 'false' } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─── User Management Routes ───────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 4
+// MUST be registered BEFORE /:id routes to avoid conflicts
+router.get('/users', protect, require2FA, getUsers);
+router.get('/users/:id', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getUserAdminProfile);
+router.post('/users/:id/suspend', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), requireAdminReauth, suspendUser);
+router.post('/users/:id/unsuspend', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), requireAdminReauth, unsuspendUser);
+router.post('/users/:id/reset-password', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), resetUserPassword);
+router.post('/users/:id/verify-email', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), verifyUserEmail);
+router.post('/users/:id/verify-phone', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), verifyUserPhone);
+router.get('/users/:id/notes', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getUserNotes);
+router.post('/users/:id/notes', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), addUserNote);
+router.put('/users/:id/feature-flags', protect, require2FA, requireAdminRole(['super_admin']), updateUserFeatureFlags);
+
+// ─── Verification Queue Routes ────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 3
+// MUST be registered BEFORE /:id routes
+router.get('/doctors/verification-queue', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), getVerificationQueue);
+router.post('/doctors/bulk-assign', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), bulkAssignVerification);
+
+// ─── Audit Log Routes ─────────────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 11
+// On-demand only — no polling. super_admin only.
+router.get('/audit', protect, require2FA, requireAdminRole(['super_admin']), async (req, res) => {
+  try {
+    const AuditLog = require('../models/AuditLog');
+    const { page = 1, action, resource, adminId, severity } = req.query;
+    const limit = 20;
+    const filter = {};
+    if (action) filter.action = { $regex: action, $options: 'i' };
+    if (resource) filter.affectedResourceType = resource;
+    if (adminId) filter.adminId = adminId;
+    if (severity) filter.severity = severity;
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((Number(page) - 1) * limit)
+        .limit(limit)
+        .lean(),
+      AuditLog.countDocuments(filter),
+    ]);
+
+    return res.json({
+      success: true,
+      data: { logs, total, page: Number(page), totalPages: Math.ceil(total / limit) },
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
