@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const ChatMessage = require('../models/ChatMessage');
+const MoodLog = require('../models/MoodLog');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const Doctor = require('../models/Doctor');
