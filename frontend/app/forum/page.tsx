@@ -7,7 +7,7 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
-import { Heart, MessageCircle, Send, Search, ChevronDown, ChevronUp, Flag, Shield } from "lucide-react";
+import { Heart, MessageCircle, Send, Search, ChevronDown, ChevronUp, Flag, Shield, PhoneCall } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { toast } from "@/lib/toast";
 
@@ -165,6 +165,29 @@ export default function ForumPage() {
               <p className="text-xs text-slate-500">{t("forum.subtitle")}</p>
               <div className="mt-2 flex items-center gap-1.5 text-[10px] text-emerald-600" style={{ fontWeight: 600 }}>
                 <Shield className="h-3 w-3" /> AI-moderated · Anonymous · Safe space
+              </div>
+            </div>
+
+            {/* Safety Banner — per design spec §12, persistent at top */}
+            <div className="mb-5 rounded-2xl border border-rose-100 bg-rose-50/60 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <PhoneCall className="h-3.5 w-3.5 text-rose-500 shrink-0" />
+                <p className="text-xs text-rose-800" style={{ fontWeight: 700 }}>Crisis support available 24/7</p>
+              </div>
+              <div className="flex flex-wrap gap-3 text-[10px] text-rose-700">
+                <a href="tel:9152987821" className="flex items-center gap-1 hover:underline" style={{ fontWeight: 600 }}>
+                  iCall: 9152987821
+                </a>
+                <span className="text-rose-300">·</span>
+                <a href="tel:18002662345" className="flex items-center gap-1 hover:underline" style={{ fontWeight: 600 }}>
+                  Vandrevala: 1860-2662-345
+                </a>
+                <span className="text-rose-300">·</span>
+                <a href="tel:112" className="flex items-center gap-1 hover:underline" style={{ fontWeight: 600 }}>
+                  Emergency: 112
+                </a>
+                <span className="text-rose-300">·</span>
+                <a href="/resources" className="hover:underline" style={{ fontWeight: 600 }}>View all helplines →</a>
               </div>
             </div>
 

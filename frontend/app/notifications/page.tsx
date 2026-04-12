@@ -107,7 +107,7 @@ export default function NotificationsPage() {
               <div className="space-y-2">
                 {notifications.map(n => (
                   <div key={n._id}
-                    className={`card p-4 transition-all ${!n.isRead ? "border-primary/20 bg-primary/2" : ""}`}
+                    className={`card p-4 transition-all cursor-pointer ${!n.isRead ? "border-primary/20 bg-primary/5" : ""}`}
                     onClick={() => !n.isRead && markRead(n._id)}>
                     <div className="flex items-start gap-3">
                       <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${!n.isRead ? "bg-primary/10" : "bg-slate-100"}`}>

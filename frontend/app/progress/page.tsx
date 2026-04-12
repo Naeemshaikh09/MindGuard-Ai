@@ -179,19 +179,17 @@ export default function ProgressPage() {
                 {tab === "overview" && (
                   <div className="space-y-4">
                     {/* Next Recommended Action — top priority per design spec §10 */}
-                    {!loading && (
-                      <NextActionCard
-                        phq9Severity={latestAssessment?.PHQ9?.severity}
-                        gad7Severity={latestAssessment?.GAD7?.severity}
-                        hasUpcomingSession={false}
-                        lastSessionDaysAgo={
-                          summaries.length > 0
-                            ? Math.floor((Date.now() - new Date(summaries[0].createdAt).getTime()) / (1000 * 60 * 60 * 24))
-                            : null
-                        }
-                        data-testid="progress-next-action"
-                      />
-                    )}
+                    <NextActionCard
+                      phq9Severity={latestAssessment?.PHQ9?.severity}
+                      gad7Severity={latestAssessment?.GAD7?.severity}
+                      hasUpcomingSession={false}
+                      lastSessionDaysAgo={
+                        summaries.length > 0
+                          ? Math.floor((Date.now() - new Date(summaries[0].createdAt).getTime()) / (1000 * 60 * 60 * 24))
+                          : null
+                      }
+                      data-testid="progress-next-action"
+                    />
 
                     {/* Zero-state: no sessions, no assessments, no mood data */}
                     {summaries.length === 0 && assessmentTrends.length === 0 && moodTrends.length === 0 && (

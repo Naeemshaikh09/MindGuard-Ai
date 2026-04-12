@@ -346,7 +346,7 @@ export default function DashboardPage() {
                 <TrendPreview data={trendData} isLoading={loading} />
 
                 {/* AI Insights */}
-                <AIInsights analysis={aiAnalysis} loading={false} />
+                <AIInsights analysis={aiAnalysis} loading={loading} />
               </div>
 
               {/* Right 1 col */}
