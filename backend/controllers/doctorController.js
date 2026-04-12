@@ -81,7 +81,12 @@ const getDoctorSlots = async (req, res) => {
     const { date } = req.query;
     if (!date) return res.status(400).json({ success: false, message: 'Date is required' });
 
-    const doctor = await Doctor.findById(req.params.id).select('availability');
+    const doctor = await Doctor.findOne({
+      _id: req.params.id,
+      verificationStatus: 'approved',
+      isVerified: true,
+      isActive: true,
+    }).select('availability');
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
     const dayName = new Date(date).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
@@ -191,10 +196,12 @@ const addReview = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Rating must be between 1 and 5' });
     }
 
-    const doctor = await Doctor.findById(req.params.id);
+    const doctor = await Doctor.findOne({
+      _id: req.params.id,
+      verificationStatus: 'approved',
+      isVerified: true,
+    });
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
-
-    // Upsert review
     await DoctorReview.findOneAndUpdate(
       { doctorId: doctor._id, userId },
       { rating, comment, isAnonymous },
