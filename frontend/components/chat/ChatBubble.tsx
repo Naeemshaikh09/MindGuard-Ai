@@ -12,6 +12,7 @@ type ChatBubbleProps = {
   emotion: string;
   timestamp: string;
   isVoice?: boolean;
+  streaming?: boolean;
 };
 
 // Read user avatar once at module level — avoids repeated localStorage reads per bubble render.
@@ -60,6 +61,7 @@ const ChatBubble = memo(function ChatBubble({
   emotion,
   timestamp,
   isVoice,
+  streaming,
 }: ChatBubbleProps) {
   const isUser = role === "user";
   const userAvatar = getUserAvatar();
@@ -88,6 +90,10 @@ const ChatBubble = memo(function ChatBubble({
           }`}
         >
           {renderContent(content)}
+          {/* Blinking cursor while streaming */}
+          {streaming && (
+            <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-current opacity-70 align-middle" aria-hidden="true" />
+          )}
         </div>
 
         <div

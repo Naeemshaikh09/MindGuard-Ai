@@ -37,14 +37,16 @@ export default function ChatPage() {
               flex-1 + min-h-0 ensures the grid fills available height without overflow.
             */}
             <div
-              className="grid flex-1 gap-4 xl:grid-cols-[1.3fr_0.7fr]"
+              className="flex flex-1 flex-col gap-4 xl:flex-row"
               style={{ minHeight: 0 }}
             >
-              <ErrorBoundary>
-                <ChatWindow />
-              </ErrorBoundary>
-              {/* Support panel: hidden on mobile (xl:block), visible on desktop */}
-              <div className="hidden xl:block">
+              <div className="flex-1" style={{ minHeight: 0 }}>
+                <ErrorBoundary>
+                  <ChatWindow />
+                </ErrorBoundary>
+              </div>
+              {/* SupportPanel handles its own mobile/desktop visibility internally */}
+              <div className="xl:w-80 xl:shrink-0">
                 <ErrorBoundary>
                   <SupportPanel />
                 </ErrorBoundary>

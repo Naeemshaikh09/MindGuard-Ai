@@ -758,6 +758,7 @@ const sendMessageStream = async (req, res) => {
     if (typeof res.flush === 'function') res.flush();
   };
 
+  try {
   const userId = req.user._id;
   const { message, sessionId, metadata } = req.query;
 
@@ -930,6 +931,13 @@ const sendMessageStream = async (req, res) => {
     sessionId: currentSessionId,
     performance: { totalTime: Date.now() - startTime, aiTime: aiProcessingTime },
   });
+
+  } catch (err) {
+    logger.error('SSE STREAM ERROR: ' + err.message);
+    try {
+      res.write(`event: error\ndata: ${JSON.stringify({ message: 'Internal error' })}\n\n`);
+    } catch { /* response may already be closed */ }
+  }
 
   res.end();
 };

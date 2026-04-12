@@ -83,7 +83,8 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "SEND_START": return { ...state, isAiTyping: true, messages: [...state.messages, { id: action.tempId, role: "user", content: action.content, emotion: "neutral", timestamp: action.timestamp, isVoice: action.isVoice }] };
     case "STREAM_USER_ACK": {
       const without = state.messages.filter(m => m.id !== action.tempId);
-      return { ...state, messages: [...without, action.userMsg, { id: STREAMING_ID, role: "assistant", content: "", emotion: "neutral", timestamp: formatTime(), streaming: true }], sessionId: action.sessionId, showCrisis: action.crisis };
+      // Don't touch showCrisis here — crisis is only known after AI responds (STREAM_DONE)
+      return { ...state, messages: [...without, action.userMsg, { id: STREAMING_ID, role: "assistant", content: "", emotion: "neutral", timestamp: formatTime(), streaming: true }], sessionId: action.sessionId };
     }
     case "STREAM_TOKEN": return { ...state, messages: state.messages.map(m => m.id === STREAMING_ID ? { ...m, content: m.content + action.token } : m) };
     case "STREAM_DONE": return { ...state, isAiTyping: false, messages: state.messages.map(m => m.id === STREAMING_ID ? { ...action.aiMsg, streaming: false } : m), sessionId: action.sessionId, showCrisis: action.crisis, lastAiResponse: action.aiContent };
@@ -127,7 +128,24 @@ export default function ChatWindow() {
   const scrollToBottom = useCallback(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, []);
-  useEffect(() => { if (!state.isAiTyping) scrollToBottom(); }, [state.messages, state.isAiTyping, scrollToBottom]);
+
+  // Only auto-scroll when user is already near the bottom — prevents jumping while reading history
+  const scrollToBottomIfNear = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (distFromBottom < 120) el.scrollTop = el.scrollHeight;
+  }, []);
+
+  useEffect(() => {
+    // On new messages: scroll only if near bottom (streaming tokens shouldn't force-scroll)
+    scrollToBottomIfNear();
+  }, [state.messages, scrollToBottomIfNear]);
+
+  // On send start: always scroll to bottom so user sees their own message
+  useEffect(() => {
+    if (state.isAiTyping) scrollToBottom();
+  }, [state.isAiTyping, scrollToBottom]);
 
   // Floating crisis banner: show when user scrolls up while crisis is active
   useEffect(() => {
@@ -292,7 +310,7 @@ export default function ChatWindow() {
           </div>
         )}
         <div className="space-y-4">
-          {visible.map(msg => <ChatBubble key={msg.id} role={msg.role} content={msg.content} emotion={msg.emotion} timestamp={msg.timestamp} isVoice={msg.isVoice} />)}
+          {visible.map(msg => <ChatBubble key={msg.id} role={msg.role} content={msg.content} emotion={msg.emotion} timestamp={msg.timestamp} isVoice={msg.isVoice} streaming={msg.streaming} />)}
           {state.isAiTyping && !visible.find(m => m.id === STREAMING_ID) && (
             <div className="flex items-end gap-3" data-testid="ai-typing" aria-live="polite">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-indigo-100 text-sm">🧠</div>
