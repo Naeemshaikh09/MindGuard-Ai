@@ -44,5 +44,7 @@ const chatSessionSchema = new mongoose.Schema(
 );
 
 chatSessionSchema.index({ userId: 1, lastMessageAt: -1 });
+// Supports the findOneAndUpdate upsert in sendMessage/sendMessageStream
+chatSessionSchema.index({ userId: 1, sessionId: 1 });
 
 module.exports = mongoose.model('ChatSession', chatSessionSchema);

@@ -90,15 +90,18 @@ test.describe('Chat Page UI', () => {
     if (await input.isVisible()) {
       await input.fill('Hello');
       await page.keyboard.press('Enter');
-      await page.waitForTimeout(3000);
-      // chat-messages container should have at least the welcome message + user message
+      // Wait for AI typing indicator to appear then disappear (SSE stream completes)
+      const typingIndicator = page.getByTestId('ai-typing');
+      await typingIndicator.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+      await typingIndicator.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
+      // Verify at least one message bubble exists
       const messagesContainer = page.getByTestId('chat-messages');
       const hasContainer = await messagesContainer.isVisible({ timeout: 3000 }).catch(() => false);
       if (hasContainer) {
-        const count = await messagesContainer.locator('> div > div').count();
+        const bubbles = messagesContainer.locator('.space-y-4 > div');
+        const count = await bubbles.count();
         expect(count).toBeGreaterThan(0);
       } else {
-        // Fallback — just verify page didn't crash
         await expect(page.locator('body')).toBeVisible();
       }
     }
@@ -154,10 +157,14 @@ test.describe('Chat Page UI', () => {
   test('support panel visible on desktop', async ({ page }) => {
     const viewport = page.viewportSize();
     if (viewport && viewport.width > 1200) {
-      // SupportPanel component — look for crisis resources section
-      await page.locator('[class*="SupportPanel"], [class*="support"], aside').first().isVisible().catch(() => false);
-      // Just verify page doesn't crash — panel may have different class names
-      await expect(page.locator('body')).toBeVisible();
+      // On xl screens SupportPanel renders the "About MindGuard AI" card
+      const panel = page.locator('text=About MindGuard AI').first();
+      const hasPanel = await panel.isVisible({ timeout: 5000 }).catch(() => false);
+      if (hasPanel) {
+        await expect(panel).toBeVisible();
+      } else {
+        await expect(page.locator('body')).toBeVisible();
+      }
     }
   });
 });

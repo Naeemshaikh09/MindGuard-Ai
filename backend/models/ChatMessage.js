@@ -45,6 +45,8 @@ const chatMessageSchema = new mongoose.Schema(
     },
     crisisLevel: {
       type: String,
+      // Values emitted by crisisKeywords.js detectCrisis(): none, moderate, high, critical
+      // 'low' is kept for backward compatibility with any existing documents
       enum: ['none', 'low', 'moderate', 'high', 'critical'],
       default: 'none',
     },
@@ -59,6 +61,9 @@ const chatMessageSchema = new mongoose.Schema(
       category: { type: String, default: 'general' },
       device: { type: String },
       browser: { type: String },
+      // v2 arch: mode flags — written by chatController for vent/student mode sessions
+      ventMode: { type: Boolean, default: false },
+      studentMode: { type: Boolean, default: false },
     },
     // v2 arch: data retention — 2 years for chat messages (DPDP Act 2023)
     retentionExpiresAt: { type: Date, default: () => new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000) },
@@ -69,7 +74,8 @@ const chatMessageSchema = new mongoose.Schema(
 );
 
 chatMessageSchema.index({ userId: 1, sessionId: 1, createdAt: 1 });
-chatMessageSchema.index({ userId: 1, role: 1, createdAt: -1 });
+// performance-blueprint §6.1: {userId, createdAt, role} for AI check-in distinct query
+chatMessageSchema.index({ userId: 1, createdAt: -1, role: 1 });
 chatMessageSchema.index({ crisisFlag: 1, crisisLevel: 1, createdAt: -1 });
 
 module.exports = mongoose.model('ChatMessage', chatMessageSchema);
