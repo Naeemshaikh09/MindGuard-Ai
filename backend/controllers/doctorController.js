@@ -337,8 +337,6 @@ const getAdminDoctors = async (req, res) => {
   }
 };
 
-module.exports = { getDoctors, getDoctorById, getDoctorSlots, registerDoctor, addReview, matchDoctors, verifyDoctor, getAdminDoctors, getDoctorCompleteness };
-
 // ─── GET /api/doctors/:id/completeness ───────────────────────────────────────
 async function getDoctorCompleteness(req, res) {
   try {
@@ -367,3 +365,6 @@ async function getDoctorCompleteness(req, res) {
     return res.status(500).json({ success: false, message: err.message });
   }
 }
+
+module.exports = { getDoctors, getDoctorById, getDoctorSlots, registerDoctor, addReview, matchDoctors, verifyDoctor, getAdminDoctors, getDoctorCompleteness };
+

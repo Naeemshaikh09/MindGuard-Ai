@@ -120,7 +120,7 @@ export default function DoctorProfilePage() {
 
                 {/* Trust badges — PDF Section 17/28 */}
                 {doctor.isVerified && (
-                  <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
+                  <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3" data-testid="doctor-trust-badges">
                     <div className="flex flex-wrap gap-3">
                       <div className="flex items-center gap-1.5 text-xs text-emerald-700">
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
@@ -150,7 +150,7 @@ export default function DoctorProfilePage() {
               </div>
 
               {/* Credentials & Education */}
-              <div className="card p-5">
+              <div className="card p-5" data-testid="doctor-credentials-section">
                 <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Credentials & Education</p>
                 <div className="space-y-3">
                   <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3">
@@ -240,7 +240,7 @@ export default function DoctorProfilePage() {
 
               {/* Reviews */}
               {reviews.length > 0 && (
-                <div className="card p-5">
+                <div className="card p-5" data-testid="doctor-reviews-section">
                   <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Patient Reviews</p>
                   <div className="space-y-3">
                     {reviews.slice(0, 5).map(r => (

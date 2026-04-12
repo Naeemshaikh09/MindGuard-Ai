@@ -49,7 +49,9 @@ const protect = async (req, res, next) => {
     }
 
     // Admin: enforce 2FA and 8-hour inactivity timeout
-    if (req.user.role === 'admin') {
+    // Covers all admin-family roles: admin, super_admin, verification_admin, support_admin, moderation_admin, finance_admin, developer_ops, developer
+    const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
+    if (ADMIN_ROLES.has(req.user.role)) {
       // 8-hour inactivity check
       if (req.user.lastActiveAt) {
         const inactive = Date.now() - new Date(req.user.lastActiveAt).getTime();
@@ -157,7 +159,8 @@ async function requireAdminReauth(req, res, next) {
     const User = require('../models/User');
     const AuditLog = require('../models/AuditLog');
 
-    if (!req.user || req.user.role !== 'admin') {
+    const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
+    if (!req.user || !ADMIN_ROLES.has(req.user.role)) {
       return res.status(403).json({ success: false, message: 'Admin access required' });
     }
 
