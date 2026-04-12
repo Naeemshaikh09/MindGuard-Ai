@@ -168,6 +168,9 @@ const deleteForumPost = async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
 
   try {
+    if (!req.params.postId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid post ID' });
+    }
     await ForumPost.findByIdAndDelete(req.params.postId);
     logAdminAction(req, 'delete_forum_post', req.params.postId);
     return res.json({ success: true, message: 'Post deleted' });
@@ -221,6 +224,9 @@ async function getRecentActivity(req, res) {
 async function getDoctorVerificationDetail(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
     return res.json({ success: true, data: { doctor } });
@@ -235,6 +241,9 @@ async function getDoctorVerificationDetail(req, res) {
 async function updateDoctorVerificationLayer(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const { layer, status, notes } = req.body;
     if (!['identity', 'credential', 'platform'].includes(layer)) {
       return res.status(400).json({ success: false, message: 'Invalid layer. Use: identity, credential, platform' });
@@ -325,6 +334,9 @@ async function updateDoctorVerificationLayer(req, res) {
 async function approveLayer1(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const { notes = '' } = req.body;
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
@@ -375,6 +387,9 @@ async function approveLayer1(req, res) {
 async function approveLayer2(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const { notes = '' } = req.body;
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
@@ -425,6 +440,9 @@ async function approveLayer2(req, res) {
 async function approveDoctor(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const { notes = '' } = req.body;
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
@@ -487,6 +505,9 @@ async function approveDoctor(req, res) {
 async function rejectDoctor(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const { reason = '' } = req.body;
     if (!reason.trim()) {
       return res.status(400).json({ success: false, message: 'Rejection reason is required.' });
@@ -537,6 +558,9 @@ async function rejectDoctor(req, res) {
 async function requestCorrection(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
     const { correctionRequest = '' } = req.body;
     if (!correctionRequest.trim()) {
       return res.status(400).json({ success: false, message: 'Correction request details are required.' });
