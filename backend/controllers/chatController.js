@@ -203,11 +203,12 @@ overallSentiment: positive, negative, or neutral only.
 Conversation:\n{{history}}`;
 
 // ─── GEMINI CALL — tries each model silently, falls back on 429/timeout ──────
+// Per performance-blueprint §4.2: reduce per-model timeout from 9s → 6s
 async function callGemini(systemPrompt, history, message) {
   for (const modelName of CHAT_MODELS) {
     try {
       const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt });
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 9000));
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000));
       const chat = model.startChat({ history });
       const result = await Promise.race([chat.sendMessage(message), timeout]);
       return result.response.text().trim();
@@ -218,7 +219,8 @@ async function callGemini(systemPrompt, history, message) {
         err.message.includes('Service Unavailable') ||
         err.message.includes('high demand') ||
         err.message === 'timeout' ||
-        err.message.includes('404')
+        err.message.includes('404') ||
+        err.message.includes('400')
       );
       if (skip) continue; // try next model silently
       throw err;
@@ -547,7 +549,19 @@ const sendMessage = async (req, res) => {
     });
   } catch (err) {
     logger.error('CHAT SEND ERROR: ' + err.message);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    // Return a structured fallback so the frontend can display a graceful error bubble
+    // instead of crashing on an unexpected 500 shape.
+    const fallbackText = "Sorry, kuch technical issue aa gaya. Ek second ruk — phir try karo. 💙";
+    return res.status(500).json({
+      success: false,
+      message: 'Internal server error',
+      data: {
+        userMessage: { id: `err_u_${Date.now()}`, content: req.body?.message || '', role: 'user', timestamp: new Date() },
+        aiResponse:  { id: `err_a_${Date.now()}`, content: fallbackText, role: 'assistant', timestamp: new Date() },
+        analysis: { sentiment: { score: 0, label: 'neutral' }, emotions: {}, dominantEmotion: 'neutral', crisis: { requiresIntervention: false } },
+        sessionId: req.body?.sessionId || `session_${req.user?._id}_${Date.now()}`,
+      },
+    });
   }
 };
 
@@ -561,7 +575,11 @@ const getRecentAnalysis = async (req, res) => {
 
 const getChatHistory = async (req, res) => {
   try {
-    const messages = await ChatMessage.find({ userId: req.user._id, sessionId: req.params.sessionId }).sort('createdAt');
+    const messages = await ChatMessage
+      .find({ userId: req.user._id, sessionId: req.params.sessionId })
+      .sort('createdAt')
+      .select('role content createdAt dominantEmotion crisisFlag')
+      .lean();
     res.json({ success: true, data: { messages, sessionId: req.params.sessionId } });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
 };
@@ -571,8 +589,19 @@ const getChatSessions = async (req, res) => {
     const sessions = await ChatMessage.aggregate([
       { $match: { userId: req.user._id } },
       { $sort: { createdAt: 1 } },
-      { $group: { _id: '$sessionId', lastMessage: { $last: '$content' }, messageCount: { $sum: 1 }, createdAt: { $first: '$createdAt' }, updatedAt: { $last: '$createdAt' } } },
-      { $sort: { updatedAt: -1 } }, { $limit: 20 },
+      {
+        $group: {
+          _id: '$sessionId',
+          lastMessage: { $last: '$content' },
+          messageCount: { $sum: 1 },
+          createdAt: { $first: '$createdAt' },
+          updatedAt: { $last: '$createdAt' },
+        },
+      },
+      { $sort: { updatedAt: -1 } },
+      { $limit: 20 },
+      // Normalize: expose sessionId as both _id and sessionId for frontend compatibility
+      { $addFields: { sessionId: '$_id' } },
     ]);
     res.json({ success: true, data: { sessions } });
   } catch (err) { res.status(500).json({ success: false, message: err.message }); }

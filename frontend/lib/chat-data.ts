@@ -34,30 +34,22 @@ export const quickPrompts = [
 
 export function getEmotionMeta(emotion: string) {
   switch (emotion) {
+    // Controller-emitted values (chatController.js detectEmotions)
+    case "fear":
     case "anxious":
-      return {
-        label: "Anxiety detected",
-        color: "bg-amber-100 text-amber-700 border-amber-200",
-      };
+      return { label: "Anxiety detected", color: "bg-amber-100 text-amber-700 border-amber-200" };
+    case "sadness":
     case "sad":
-      return {
-        label: "Sadness detected",
-        color: "bg-sky-100 text-sky-700 border-sky-200",
-      };
+      return { label: "Sadness detected", color: "bg-sky-100 text-sky-700 border-sky-200" };
+    case "anger":
+      return { label: "Frustration detected", color: "bg-orange-100 text-orange-700 border-orange-200" };
+    case "joy":
+      return { label: "Positive mood", color: "bg-emerald-100 text-emerald-700 border-emerald-200" };
     case "supportive":
-      return {
-        label: "Supportive response",
-        color: "bg-primary/10 text-primary border-primary/15",
-      };
+      return { label: "Supportive response", color: "bg-primary/10 text-primary border-primary/15" };
     case "critical":
-      return {
-        label: "High-risk language detected",
-        color: "bg-rose-100 text-rose-700 border-rose-200",
-      };
+      return { label: "High-risk language detected", color: "bg-rose-100 text-rose-700 border-rose-200" };
     default:
-      return {
-        label: "Emotionally neutral",
-        color: "bg-muted text-muted-foreground border-border",
-      };
+      return { label: "Emotionally neutral", color: "bg-muted text-muted-foreground border-border" };
   }
 }

@@ -1,6 +1,16 @@
 "use client";
 
-// v6 — stable callbacks via refs, fixed stale closure in debounce, textarea not disabled while sending
+/**
+ * ChatWindow — v7
+ * Stability fixes per MASTER-EXECUTION-ROADMAP + design.md §6:
+ * - Fluid height (flex-1 + min-h) instead of hardcoded 680px — fixes mobile keyboard overlap
+ * - Handles backend 500 with data payload (structured fallback from chatController)
+ * - Crisis banner uses CrisisBanner (expanded) with dismiss support
+ * - isAiTyping indicator shown immediately on send (perceived performance)
+ * - Stable callbacks via refs — no stale closures
+ * - Session history load with proper error recovery
+ */
+
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import ChatBubble from "./ChatBubble";
 import ChatInput from "./ChatInput";
@@ -48,7 +58,8 @@ type ChatAction =
   | { type: "LOAD_MORE_FAIL" }
   | { type: "NEW_CHAT"; welcomeMsg: Message }
   | { type: "TOGGLE_VOICE" }
-  | { type: "DISMISS_LIMIT" };
+  | { type: "DISMISS_LIMIT" }
+  | { type: "DISMISS_CRISIS" };
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 function formatTime(d?: string | Date): string {
@@ -173,6 +184,9 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case "DISMISS_LIMIT":
       return { ...state, limitHit: false };
 
+    case "DISMISS_CRISIS":
+      return { ...state, showCrisis: false };
+
     default:
       return state;
   }
@@ -203,7 +217,6 @@ export default function ChatWindow() {
   const loadingMoreRef = useRef(false);
   const optimisticSessionId = useRef<string>(generateSessionId());
 
-  // Keep refs in sync with state
   useEffect(() => { sessionIdRef.current = state.sessionId; }, [state.sessionId]);
   useEffect(() => { isAiTypingRef.current = state.isAiTyping; }, [state.isAiTyping]);
   useEffect(() => { limitHitRef.current = state.limitHit; }, [state.limitHit]);
@@ -216,8 +229,6 @@ export default function ChatWindow() {
   }, []);
 
   useEffect(() => { scrollToBottom(); }, [state.messages, state.isAiTyping, scrollToBottom]);
-
-  // Persist limitHit to sessionStorage
   useEffect(() => { writeLimitHit(state.limitHit); }, [state.limitHit]);
 
   // Load latest session on mount
@@ -230,11 +241,14 @@ export default function ChatWindow() {
         const sessions: any[] = res.data?.data?.sessions || [];
         if (sessions.length > 0) {
           const latest = sessions[0];
-          const msgRes = await api.get(`/chat/history/${latest._id}`);
+          // _id from aggregate is the sessionId string
+          const sid = latest._id || latest.sessionId;
+          if (!sid) { dispatch({ type: "HISTORY_FAILED" }); return; }
+          const msgRes = await api.get(`/chat/history/${sid}`);
           if (cancelled) return;
           const msgs: any[] = msgRes.data?.data?.messages || [];
           if (msgs.length > 0) {
-            optimisticSessionId.current = latest._id;
+            optimisticSessionId.current = sid;
             dispatch({
               type: "HISTORY_LOADED",
               messages: msgs.slice(-20).map((m) => ({
@@ -244,7 +258,7 @@ export default function ChatWindow() {
                 emotion: m.dominantEmotion || "neutral",
                 timestamp: formatTime(m.createdAt),
               })),
-              sessionId: latest._id,
+              sessionId: sid,
               hasMore: msgs.length >= 20,
             });
             return;
@@ -259,7 +273,6 @@ export default function ChatWindow() {
     return () => { cancelled = true; };
   }, []);
 
-  // Debounced load-earlier — reads sessionId from ref to avoid stale closure
   const loadEarlierMessages = useCallback(() => {
     const sid = sessionIdRef.current;
     if (!sid || loadingMoreRef.current) return;
@@ -283,7 +296,7 @@ export default function ChatWindow() {
         dispatch({ type: "LOAD_MORE_FAIL" });
       }
     }, 300);
-  }, []); // stable — reads from refs, no state deps needed
+  }, []);
 
   // Stable handleSend — reads guard values from refs, never recreated
   const handleSend = useCallback(async function sendMessage(message: string, isVoice = false) {
@@ -325,14 +338,45 @@ export default function ChatWindow() {
         aiContent: p.aiResponse.content,
       });
     } catch (err: any) {
+      // 429 with upgradeRequired = daily limit hit
       if (err?.response?.status === 429 && err?.response?.data?.upgradeRequired) {
         dispatch({ type: "SEND_LIMIT", tempId });
         return;
       }
+
+      // Backend returned a structured 500 with fallback data (chatController v7)
+      const errData = err?.response?.data?.data;
+      if (errData?.aiResponse?.content) {
+        dispatch({
+          type: "SEND_SUCCESS",
+          tempId,
+          userMsg: {
+            id: errData.userMessage?.id || tempId,
+            role: "user",
+            content: trimmed,
+            emotion: "neutral",
+            timestamp,
+            isVoice,
+          },
+          aiMsg: {
+            id: errData.aiResponse.id || `err_${Date.now()}`,
+            role: "assistant",
+            content: errData.aiResponse.content,
+            emotion: "neutral",
+            timestamp: formatTime(),
+          },
+          sessionId: errData.sessionId || activeSessionId,
+          crisis: false,
+          aiContent: errData.aiResponse.content,
+        });
+        return;
+      }
+
+      // Generic network/unknown error
       const fallback = "Sorry, kuch technical issue aa gaya. Ek second ruk — phir try karo. 💙";
       dispatch({ type: "SEND_ERROR", tempId, content: trimmed, isVoice, timestamp, fallback });
     }
-  }, []); // stable — all guards read from refs
+  }, []);
 
   const handleVoiceTranscript = useCallback((text: string) => handleSend(text, true), [handleSend]);
 
@@ -342,14 +386,14 @@ export default function ChatWindow() {
   }, []);
 
   const visible = state.messages.slice(-MAX_VISIBLE);
-  // Only block quick-prompts and send button — textarea stays editable while AI types
   const promptsDisabled = state.isAiTyping || state.limitHit;
 
   return (
     <div
       data-testid="chat-window"
       className="flex flex-col rounded-[2.5rem] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 overflow-hidden"
-      style={{ height: "680px" }}
+      // Fluid height: fills available space on desktop, min-height on mobile
+      style={{ minHeight: "520px", height: "100%" }}
     >
       {/* TOP BAR */}
       <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-4">
@@ -374,8 +418,9 @@ export default function ChatWindow() {
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-100 transition-colors"
             style={{ fontWeight: 600 }}
             title="Start new chat"
+            aria-label="Start new chat session"
           >
-            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
             </svg>
             New
@@ -387,8 +432,10 @@ export default function ChatWindow() {
                 ? "border-violet-200 bg-violet-50 text-violet-600 shadow-sm"
                 : "border-slate-200 bg-slate-50 text-slate-500 hover:border-violet-200 hover:bg-violet-50 hover:text-violet-600"
             }`}
+            aria-label={state.showVoice ? "Hide voice assistant" : "Show voice assistant"}
+            aria-pressed={state.showVoice}
           >
-            <Mic className="h-3.5 w-3.5" />
+            <Mic className="h-3.5 w-3.5" aria-hidden="true" />
             {state.showVoice ? "Hide Voice" : "Voice"}
           </button>
         </div>
@@ -458,12 +505,17 @@ export default function ChatWindow() {
           ))}
 
           {state.isAiTyping && (
-            <div className="flex items-end gap-3" aria-label="AI is typing" data-testid="ai-typing">
+            <div
+              className="flex items-end gap-3"
+              aria-label="AI is typing"
+              data-testid="ai-typing"
+              aria-live="polite"
+            >
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-indigo-100 text-sm">
                 🧠
               </div>
               <div className="rounded-[1.5rem] rounded-bl-sm border border-slate-100 bg-white px-5 py-3.5 shadow-sm">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
                   <span className="h-2 w-2 animate-bounce rounded-full bg-primary/50 [animation-delay:0ms]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-primary/50 [animation-delay:160ms]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-primary/50 [animation-delay:320ms]" />
@@ -474,18 +526,18 @@ export default function ChatWindow() {
         </div>
       </div>
 
-      {/* CRISIS CARD */}
+      {/* CRISIS BANNER — expanded variant with dismiss */}
       {state.showCrisis && (
-        <div className="shrink-0 px-5 pb-3">
-          <CrisisSupportCard />
+        <div className="shrink-0 px-5 pb-3" data-testid="crisis-support-section">
+          <CrisisSupportCard onDismiss={() => dispatch({ type: "DISMISS_CRISIS" })} />
         </div>
       )}
 
       {/* DAILY LIMIT BANNER */}
       {state.limitHit && (
-        <div className="shrink-0 mx-5 mb-3 rounded-2xl border border-violet-200 bg-violet-50 p-4">
+        <div className="shrink-0 mx-5 mb-3 rounded-2xl border border-violet-200 bg-violet-50 p-4" data-testid="limit-banner">
           <div className="flex items-start gap-3">
-            <Zap className="h-5 w-5 text-violet-500 shrink-0 mt-0.5" />
+            <Zap className="h-5 w-5 text-violet-500 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1">
               <p className="text-sm text-violet-900" style={{ fontWeight: 700 }}>Daily limit reached</p>
               <p className="text-xs text-violet-600 mt-0.5">
