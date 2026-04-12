@@ -24,6 +24,15 @@ const createBooking = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Doctor, date, and time are required' });
     }
 
+    if (![30, 45, 60].includes(Number(duration))) {
+      return res.status(400).json({ success: false, message: 'Duration must be 30, 45, or 60 minutes' });
+    }
+
+    // Validate doctorId is a valid ObjectId before hitting DB
+    if (!doctorId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
+
     const doctor = await Doctor.findOne({ _id: doctorId, verificationStatus: 'approved', isActive: true });
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
@@ -56,6 +65,12 @@ const createBooking = async (req, res) => {
 
     // Update doctor session count
     await Doctor.findByIdAndUpdate(doctorId, { $inc: { totalSessions: 1 } });
+
+    // Invalidate next-slots cache for this doctor so profile page reflects new booking
+    try {
+      const redis = require('../utils/redisClient');
+      await redis.del(`next_slots:${doctorId}`);
+    } catch { /* non-blocking */ }
 
     // Send confirmation email + WhatsApp (async, don't block)
     sendConfirmationEmail(booking, doctor, req.user).catch(() => {});
@@ -111,6 +126,9 @@ const createBooking = async (req, res) => {
 // ─── POST /api/bookings/:id/pay ───────────────────────────────────────────────
 const processPayment = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const { method = 'upi', transactionId = '' } = req.body;
     const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id });
 
@@ -154,8 +172,14 @@ const processPayment = async (req, res) => {
 const getMyBookings = async (req, res) => {
   try {
     const { status, page = 1 } = req.query;
+    const VALID_STATUSES = ['draft', 'upcoming', 'in_progress', 'completed', 'cancelled', 'no_show'];
     const filter = { userId: req.user._id };
-    if (status) filter.status = status;
+    if (status) {
+      if (!VALID_STATUSES.includes(status)) {
+        return res.status(400).json({ success: false, message: `Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}` });
+      }
+      filter.status = status;
+    }
     // Exclude draft (unpaid/abandoned) bookings from user-facing list
     else filter.status = { $ne: 'draft' };
 
@@ -176,6 +200,9 @@ const getMyBookings = async (req, res) => {
 // ─── GET /api/bookings/:id ────────────────────────────────────────────────────
 const getBookingById = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id })
       .populate('doctorId', 'name category degree languages sessionFees photo');
 
@@ -190,6 +217,9 @@ const getBookingById = async (req, res) => {
 // ─── PUT /api/bookings/:id/cancel ─────────────────────────────────────────────
 const cancelBooking = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const { reason = '' } = req.body;
     const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id });
 
@@ -279,8 +309,20 @@ const cancelBooking = async (req, res) => {
 // ─── PUT /api/bookings/:id/reschedule ─────────────────────────────────────────
 const rescheduleBooking = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const { date, time } = req.body;
     if (!date || !time) return res.status(400).json({ success: false, message: 'New date and time required' });
+
+    // Validate date is not in the past
+    const newDateTime = new Date(`${date}T${time}:00`);
+    if (isNaN(newDateTime.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid date or time format' });
+    }
+    if (newDateTime < new Date()) {
+      return res.status(400).json({ success: false, message: 'Cannot reschedule to a past date and time' });
+    }
 
     const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -311,6 +353,9 @@ const rescheduleBooking = async (req, res) => {
 // ─── GET /api/bookings/:id/invoice ────────────────────────────────────────────
 const getInvoice = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id })
       .populate('doctorId', 'name category degree')
       .populate('userId', 'displayName');
@@ -367,6 +412,9 @@ async function sendConfirmationEmail(booking, doctor, user) {
 // ─── GET /api/bookings/:id/invoice/download ───────────────────────────────────
 const downloadInvoicePDF = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id })
       .populate('doctorId', 'name category degree')
       .populate('userId', 'displayName');
@@ -400,4 +448,20 @@ const downloadInvoicePDF = async (req, res) => {
   }
 };
 
-module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF };
+// ─── GET /api/bookings/check-slot ─────────────────────────────────────────────
+// Real-time slot availability check during booking flow (prevents stale slot selection)
+const checkSlotAvailability = async (req, res) => {
+  try {
+    const { doctorId, date, time } = req.query;
+    if (!doctorId || !date || !time)
+      return res.status(400).json({ success: false, message: 'doctorId, date, and time are required' });
+    const conflict = await Booking.findOne({
+      doctorId, date, time, status: { $in: ['upcoming', 'in_progress'] },
+    }).select('_id');
+    return res.json({ success: true, data: { available: !conflict } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF, checkSlotAvailability };

@@ -5,6 +5,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const {
   getDoctors, getDoctorById, getDoctorSlots,
   registerDoctor, addReview, matchDoctors, getDoctorCompleteness,
+  getNextAvailableSlots,
 } = require('../controllers/doctorController');
 
 // Doctor registration: 3 per IP per day
@@ -42,6 +43,7 @@ router.get('/', doctorsListLimiter, getDoctors);
 router.get('/match', protect, matchDoctors);
 router.get('/:id', getDoctorById);
 router.get('/:id/slots', getDoctorSlots);
+router.get('/:id/next-slots', getNextAvailableSlots);
 // Completeness is doctor-only — requires auth (only the doctor checks their own profile)
 router.get('/:id/completeness', protect, getDoctorCompleteness);
 

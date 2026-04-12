@@ -112,7 +112,7 @@ const createOrder = async (req, res) => {
 // ─── POST /api/payments/verify ────────────────────────────────────────────────
 const verifyPayment = async (req, res) => {
   try {
-    const { bookingId, razorpay_order_id, razorpay_payment_id, razorpay_signature, isMock } = req.body;
+    const { bookingId, razorpay_order_id, razorpay_payment_id, razorpay_signature, isMock, method } = req.body;
 
     const booking = await Booking.findOne({ _id: bookingId, userId: req.user._id });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -133,7 +133,7 @@ const verifyPayment = async (req, res) => {
     // Mark booking as paid and promote draft → upcoming
     await Booking.findByIdAndUpdate(bookingId, {
       paymentStatus: 'paid',
-      paymentMethod: isMock ? 'mock' : 'razorpay',
+      paymentMethod: isMock ? (method || 'mock') : 'razorpay',
       paymentId: razorpay_payment_id || `mock_${Date.now()}`,
       $set: { status: booking.status === 'draft' ? 'upcoming' : booking.status },
     });

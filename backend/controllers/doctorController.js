@@ -398,5 +398,63 @@ async function getDoctorCompleteness(req, res) {
   }
 }
 
-module.exports = { getDoctors, getDoctorById, getDoctorSlots, registerDoctor, addReview, matchDoctors, verifyDoctor, getAdminDoctors, getDoctorCompleteness };
+module.exports = { getDoctors, getDoctorById, getDoctorSlots, registerDoctor, addReview, matchDoctors, verifyDoctor, getAdminDoctors, getDoctorCompleteness, getNextAvailableSlots };
+
+// ─── GET /api/doctors/:id/next-slots ─────────────────────────────────────────
+// Returns next 3 available slots across upcoming days — used on doctor profile page
+// Redis-cached per doctor for 5 minutes (300s) — avoids up to 14 DB queries per call
+async function getNextAvailableSlots(req, res) {
+  try {
+    const redis = require('../utils/redisClient');
+    const cacheKey = `next_slots:${req.params.id}`;
+
+    // Try cache first
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      return res.json({ success: true, data: { slots: JSON.parse(cached), fromCache: true } });
+    }
+
+    const doctor = await Doctor.findOne({
+      _id: req.params.id,
+      verificationStatus: 'approved',
+      isVerified: true,
+      isActive: true,
+    }).select('availability');
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const Booking = require('../models/Booking');
+    const results = [];
+    const today = new Date();
+
+    for (let dayOffset = 0; dayOffset < 14 && results.length < 3; dayOffset++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() + dayOffset);
+      const dateStr = d.toISOString().split('T')[0];
+      const dayName = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+
+      const dayAvail = doctor.availability.find(a => a.day === dayName);
+      if (!dayAvail || !dayAvail.slots.length) continue;
+
+      const bookedSlots = await Booking.find({
+        doctorId: req.params.id,
+        date: dateStr,
+        status: { $in: ['upcoming', 'in_progress'] },
+      }).select('time');
+      const bookedTimes = new Set(bookedSlots.map(b => b.time));
+
+      for (const slot of dayAvail.slots) {
+        if (!bookedTimes.has(slot) && results.length < 3) {
+          results.push({ date: dateStr, time: slot, day: dayName });
+        }
+      }
+    }
+
+    // Cache for 5 minutes — invalidated naturally on next booking creation
+    await redis.set(cacheKey, JSON.stringify(results), 'EX', 300);
+
+    return res.json({ success: true, data: { slots: results } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
 
