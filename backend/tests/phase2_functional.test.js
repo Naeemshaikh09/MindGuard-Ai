@@ -251,6 +251,33 @@ describe('D. Doctor System', () => {
     expect(res.status).toBe(200);
   });
 
+  test('doctor listing only returns isVerified doctors', async () => {
+    const res = await request(BASE_URL).get('/api/doctors');
+    expect(res.status).toBe(200);
+    const doctors = (res.body.data && res.body.data.doctors) || [];
+    // Every doctor in the public listing must be verified
+    doctors.forEach(function(doc) {
+      expect(doc.isVerified).toBe(true);
+      expect(doc.verificationStatus).toBe('approved');
+    });
+  });
+
+  test('doctor profile by ID only returns verified doctor', async () => {
+    const listRes = await request(BASE_URL).get('/api/doctors');
+    expect(listRes.status).toBe(200);
+    const doctors = listRes.body.data && listRes.body.data.doctors;
+    if (!doctors || doctors.length === 0) return; // no seeded doctors, skip
+    const id = doctors[0]._id;
+    const res = await request(BASE_URL).get(`/api/doctors/${id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.doctor.isVerified).toBe(true);
+    expect(res.body.data.doctor.verificationStatus).toBe('approved');
+    // Sensitive fields must not be present
+    expect(res.body.data.doctor.bankDetails).toBeUndefined();
+    expect(res.body.data.doctor.verificationHistory).toBeUndefined();
+    expect(res.body.data.doctor.twoFactorSecret).toBeUndefined();
+  });
+
   test('doctor match requires auth — route is /api/doctors/match', async () => {
     // Route is GET /api/doctors/match (not /recommendations)
     const res = await request(BASE_URL).get('/api/doctors/match');

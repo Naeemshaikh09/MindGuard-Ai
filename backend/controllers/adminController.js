@@ -231,8 +231,8 @@ async function getDoctorVerificationDetail(req, res) {
 }
 
 // ─── PUT /api/admin/doctors/:id/verification-layer ───────────────────────────
-// Update individual verification layer (identity / credential / platform)
-// body: { layer: 'identity'|'credential'|'platform', status: 'verified'|'rejected'|'pending', notes: '' }
+// Legacy combined endpoint — kept for backward compat with existing admin UI calls.
+// New code should use the named layer endpoints (approve-layer1, approve-layer2, approve, reject).
 async function updateDoctorVerificationLayer(req, res) {
   if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
   try {
@@ -244,26 +244,12 @@ async function updateDoctorVerificationLayer(req, res) {
       return res.status(400).json({ success: false, message: 'Invalid status' });
     }
 
-    const update = {};
-
-    if (layer === 'identity') {
-      update['identityVerification.identityStatus'] = status;
-      update['identityVerification.identityNotes'] = notes || '';
-    } else if (layer === 'credential') {
-      update['credentialVerification.credentialStatus'] = status;
-      update['credentialVerification.credentialNotes'] = notes || '';
-    } else if (layer === 'platform') {
-      update['platformApproval.adminReviewed'] = true;
-      update['platformApproval.approvedBy'] = req.user.displayName || 'admin';
-      update['platformApproval.approvalNotes'] = notes || '';
-    }
-
-    // Auto-compute overall verificationStatus based on all 3 layers
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
-    // Apply the layer update first
-    Object.assign(doctor, {});
+    const fromStatus = doctor.verificationStatus;
+
+    // Apply the layer update
     if (layer === 'identity') {
       doctor.identityVerification.identityStatus = status;
       doctor.identityVerification.identityNotes = notes || '';
@@ -276,7 +262,7 @@ async function updateDoctorVerificationLayer(req, res) {
       doctor.platformApproval.approvalNotes = notes || '';
     }
 
-    // Determine overall status
+    // Determine overall status from all 3 layers
     const idStatus = doctor.identityVerification?.identityStatus;
     const credStatus = doctor.credentialVerification?.credentialStatus;
     const platformReviewed = doctor.platformApproval?.adminReviewed;
@@ -292,21 +278,20 @@ async function updateDoctorVerificationLayer(req, res) {
       doctor.verificationStatus = 'under_review';
     }
 
+    // Use recordVerificationEvent — writes to BOTH embedded array AND DoctorVerificationEvent collection
+    await recordVerificationEvent(doctor, {
+      layer,
+      fromStatus,
+      toStatus: doctor.verificationStatus,
+      adminId: req.user._id,
+      adminDisplayName: req.user.displayName || '',
+      notes: notes || `Layer "${layer}" set to "${status}"`,
+      ipAddress: req.ip,
+    });
+
     await doctor.save();
 
     logAdminAction(req, `verify_doctor_${layer}`, req.params.id);
-
-    // Append to verificationHistory (spec task 8.1 — append-only audit trail)
-    await Doctor.findByIdAndUpdate(req.params.id, {
-      $push: {
-        verificationHistory: {
-          status: doctor.verificationStatus,
-          adminId: req.user._id,
-          timestamp: new Date(),
-          notes: notes || `Layer "${layer}" set to "${status}"`,
-        },
-      },
-    });
 
     // Per-layer email notification to doctor
     setImmediate(async () => {

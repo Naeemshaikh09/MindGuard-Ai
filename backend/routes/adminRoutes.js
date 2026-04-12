@@ -24,22 +24,10 @@ router.get('/recent-activity', protect, require2FA, getRecentActivity);
 router.delete('/forum/:postId', protect, require2FA, deleteForumPost);
 router.get('/crisis-alerts', protect, require2FA, getCrisisAlerts);
 router.get('/doctors', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), getAdminDoctors);
-router.get('/doctors/:id/verification', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), getDoctorVerificationDetail);
-
-// Sensitive doctor verification actions — require role + re-authentication
-router.put('/doctors/:id/verify', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, verifyDoctor);
-router.put('/doctors/:id/verification-layer', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, updateDoctorVerificationLayer);
-
-// ─── Named 3-layer verification actions (spec: tasks.md 8.2–8.6) ─────────────
-router.post('/doctors/:id/approve-layer1', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, approveLayer1);
-router.post('/doctors/:id/approve-layer2', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, approveLayer2);
-router.post('/doctors/:id/approve', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, approveDoctor);
-router.post('/doctors/:id/reject', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, rejectDoctor);
-router.post('/doctors/:id/request-correction', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, requestCorrection);
 
 // ─── Signed URL for admin document review (spec: tasks.md 9.2) ───────────────
+// MUST be registered BEFORE /:id routes — otherwise Express matches /:id first
 // GET /api/admin/doctors/:doctorId/documents/:fieldName
-// Generates a 15-min signed Cloudinary URL. Requires re-auth. Logs to AuditLog.
 router.get('/doctors/:doctorId/documents/:fieldName', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
   try {
     const Doctor = require('../models/Doctor');
@@ -60,7 +48,6 @@ router.get('/doctors/:doctorId/documents/:fieldName', protect, require2FA, requi
       return res.status(404).json({ success: false, message: `Document "${fieldName}" has not been uploaded yet.` });
     }
 
-    // Generate signed URL — 15-minute TTL (spec: tasks.md 9.2)
     if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY) {
       return res.status(503).json({ success: false, message: 'Document storage not configured. Set CLOUDINARY_* env vars.' });
     }
@@ -74,7 +61,6 @@ router.get('/doctors/:doctorId/documents/:fieldName', protect, require2FA, requi
     });
 
     const expiresAt = Math.floor(Date.now() / 1000) + 900; // 15 minutes
-    // Determine resource type from publicId or default to 'image'
     const resourceType = publicId.includes('/raw/') ? 'raw' : 'image';
     const signedUrl = cloudinary.utils.private_download_url(publicId, '', {
       resource_type: resourceType,
@@ -82,7 +68,6 @@ router.get('/doctors/:doctorId/documents/:fieldName', protect, require2FA, requi
       attachment: false,
     });
 
-    // Audit log — every document access is recorded (spec: tasks.md 9.2)
     AuditLog.create({
       userId: req.user._id,
       action: 'doctor_document_accessed',
@@ -90,29 +75,30 @@ router.get('/doctors/:doctorId/documents/:fieldName', protect, require2FA, requi
       resourceId: doctorId,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent']?.slice(0, 200),
-      metadata: {
-        adminId: req.user._id,
-        doctorId,
-        fieldName,
-        doctorName: doctor.name,
-        expiresAt: new Date(expiresAt * 1000).toISOString(),
-      },
+      metadata: { adminId: req.user._id, doctorId, fieldName, doctorName: doctor.name, expiresAt: new Date(expiresAt * 1000).toISOString() },
     }).catch(() => {});
 
-    // Return signed URL — never return raw Cloudinary storage URL (spec req 5.11)
     return res.json({
       success: true,
-      data: {
-        signedUrl,
-        fieldName,
-        expiresAt: new Date(expiresAt * 1000).toISOString(),
-        ttlSeconds: 900,
-      },
+      data: { signedUrl, fieldName, expiresAt: new Date(expiresAt * 1000).toISOString(), ttlSeconds: 900 },
     });
   } catch (err) {
     return res.status(502).json({ success: false, message: 'Failed to generate document URL. Please retry.' });
   }
 });
+
+router.get('/doctors/:id/verification', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), getDoctorVerificationDetail);
+
+// Sensitive doctor verification actions — require role + re-authentication
+router.put('/doctors/:id/verify', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, verifyDoctor);
+router.put('/doctors/:id/verification-layer', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, updateDoctorVerificationLayer);
+
+// ─── Named 3-layer verification actions (spec: tasks.md 8.2–8.6) ─────────────
+router.post('/doctors/:id/approve-layer1', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, approveLayer1);
+router.post('/doctors/:id/approve-layer2', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, approveLayer2);
+router.post('/doctors/:id/approve', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, approveDoctor);
+router.post('/doctors/:id/reject', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, rejectDoctor);
+router.post('/doctors/:id/request-correction', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, requestCorrection);
 
 // v2 arch: forum moderation queue
 router.get('/forum/moderation-queue', protect, require2FA, async (req, res) => {

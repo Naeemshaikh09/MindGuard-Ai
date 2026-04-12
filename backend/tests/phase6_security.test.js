@@ -275,6 +275,12 @@ describe('6.6 Data Security', () => {
     doctors.forEach(function(doc) {
       expect(doc.password).toBeUndefined();
       expect(doc.bankDetails).toBeUndefined();
+      // v2 arch: verify new sensitive fields are also stripped
+      expect(doc.verificationHistory).toBeUndefined();
+      expect(doc.twoFactorSecret).toBeUndefined();
+      expect(doc.twoFactorEnabled).toBeUndefined();
+      expect(doc.digilockerVerified).toBeUndefined();
+      expect(doc.bankDetailsEncrypted).toBeUndefined();
     });
   });
 
