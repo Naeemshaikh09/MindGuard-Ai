@@ -6,7 +6,7 @@
  * Triggered by crisis detection in chat. Always shows iCall + AASRA + Emergency.
  */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PhoneCall, ShieldAlert, X, ChevronDown, ChevronUp } from "lucide-react";
 
 interface CrisisBannerProps {
@@ -22,6 +22,11 @@ const HELPLINES = [
 
 export default function CrisisBanner({ variant = "inline", onDismiss }: CrisisBannerProps) {
   const [expanded, setExpanded] = useState(variant === "expanded");
+
+  // Sync expanded state if variant prop changes (e.g. parent switches from inline to expanded)
+  useEffect(() => {
+    if (variant === "expanded") setExpanded(true);
+  }, [variant]);
 
   if (variant === "floating") {
     return (

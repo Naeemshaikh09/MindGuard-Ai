@@ -58,6 +58,29 @@ const MAX_VISIBLE = 50;
 const LIMIT_HIT_KEY = "mg_chat_limit_hit";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
+/** Fetch with automatic JWT refresh on 401 — mirrors lib/api.ts Axios interceptor */
+async function authFetch(url: string, init?: RequestInit): Promise<Response> {
+  const token = getToken() ?? "";
+  const res = await fetch(url, { ...init, headers: { ...init?.headers, Authorization: `Bearer ${token}` } });
+  if (res.status !== 401) return res;
+  // Try refresh
+  const { getRefreshToken, setToken, setRefreshToken, clearStorage } = await import("@/lib/storage");
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) { clearStorage(); if (typeof window !== "undefined") window.location.href = "/login"; return res; }
+  try {
+    const rr = await fetch(`${API_BASE}/auth/refresh`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refreshToken }) });
+    if (!rr.ok) throw new Error("refresh failed");
+    const rd = await rr.json();
+    setToken(rd.data.token);
+    setRefreshToken(rd.data.refreshToken);
+    return fetch(url, { ...init, headers: { ...init?.headers, Authorization: `Bearer ${rd.data.token}` } });
+  } catch {
+    clearStorage();
+    if (typeof window !== "undefined") window.location.href = "/login";
+    return res;
+  }
+}
+
 function formatTime(d?: string | Date): string {
   return (d ? new Date(d) : new Date()).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
 }
@@ -87,9 +110,9 @@ function chatReducer(state: ChatState, action: ChatAction): ChatState {
       return { ...state, messages: [...without, action.userMsg, { id: STREAMING_ID, role: "assistant", content: "", emotion: "neutral", timestamp: formatTime(), streaming: true }], sessionId: action.sessionId };
     }
     case "STREAM_TOKEN": return { ...state, messages: state.messages.map(m => m.id === STREAMING_ID ? { ...m, content: m.content + action.token } : m) };
-    case "STREAM_DONE": return { ...state, isAiTyping: false, messages: state.messages.map(m => m.id === STREAMING_ID ? { ...action.aiMsg, streaming: false } : m), sessionId: action.sessionId, showCrisis: action.crisis, lastAiResponse: action.aiContent };
-    case "SEND_SUCCESS": { const w = state.messages.filter(m => m.id !== action.tempId && m.id !== STREAMING_ID); return { ...state, isAiTyping: false, messages: [...w, action.userMsg, action.aiMsg], sessionId: action.sessionId, showCrisis: action.crisis, lastAiResponse: action.aiContent }; }
-    case "SEND_ERROR": { const w = state.messages.filter(m => m.id !== action.tempId && m.id !== STREAMING_ID); return { ...state, isAiTyping: false, messages: [...w, { id: action.tempId, role: "user", content: action.content, emotion: "neutral", timestamp: action.timestamp, isVoice: action.isVoice }, { id: `err_${Date.now()}`, role: "assistant", content: action.fallback, emotion: "neutral", timestamp: formatTime() }], lastAiResponse: action.fallback }; }
+    case "STREAM_DONE": return { ...state, isAiTyping: false, messages: state.messages.map(m => m.id === STREAMING_ID ? { ...action.aiMsg, streaming: false } : m), sessionId: action.sessionId, showCrisis: action.crisis, showFloatingCrisis: action.crisis ? state.showFloatingCrisis : false, lastAiResponse: action.aiContent };
+    case "SEND_SUCCESS": { const w = state.messages.filter(m => m.id !== action.tempId && m.id !== STREAMING_ID); return { ...state, isAiTyping: false, messages: [...w, action.userMsg, action.aiMsg], sessionId: action.sessionId, showCrisis: action.crisis, showFloatingCrisis: action.crisis ? state.showFloatingCrisis : false, lastAiResponse: action.aiContent }; }
+    case "SEND_ERROR": { const w = state.messages.filter(m => m.id !== action.tempId && m.id !== STREAMING_ID); return { ...state, isAiTyping: false, showFloatingCrisis: false, messages: [...w, { id: action.tempId, role: "user", content: action.content, emotion: "neutral", timestamp: action.timestamp, isVoice: action.isVoice }, { id: `err_${Date.now()}`, role: "assistant", content: action.fallback, emotion: "neutral", timestamp: formatTime() }], lastAiResponse: action.fallback }; }
     case "SEND_LIMIT": return { ...state, isAiTyping: false, limitHit: true, messages: state.messages.filter(m => m.id !== STREAMING_ID) };
     case "LOAD_MORE_START": return { ...state, loadingMore: true };
     case "LOAD_MORE_DONE": return { ...state, loadingMore: false, hasMore: false, messages: action.messages };
@@ -166,15 +189,14 @@ export default function ChatWindow() {
     let cancelled = false;
     async function load() {
       try {
-        const token = getToken();
-        const r = await fetch(`${API_BASE}/chat/sessions`, { headers: { Authorization: `Bearer ${token}` } });
+        const r = await authFetch(`${API_BASE}/chat/sessions`);
         if (!r.ok || cancelled) { dispatch({ type: "HISTORY_FAILED" }); return; }
         const json = await r.json();
         const sessions: any[] = json?.data?.sessions || [];
         if (sessions.length > 0) {
           const sid = sessions[0]._id || sessions[0].sessionId;
           if (!sid) { dispatch({ type: "HISTORY_FAILED" }); return; }
-          const r2 = await fetch(`${API_BASE}/chat/history/${sid}`, { headers: { Authorization: `Bearer ${token}` } });
+          const r2 = await authFetch(`${API_BASE}/chat/history/${sid}`);
           if (cancelled) return;
           const j2 = await r2.json();
           const msgs: any[] = j2?.data?.messages || [];
@@ -198,8 +220,7 @@ export default function ChatWindow() {
     loadMoreTimer.current = setTimeout(async () => {
       dispatch({ type: "LOAD_MORE_START" });
       try {
-        const token = getToken();
-        const r = await fetch(`${API_BASE}/chat/history/${sid}`, { headers: { Authorization: `Bearer ${token}` } });
+        const r = await authFetch(`${API_BASE}/chat/history/${sid}`);
         const j = await r.json();
         const msgs: any[] = j?.data?.messages || [];
         dispatch({ type: "LOAD_MORE_DONE", messages: msgs.map((m: any) => ({ id: m._id, role: m.role, content: m.content, emotion: m.dominantEmotion || "neutral", timestamp: formatTime(m.createdAt) })) });
@@ -217,40 +238,12 @@ export default function ChatWindow() {
     const activeSessionId = sessionIdRef.current ?? optimisticSessionId.current;
     dispatch({ type: "SEND_START", tempId, content: trimmed, isVoice, timestamp });
 
-    async function doStream(authToken: string): Promise<Response> {
-      const params = new URLSearchParams({ message: trimmed, sessionId: activeSessionId });
-      return fetch(`${API_BASE}/chat/stream?${params}`, {
-        headers: { Authorization: `Bearer ${authToken}`, Accept: "text/event-stream" },
-      });
-    }
-
     try {
-      let token = getToken() ?? "";
-      let response = await doStream(token);
-
-      // Auto-refresh on 401 — mirrors the Axios interceptor in lib/api.ts
-      if (response.status === 401) {
-        const { getRefreshToken, setToken, setRefreshToken, clearStorage } = await import("@/lib/storage");
-        const refreshToken = getRefreshToken();
-        if (!refreshToken) { clearStorage(); window.location.href = "/login"; return; }
-        try {
-          const rr = await fetch(`${API_BASE}/auth/refresh`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ refreshToken }),
-          });
-          if (!rr.ok) throw new Error("refresh failed");
-          const rd = await rr.json();
-          setToken(rd.data.token);
-          setRefreshToken(rd.data.refreshToken);
-          token = rd.data.token;
-          response = await doStream(token);
-        } catch {
-          clearStorage();
-          window.location.href = "/login";
-          return;
-        }
-      }
+      const params = new URLSearchParams({ message: trimmed, sessionId: activeSessionId });
+      // authFetch handles 401 + JWT refresh automatically
+      const response = await authFetch(`${API_BASE}/chat/stream?${params}`, {
+        headers: { Accept: "text/event-stream" },
+      });
 
       if (!response.ok || !response.body) {
         const errJson = await response.json().catch(() => ({}));
@@ -376,3 +369,4 @@ export default function ChatWindow() {
     </div>
   );
 }
+
