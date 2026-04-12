@@ -25,6 +25,9 @@ const markAllRead = async (req, res) => {
 // ─── PUT /api/notifications/:id/read ─────────────────────────────────────────
 const markRead = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid notification ID' });
+    }
     await Notification.findOneAndUpdate({ _id: req.params.id, userId: req.user._id }, { isRead: true });
     return res.json({ success: true });
   } catch (err) {

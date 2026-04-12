@@ -28,7 +28,8 @@ const exportUserData = async (req, res) => {
     await redis.set(cooldownKey, '1', 'EX', EXPORT_COOLDOWN_TTL);
 
     const ConsentLog = require('../models/ConsentLog');
-    const [user, moods, chats, assessments, journals, posts, bookings, consentHistory] = await Promise.all([
+    const SessionSummary = require('../models/SessionSummary');
+    const [user, moods, chats, assessments, journals, posts, bookings, consentHistory, sessionSummaries] = await Promise.all([
       User.findById(userId).select('-password').lean(),
       MoodLog.find({ userId }).sort('-createdAt').lean(),
       ChatMessage.find({ userId }).sort('-createdAt').limit(500).lean(),
@@ -37,6 +38,7 @@ const exportUserData = async (req, res) => {
       ForumPost.find({ userId }).sort('-createdAt').lean(),
       Booking.find({ userId }).sort('-createdAt').lean(),
       ConsentLog.find({ userId }).sort('-createdAt').lean(),
+      SessionSummary.find({ userId }).sort('-createdAt').select('-transcript').lean(),
     ]);
 
     const exportData = {
@@ -100,6 +102,7 @@ const exportUserData = async (req, res) => {
         totalJournals: journals.length,
         totalForumPosts: posts.length,
         totalBookings: bookings.length,
+        totalSessionSummaries: sessionSummaries.length,
       },
       bookings: bookings.map(b => ({
         date: b.date,
@@ -110,6 +113,17 @@ const exportUserData = async (req, res) => {
         status: b.status,
         paymentStatus: b.paymentStatus,
         createdAt: b.createdAt,
+      })),
+      sessionSummaries: sessionSummaries.map(s => ({
+        summary: s.summary,
+        emotionalThemes: s.emotionalThemes,
+        keyPoints: s.keyPoints,
+        copingRecommendations: s.copingRecommendations,
+        riskLevel: s.riskLevel,
+        overallSentiment: s.overallSentiment,
+        followUpInterval: s.followUpInterval,
+        nextGoals: s.nextGoals,
+        createdAt: s.createdAt,
       })),
       // v2 arch: consent history included per DPDP Act 2023
       consentHistory: consentHistory.map(c => ({

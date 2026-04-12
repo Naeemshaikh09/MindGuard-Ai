@@ -27,6 +27,9 @@ async function callGemini(prompt) {
 const completeSession = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const booking = await Booking.findById(bookingId)
       .populate('doctorId', 'name category')
       .populate('userId', 'displayName');
@@ -48,6 +51,9 @@ const completeSession = async (req, res) => {
 const generateSummary = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const { notes = '' } = req.body;
 
     const booking = await Booking.findById(bookingId)
@@ -68,6 +74,9 @@ const generateSummary = async (req, res) => {
 const getSummary = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const userId = req.user._id;
 
     // Ownership check: only the patient or the assigned doctor can view
@@ -144,8 +153,11 @@ const getSummary = async (req, res) => {
 // ─── PUT /api/sessions/:bookingId/doctor-notes ───────────────────────────────
 const saveDoctorNotes = async (req, res) => {
   try {
-    const { subjective, objective, assessment, plan, transcript = '' } = req.body;
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
+    const { subjective, objective, assessment, plan, transcript = '' } = req.body;
 
     const booking = await Booking.findById(bookingId);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -202,6 +214,9 @@ const createDailyRoom = async (req, res) => {
   try {
     const { bookingId } = req.body;
     if (!bookingId) return res.status(400).json({ success: false, message: 'bookingId required' });
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
 
     const booking = await Booking.findById(bookingId)
       .populate('userId', 'displayName settings')
@@ -386,6 +401,9 @@ ${transcript ? '- Use the transcript to generate a more accurate, specific summa
 const downloadSessionReport = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const userId = req.user._id;
 
     // Ownership check: only patient or assigned doctor can download

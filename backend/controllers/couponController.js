@@ -46,6 +46,7 @@ const validateCoupon = async (req, res) => {
 const applyCoupon = async (req, res) => {
   try {
     const { code } = req.body;
+    if (!code) return res.status(400).json({ success: false, message: 'Coupon code required' });
     const coupon = await Coupon.findOne({ code: code.toUpperCase().trim(), isActive: true });
     if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
 
@@ -87,6 +88,9 @@ const getCoupons = async (req, res) => {
 // ─── Admin: PUT /api/coupons/:id ──────────────────────────────────────────────
 const updateCoupon = async (req, res) => {
   try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid coupon ID' });
+    }
     const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after' });
     if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
     return res.json({ success: true, data: { coupon } });

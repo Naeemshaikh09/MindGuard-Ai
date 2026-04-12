@@ -7,6 +7,9 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const submitIntake = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const booking = await Booking.findOne({ _id: bookingId, userId: req.user._id });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
 
@@ -25,6 +28,10 @@ const submitIntake = async (req, res) => {
 // ─── GET /api/intake/:bookingId ───────────────────────────────────────────────
 const getIntake = async (req, res) => {
   try {
+    const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const form = await IntakeForm.findOne({ bookingId: req.params.bookingId });
     return res.json({ success: true, data: { form } });
   } catch (err) {

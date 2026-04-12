@@ -6,8 +6,21 @@ const { createNotification } = require('./notificationController');
 const getMessages = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const booking = await Booking.findById(bookingId);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    // Only the patient or the assigned doctor can read messages
+    const isPatient = booking.userId.toString() === req.user._id.toString();
+    const Doctor = require('../models/Doctor');
+    const doctorProfile = await Doctor.findOne({ _id: booking.doctorId }).select('_id').lean();
+    const isDoctorOwner = doctorProfile && req.user.linkedDoctorId &&
+      doctorProfile._id.toString() === req.user.linkedDoctorId.toString();
+    if (!isPatient && !isDoctorOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
 
     const messages = await DirectMessage.find({ bookingId }).sort('createdAt').limit(100);
 
@@ -27,6 +40,9 @@ const getMessages = async (req, res) => {
 const sendMessage = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const { content } = req.body;
     if (!content?.trim()) return res.status(400).json({ success: false, message: 'Message content required' });
 
@@ -35,8 +51,15 @@ const sendMessage = async (req, res) => {
       .populate('doctorId', 'name');
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
 
-    // Determine sender role
+    // Determine sender role — only patient or assigned doctor can send
     const isPatient = booking.userId._id.toString() === req.user._id.toString();
+    const Doctor = require('../models/Doctor');
+    const doctorProfile = await Doctor.findOne({ _id: booking.doctorId }).select('_id').lean();
+    const isDoctorOwner = doctorProfile && req.user.linkedDoctorId &&
+      doctorProfile._id.toString() === req.user.linkedDoctorId.toString();
+    if (!isPatient && !isDoctorOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
     const senderRole = isPatient ? 'patient' : 'doctor';
 
     const message = await DirectMessage.create({
