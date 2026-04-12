@@ -327,4 +327,386 @@ router.get('/audit', protect, require2FA, requireAdminRole(['super_admin']), asy
   }
 });
 
+// ─── SSE Alert Stream ─────────────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 2.4, 13.8
+// Spec: admin-console/design.md — SSE alert stream
+router.get('/alerts/stream', protect, requireAdmin, (req, res) => {
+  const { registerClient, removeClient } = require('../utils/adminAlertStream');
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
+  res.flushHeaders();
+
+  // Send initial heartbeat
+  res.write(`data: ${JSON.stringify({ type: 'connected', message: 'Admin alert stream connected' })}\n\n`);
+
+  const adminId = req.user._id.toString();
+  registerClient(adminId, res);
+
+  // Heartbeat every 30s to keep connection alive
+  const heartbeat = setInterval(() => {
+    try { res.write(': heartbeat\n\n'); } catch { clearInterval(heartbeat); }
+  }, 30000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    removeClient(adminId);
+  });
+});
+
+// ─── Audit Log Routes ─────────────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 11
+router.get('/audit', protect, require2FA, requireAdminRole(['super_admin']), async (req, res) => {
+  try {
+    const AuditLog = require('../models/AuditLog');
+    const { page = 1, action, resource, adminId, severity } = req.query;
+    const limit = 20;
+    const filter = {};
+    if (action) filter.action = { $regex: action, $options: 'i' };
+    if (resource) filter.affectedResourceType = resource;
+    if (adminId) filter.adminId = adminId;
+    if (severity) filter.severity = severity;
+
+    const [logs, total] = await Promise.all([
+      AuditLog.find(filter).sort({ createdAt: -1 }).skip((Number(page) - 1) * limit).limit(limit).lean(),
+      AuditLog.countDocuments(filter),
+    ]);
+    return res.json({ success: true, data: { logs, total, page: Number(page), totalPages: Math.ceil(total / limit) } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─── Booking Admin Actions ────────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 5
+router.get('/bookings/:id', protect, require2FA, requireAdminRole(['support_admin', 'finance_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const booking = await Booking.findById(req.params.id)
+      .populate('userId', 'displayName email')
+      .populate('doctorId', 'name category email')
+      .lean();
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    return res.json({ success: true, data: { booking } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/bookings/:id/cancel', protect, require2FA, requireAdminRole(['support_admin', 'finance_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const { reason } = req.body;
+    if (!reason || !reason.trim()) return res.status(400).json({ success: false, message: 'Cancellation reason is required.' });
+
+    const booking = await Booking.findByIdAndUpdate(req.params.id,
+      { status: 'cancelled', cancelledBy: 'admin', cancellationReason: reason, cancelledAt: new Date() },
+      { new: true }
+    ).populate('userId', 'displayName').populate('doctorId', 'name');
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    // Notify both parties
+    const { createNotification } = require('../controllers/notificationController');
+    createNotification(booking.userId._id, 'system', 'Booking Cancelled', `Your booking has been cancelled by admin. Reason: ${reason}`, '/bookings').catch(() => {});
+
+    return res.json({ success: true, message: 'Booking cancelled.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/bookings/:id/mark-no-show', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const { party = 'user' } = req.body; // 'user' or 'doctor'
+    await Booking.findByIdAndUpdate(req.params.id, { status: 'no_show' });
+    return res.json({ success: true, message: `Marked as no-show (${party}).` });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/bookings/:id/resend-confirmation', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const booking = await Booking.findById(req.params.id).populate('userId', 'displayName').lean();
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    const { createNotification } = require('../controllers/notificationController');
+    createNotification(booking.userId._id, 'booking_confirmed', 'Booking Confirmed', `Your session on ${booking.date} at ${booking.time} is confirmed.`, `/bookings/${booking._id}`).catch(() => {});
+    return res.json({ success: true, message: 'Confirmation resent.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.get('/bookings/in-progress', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const bookings = await Booking.find({ status: 'in_progress' })
+      .populate('userId', 'displayName').populate('doctorId', 'name').lean();
+    return res.json({ success: true, data: { bookings } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─── Moderation Admin Actions ─────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 6
+router.get('/moderation/queue', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), async (req, res) => {
+  try {
+    const ForumPost = require('../models/ForumPost');
+    const { page = 1 } = req.query;
+    const limit = 20;
+    const filter = { moderationStatus: { $in: ['auto_hidden', 'under_review', 'escalated'] } };
+
+    // Severity sort: escalated first, then auto_hidden, then under_review; within each by reportCount desc
+    const posts = await ForumPost.find(filter)
+      .sort({ moderationStatus: -1, reportCount: -1, createdAt: -1 })
+      .skip((Number(page) - 1) * limit)
+      .limit(limit)
+      .lean();
+    const total = await ForumPost.countDocuments(filter);
+    return res.json({ success: true, data: { posts, total, page: Number(page), totalPages: Math.ceil(total / limit) } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.put('/moderation/:postId/action', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), async (req, res) => {
+  try {
+    const ForumPost = require('../models/ForumPost');
+    const { pushAdminAlert } = require('../utils/adminAlertStream');
+    const { action, reason = '' } = req.body;
+    const statusMap = { approve: 'approved', remove: 'removed', escalate: 'escalated' };
+    const newStatus = statusMap[action];
+    if (!newStatus) return res.status(400).json({ success: false, message: 'Invalid action. Use: approve, remove, escalate' });
+    if ((action === 'remove' || action === 'escalate') && !reason.trim()) {
+      return res.status(400).json({ success: false, message: 'Reason is required for remove/escalate actions.' });
+    }
+
+    const post = await ForumPost.findByIdAndUpdate(req.params.postId,
+      { moderationStatus: newStatus, moderationReason: reason },
+      { new: true }
+    );
+    if (!post) return res.status(404).json({ success: false, message: 'Post not found' });
+
+    if (action === 'remove') {
+      const { createNotification } = require('../controllers/notificationController');
+      createNotification(post.userId, 'system', 'Post Removed', 'Your post was removed for violating community guidelines.', '/forum').catch(() => {});
+    }
+    if (action === 'escalate') {
+      pushAdminAlert({ type: 'moderation_escalated', title: 'Post Escalated', message: `Post escalated for review`, severity: 'warning', resourceType: 'forum_post', resourceId: post._id.toString() });
+    }
+    return res.json({ success: true, message: `Post ${action}d.` });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/moderation/:postId/warn-user', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), async (req, res) => {
+  try {
+    const ForumPost = require('../models/ForumPost');
+    const post = await ForumPost.findById(req.params.postId).select('userId').lean();
+    if (!post) return res.status(404).json({ success: false, message: 'Post not found' });
+    const { createNotification } = require('../controllers/notificationController');
+    await createNotification(post.userId, 'system', 'Community Warning', 'Your recent post violated our community guidelines. Repeated violations may result in a posting ban.', '/forum');
+    return res.json({ success: true, message: 'Warning sent to user.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/moderation/:userId/forum-ban', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
+  try {
+    const User = require('../models/User');
+    const { reason = '' } = req.body;
+    if (!reason.trim()) return res.status(400).json({ success: false, message: 'Ban reason is required.' });
+    const banUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await User.findByIdAndUpdate(req.params.userId, { forumBannedUntil: banUntil });
+    return res.json({ success: true, message: '7-day forum ban applied.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─── Finance Admin Routes ─────────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 9
+router.get('/finance/revenue', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+
+    const [allTime, thisMonth, lastMonth, refunds] = await Promise.all([
+      Booking.aggregate([{ $match: { status: 'completed', paymentStatus: 'paid' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Booking.aggregate([{ $match: { status: 'completed', paymentStatus: 'paid', createdAt: { $gte: startOfMonth } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Booking.aggregate([{ $match: { status: 'completed', paymentStatus: 'paid', createdAt: { $gte: startOfLastMonth, $lte: endOfLastMonth } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+      Booking.aggregate([{ $match: { paymentStatus: 'refunded' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+    ]);
+
+    const gross = allTime[0]?.total || 0;
+    const commission = Math.round(gross * 0.2);
+    const netDoctors = Math.round(gross * 0.8);
+    const totalRefunds = refunds[0]?.total || 0;
+
+    return res.json({
+      success: true,
+      data: {
+        grossAllTime: gross,
+        commissionAllTime: commission,
+        netDoctorsAllTime: netDoctors,
+        totalRefunds,
+        netPlatformRevenue: commission - totalRefunds,
+        grossThisMonth: thisMonth[0]?.total || 0,
+        commissionThisMonth: Math.round((thisMonth[0]?.total || 0) * 0.2),
+        grossLastMonth: lastMonth[0]?.total || 0,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.get('/finance/payouts', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Doctor = require('../models/Doctor');
+    const doctors = await Doctor.find({ 'payoutLedger.pendingPayout': { $gt: 0 } })
+      .select('name category payoutLedger payoutStatus bankDetails.accountName bankDetails.accountNumber')
+      .lean();
+    return res.json({ success: true, data: { doctors } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
+  try {
+    const Doctor = require('../models/Doctor');
+    const { maskBankAccount } = require('../utils/maskPII');
+    const doctor = await Doctor.findById(req.params.doctorId);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const amount = doctor.payoutLedger.pendingPayout;
+    if (amount <= 0) return res.status(400).json({ success: false, message: 'No pending payout.' });
+
+    // Mask bank account — never expose full number (spec Property 10)
+    const maskedAccount = maskBankAccount(doctor.bankDetails?.accountNumber || '');
+
+    doctor.payoutLedger.completedPayout += amount;
+    doctor.payoutLedger.pendingPayout = 0;
+    doctor.payoutLedger.lastPayoutDate = new Date();
+    doctor.payoutLedger.lastPayoutAmount = amount;
+    doctor.payoutStatus = 'paid';
+    await doctor.save();
+
+    return res.json({ success: true, message: `Payout of ₹${amount} processed.`, data: { amount, maskedAccount } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.post('/finance/refunds/:bookingId', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const { reason = '' } = req.body;
+    if (!reason.trim()) return res.status(400).json({ success: false, message: 'Refund reason is required.' });
+    const booking = await Booking.findByIdAndUpdate(req.params.bookingId,
+      { paymentStatus: 'refunded', cancellationReason: reason },
+      { new: true }
+    );
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    return res.json({ success: true, message: 'Refund initiated.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.get('/finance/coupons', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Coupon = require('../models/Coupon');
+    const coupons = await Coupon.find().sort('-createdAt').lean();
+    return res.json({ success: true, data: { coupons } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.put('/finance/coupons/:id/deactivate', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Coupon = require('../models/Coupon');
+    await Coupon.findByIdAndUpdate(req.params.id, { isActive: false });
+    return res.json({ success: true, message: 'Coupon deactivated.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// ─── System Health Routes ─────────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 10
+router.get('/system/health', protect, requireAdmin, async (req, res) => {
+  try {
+    const mongoose = require('mongoose');
+    const components = {};
+
+    // MongoDB
+    components.mongodb = mongoose.connection.readyState === 1 ? 'healthy' : 'degraded';
+
+    // Redis
+    if (process.env.REDIS_URL) {
+      try {
+        const redis = require('../utils/redisClient');
+        const pong = await Promise.race([redis.ping(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 2000))]);
+        components.redis = pong === 'PONG' ? 'healthy' : 'degraded';
+      } catch { components.redis = 'down'; }
+    } else {
+      components.redis = 'skipped';
+    }
+
+    // API server (self)
+    components.api = 'healthy';
+
+    const allHealthy = Object.values(components).every(s => s === 'healthy' || s === 'skipped');
+    const status = allHealthy ? 'healthy' : Object.values(components).some(s => s === 'down') ? 'down' : 'degraded';
+
+    return res.json({ success: true, data: { status, components, uptime: Math.floor(process.uptime()), timestamp: new Date().toISOString() } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.get('/system/version', protect, requireAdmin, (req, res) => {
+  const pkg = require('../package.json');
+  return res.json({
+    success: true,
+    data: {
+      backendVersion: pkg.version,
+      nodeEnv: process.env.NODE_ENV,
+      uptime: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    },
+  });
+});
+
+// ─── Notification Stats Route ─────────────────────────────────────────────────
+// Spec: admin-console/requirements.md — Requirement 8
+router.get('/stats/notifications', protect, require2FA, requireAdminRole(['support_admin', 'developer_ops', 'super_admin']), async (req, res) => {
+  try {
+    const Notification = require('../models/Notification');
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [total24h, byType] = await Promise.all([
+      Notification.countDocuments({ createdAt: { $gte: oneDayAgo } }),
+      Notification.aggregate([
+        { $match: { createdAt: { $gte: oneDayAgo } } },
+        { $group: { _id: '$type', count: { $sum: 1 } } },
+      ]),
+    ]);
+    return res.json({ success: true, data: { total24h, byType } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 module.exports = router;

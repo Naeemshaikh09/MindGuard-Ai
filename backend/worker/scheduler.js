@@ -19,6 +19,7 @@ const monthlyReconciliationJob = require('./jobs/monthlyReconciliationJob');
 const backupJob = require('./jobs/backupJob');
 const registrationExpiryJob = require('./jobs/registrationExpiryJob');
 const staleApplicationAlertJob = require('./jobs/staleApplicationAlertJob');
+const adminInactivityJob = require('./jobs/adminInactivityJob');
 
 function startScheduler() {
   logger.info('Starting MindGuard worker scheduler...');
@@ -62,6 +63,9 @@ function startScheduler() {
   // Every 6 hours — stale application alert (spec task 23.1)
   scheduleJob(cron, '0 */6 * * *', 'staleApplicationAlert', staleApplicationAlertJob);
 
+  // Daily at 1am IST — admin account inactivity deactivation (spec Req 1.10)
+  scheduleJob(cron, '0 1 * * *', 'adminInactivity', adminInactivityJob);
+
   logger.info('All jobs scheduled. Worker is running.');
 }
 
@@ -80,6 +84,7 @@ const JOB_NAMES = [
   'monthlyReconciliation',
   'registrationExpiry',
   'staleApplicationAlert',
+  'adminInactivity',
 ];
 
 module.exports = { startScheduler, JOB_NAMES };
