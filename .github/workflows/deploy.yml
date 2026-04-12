@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: mindguard-ai/frontend/package-lock.json
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: mindguard-ai/backend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -118,7 +118,7 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: mindguard-ai/backend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -130,7 +130,7 @@ jobs:
             echo "MONGODB_URI secret not set — skipping integration tests"
             exit 0
           fi
-          npm run test:phase4 && npm run test:phase5
+          npm run test:phase2 && npm run test:phase4 && npm run test:phase5 && npm run test:phase10 && npm run test:phase6 && npm run test:phase11
         env:
           NODE_ENV: test
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
