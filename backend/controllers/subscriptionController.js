@@ -80,28 +80,30 @@ const cancelSub = async (req, res) => {
 module.exports = { getMySub, upgradePlan, cancelSub, razorpayWebhook };
 
 // ─── POST /api/subscription/webhook ──────────────────────────────────────────
-// Item 13: Razorpay webhook for subscription renewal/failure
+// Razorpay webhook for subscription renewal/failure
 async function razorpayWebhook(req, res) {
   try {
     const crypto = require('crypto');
     const secret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
 
-    // Verify webhook signature
+    // Verify webhook signature using RAW body (express.raw() must be used for this route)
     if (secret) {
       const signature = req.headers['x-razorpay-signature'];
-      const body = JSON.stringify(req.body);
-      const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
+      const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body));
+      const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
       if (signature !== expected) {
         return res.status(400).json({ success: false, message: 'Invalid signature' });
       }
     }
 
-    const { event, payload } = req.body;
+    // Parse body — Buffer when express.raw() is used, object when express.json() ran
+    const payload = Buffer.isBuffer(req.body) ? JSON.parse(req.body.toString()) : req.body;
+    const { event } = payload;
     const logger = require('../utils/logger');
-    logger.info('Razorpay webhook: ' + event);
+    logger.info('Razorpay subscription webhook: ' + event);
 
     if (event === 'subscription.activated' || event === 'subscription.charged') {
-      const subId = payload?.subscription?.entity?.id;
+      const subId = payload?.payload?.subscription?.entity?.id;
       if (subId) {
         await Subscription.findOneAndUpdate(
           { razorpaySubscriptionId: subId },
@@ -111,7 +113,7 @@ async function razorpayWebhook(req, res) {
     }
 
     if (event === 'subscription.halted' || event === 'subscription.cancelled') {
-      const subId = payload?.subscription?.entity?.id;
+      const subId = payload?.payload?.subscription?.entity?.id;
       if (subId) {
         await Subscription.findOneAndUpdate(
           { razorpaySubscriptionId: subId },
@@ -121,7 +123,7 @@ async function razorpayWebhook(req, res) {
     }
 
     if (event === 'payment.failed') {
-      const subId = payload?.payment?.entity?.subscription_id;
+      const subId = payload?.payload?.payment?.entity?.subscription_id;
       if (subId) {
         await Subscription.findOneAndUpdate(
           { razorpaySubscriptionId: subId },

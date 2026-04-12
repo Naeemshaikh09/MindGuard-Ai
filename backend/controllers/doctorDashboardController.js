@@ -338,11 +338,16 @@ async function requestPayout(req, res) {
     if (isEmailConfigured()) {
       const nodemailer = require('nodemailer');
       const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+      // Never expose full account number in email — show last 4 digits only
+      const decryptedAccount = decrypt(doctor.bankDetails.accountNumber || '');
+      const maskedAccount = decryptedAccount.length >= 4
+        ? `****${decryptedAccount.slice(-4)}`
+        : '****';
       await transporter.sendMail({
         from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
         to: process.env.ALERT_EMAIL,
         subject: `Payout Request — Dr. ${doctor.name}`,
-        html: `<p>Dr. ${doctor.name} has requested a payout of <strong>₹${net}</strong> for ${monthStr}.</p><p>Bank: ${decrypt(doctor.bankDetails.accountNumber)} | IFSC: ${decrypt(doctor.bankDetails.ifscCode)}</p>`,
+        html: `<p>Dr. ${doctor.name} has requested a payout of <strong>₹${net}</strong> for ${monthStr}.</p><p>Account ending: ${maskedAccount} | UPI: ${doctor.bankDetails?.upiId || 'N/A'}</p>`,
       }).catch(() => {});
     }
 

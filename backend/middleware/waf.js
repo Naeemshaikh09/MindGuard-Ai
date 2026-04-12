@@ -40,7 +40,8 @@ const ipRegistrationCounts = new Map();
 const REG_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const REG_MAX_PER_IP = 5; // v2 spec: 5 per hour per IP (authRoutes also has 5/hr limiter)
 
-// Track payment failure counts per booking (v2 arch: payment abuse prevention)
+// Track payment failure counts per booking — DEPRECATED: now handled via Redis in paymentController.js
+// Kept as empty Map for backward compatibility only; no longer written to
 const paymentFailureCounts = new Map();
 
 function wafMiddleware(req, res, next) {
@@ -120,12 +121,8 @@ setInterval(() => {
       ipRegistrationCounts.delete(ip);
     }
   }
-  // Cleanup stale payment failure entries (older than 1 hour)
-  for (const [key, data] of paymentFailureCounts.entries()) {
-    if (now - (data.lastAttempt || 0) > 60 * 60 * 1000) {
-      paymentFailureCounts.delete(key);
-    }
-  }
+  // Cleanup stale payment failure entries — no-op, Map is deprecated (Redis handles this now)
+  paymentFailureCounts.clear();
 }, 5 * 60 * 1000);
 
 module.exports = wafMiddleware;
