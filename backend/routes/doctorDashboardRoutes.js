@@ -1,19 +1,21 @@
 const express = require('express');
 const router = express.Router();
-const { protect } = require('../middleware/authMiddleware');
+const { protect, requireVerifiedDoctor } = require('../middleware/authMiddleware');
 const {
   getDoctorDashboard, getDoctorSessions, getDoctorPatients,
   updateAvailability, getDoctorEarnings, requestPayout,
   createReport, getAdminReports, resolveReport,
 } = require('../controllers/doctorDashboardController');
 
-// Doctor routes
-router.get('/dashboard', protect, getDoctorDashboard);
-router.get('/sessions', protect, getDoctorSessions);
-router.get('/patients', protect, getDoctorPatients);
+// Patient-data routes — require verified doctor + 2FA configured
+router.get('/dashboard', protect, requireVerifiedDoctor, getDoctorDashboard);
+router.get('/sessions', protect, requireVerifiedDoctor, getDoctorSessions);
+router.get('/patients', protect, requireVerifiedDoctor, getDoctorPatients);
+router.get('/earnings', protect, requireVerifiedDoctor, getDoctorEarnings);
+router.post('/payout-request', protect, requireVerifiedDoctor, requestPayout);
+
+// Availability and profile — accessible without full verification gate
 router.put('/availability', protect, updateAvailability);
-router.get('/earnings', protect, getDoctorEarnings);
-router.post('/payout-request', protect, requestPayout);
 
 // Bank details / UPI setup for payouts
 router.put('/bank-details', protect, async (req, res) => {
@@ -47,8 +49,8 @@ router.post('/reports/create', protect, createReport);
 router.get('/reports', protect, getAdminReports);
 router.put('/reports/:id', protect, resolveReport);
 
-// Doctor conversations — list all bookings with message threads
-router.get('/conversations', protect, async (req, res) => {
+// Doctor conversations — list all bookings with message threads (patient-data)
+router.get('/conversations', protect, requireVerifiedDoctor, async (req, res) => {
   try {
     const User = require('../models/User');
     const Booking = require('../models/Booking');
@@ -74,7 +76,7 @@ router.get('/conversations', protect, async (req, res) => {
   }
 });
 
-// Doctor profile update
+// Doctor profile update — accessible without full verification (for pending doctors to update profile)
 router.put('/profile', protect, async (req, res) => {
   try {
     const Doctor = require('../models/Doctor');

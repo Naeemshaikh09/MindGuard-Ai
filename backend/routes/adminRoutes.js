@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { protect } = require('../middleware/authMiddleware');
+const { protect, requireAdminReauth } = require('../middleware/authMiddleware');
 const { require2FA } = require('../controllers/twoFactorController');
 const { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail, isAdmin } = require('../controllers/adminController');
 const { verifyDoctor, getAdminDoctors } = require('../controllers/doctorController');
@@ -13,15 +13,17 @@ const requireAdmin = (req, res, next) => {
 
 // Stats uses requireAdmin (no 2FA) so overview loads even before 2FA is set up
 router.get('/stats', protect, requireAdmin, getAdminStats);
-// All other admin routes keep require2FA
+// Standard admin routes — require 2FA token in header
 router.get('/users', protect, require2FA, getUsers);
 router.get('/recent-activity', protect, require2FA, getRecentActivity);
 router.delete('/forum/:postId', protect, require2FA, deleteForumPost);
 router.get('/crisis-alerts', protect, require2FA, getCrisisAlerts);
 router.get('/doctors', protect, require2FA, getAdminDoctors);
-router.put('/doctors/:id/verify', protect, require2FA, verifyDoctor);
 router.get('/doctors/:id/verification', protect, require2FA, getDoctorVerificationDetail);
-router.put('/doctors/:id/verification-layer', protect, require2FA, updateDoctorVerificationLayer);
+
+// Sensitive doctor verification actions — require 2FA + re-authentication
+router.put('/doctors/:id/verify', protect, require2FA, requireAdminReauth, verifyDoctor);
+router.put('/doctors/:id/verification-layer', protect, require2FA, requireAdminReauth, updateDoctorVerificationLayer);
 
 // v2 arch: forum moderation queue
 router.get('/forum/moderation-queue', protect, require2FA, async (req, res) => {
@@ -75,7 +77,7 @@ router.put('/forum/:postId/moderate', protect, require2FA, async (req, res) => {
 });
 
 // v2 arch: force logout a user (increments tokenVersion — invalidates all their sessions)
-router.put('/users/:id/force-logout', protect, require2FA, async (req, res) => {
+router.put('/users/:id/force-logout', protect, require2FA, requireAdminReauth, async (req, res) => {
   try {
     const { isAdmin } = require('../controllers/adminController');
     if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });

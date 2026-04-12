@@ -132,6 +132,25 @@ const doctorSchema = new mongoose.Schema(
     twoFactorSecret: { type: String, default: '' },
     twoFactorEnabled: { type: Boolean, default: false },
     twoFactorVerified: { type: Boolean, default: false }, // true after first successful verify
+
+    // v2 arch: verification history (spec task 8.1) — append-only audit trail
+    verificationHistory: [
+      {
+        status: { type: String },
+        adminId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        timestamp: { type: Date, default: Date.now },
+        notes: { type: String, default: '' },
+      },
+    ],
+
+    // v2 arch: registration expiry monitoring (spec task 8.1)
+    registrationExpiryDate: { type: Date, default: null },
+
+    // v2 arch: DigiLocker integration flag (future — spec task 8.1)
+    digilockerVerified: { type: Boolean, default: false },
+
+    // v2 arch: bank details encryption flag (spec task 8.1)
+    bankDetailsEncrypted: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

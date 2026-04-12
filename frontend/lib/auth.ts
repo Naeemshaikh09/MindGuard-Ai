@@ -35,6 +35,13 @@ export async function fetchMe() {
   return response.data;
 }
 
-export function logoutUser() {
-  clearStorage();
+export async function logoutUser() {
+  try {
+    // Increment tokenVersion on server + delete Redis refresh hash
+    await api.post("/auth/logout");
+  } catch {
+    // Best-effort — always clear local storage regardless
+  } finally {
+    clearStorage();
+  }
 }

@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
+const ADMIN_INACTIVITY_MS = 8 * 60 * 60 * 1000; // 8 hours
+
 const protect = async (req, res, next) => {
   try {
     let token;
@@ -28,12 +30,11 @@ const protect = async (req, res, next) => {
 
     // tokenVersion check — invalidates tokens after logout/password-change
     if (decoded.tokenVersion !== undefined && decoded.tokenVersion !== (req.user.tokenVersion || 0)) {
-      // Log the mismatch for security audit (async, non-blocking)
       try {
         const AuditLog = require('../models/AuditLog');
         AuditLog.create({
           userId: req.user._id,
-          action: 'token_version_mismatch',
+          action: 'SUSPICIOUS_TOKEN_REUSE',
           resource: 'auth',
           ipAddress: req.ip,
           userAgent: req.headers['user-agent']?.slice(0, 200),
@@ -47,6 +48,52 @@ const protect = async (req, res, next) => {
       });
     }
 
+    // Admin: enforce 2FA and 8-hour inactivity timeout
+    if (req.user.role === 'admin') {
+      // 8-hour inactivity check
+      if (req.user.lastActiveAt) {
+        const inactive = Date.now() - new Date(req.user.lastActiveAt).getTime();
+        if (inactive > ADMIN_INACTIVITY_MS) {
+          return res.status(401).json({
+            success: false,
+            message: 'Admin session timed out. Please log in again.',
+          });
+        }
+      }
+      // Update lastActiveAt async (non-blocking)
+      User.findByIdAndUpdate(req.user._id, { lastActiveAt: new Date() }).catch(() => {});
+
+      // Enforce 2FA for admin accounts
+      if (!req.user.twoFactorEnabled) {
+        return res.status(403).json({
+          success: false,
+          message: 'Admin accounts must have 2FA configured.',
+        });
+      }
+      // Validate 2FA token on every request
+      const twoFAToken = req.headers['x-2fa-token'];
+      if (!twoFAToken) {
+        return res.status(401).json({
+          success: false,
+          message: '2FA token required for admin access.',
+        });
+      }
+      try {
+        const speakeasy = require('speakeasy');
+        const valid = speakeasy.totp.verify({
+          secret: req.user.twoFactorSecret,
+          encoding: 'base32',
+          token: twoFAToken,
+          window: 1,
+        });
+        if (!valid) {
+          return res.status(401).json({ success: false, message: 'Invalid 2FA token.' });
+        }
+      } catch {
+        return res.status(401).json({ success: false, message: 'Invalid 2FA token.' });
+      }
+    }
+
     next();
   } catch (error) {
     return res.status(401).json({
@@ -56,4 +103,113 @@ const protect = async (req, res, next) => {
   }
 };
 
-module.exports = { protect };
+// Middleware: require a specific role (or array of roles)
+const requireRole = (...roles) => (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: 'Not authenticated' });
+  }
+  if (!roles.includes(req.user.role)) {
+    return res.status(403).json({ success: false, message: 'Access denied — insufficient role' });
+  }
+  next();
+};
+
+// Middleware: require verified doctor (approved + 2FA configured)
+const requireVerifiedDoctor = async (req, res, next) => {
+  try {
+    if (!req.user || req.user.role !== 'doctor') return next();
+
+    const Doctor = require('../models/Doctor');
+    const doctor = await Doctor.findById(req.user.linkedDoctorId)
+      .select('verificationStatus isVerified twoFactorEnabled');
+
+    if (!doctor || doctor.verificationStatus !== 'approved' || !doctor.isVerified) {
+      return res.status(403).json({
+        success: false,
+        message: 'Doctor account not yet verified. Access restricted.',
+        verificationStatus: doctor?.verificationStatus || 'unknown',
+      });
+    }
+
+    if (!doctor.twoFactorEnabled) {
+      return res.status(403).json({
+        success: false,
+        message: '2FA is required for verified doctors. Please configure TOTP in your settings.',
+      });
+    }
+
+    next();
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { protect, requireRole, requireVerifiedDoctor, requireAdminReauth };
+
+// ─── requireAdminReauth ───────────────────────────────────────────────────────
+// For sensitive admin actions (doctor approval, bulk export, payout approval).
+// Validates X-2FA-Token (TOTP) if 2FA is configured, or X-Admin-Password as fallback.
+// Must be used AFTER protect middleware.
+async function requireAdminReauth(req, res, next) {
+  try {
+    const bcrypt = require('bcryptjs');
+    const speakeasy = require('speakeasy');
+    const User = require('../models/User');
+    const AuditLog = require('../models/AuditLog');
+
+    if (!req.user || req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Admin access required' });
+    }
+
+    const user = await User.findById(req.user._id).select('+twoFactorSecret twoFactorEnabled password');
+
+    // Prefer TOTP if 2FA is configured
+    if (user.twoFactorEnabled && user.twoFactorSecret) {
+      const totpToken = req.headers['x-2fa-token'];
+      if (!totpToken) {
+        return res.status(401).json({
+          success: false,
+          message: 'Re-authentication required. Include X-2FA-Token header with your TOTP code.',
+          requiresReauth: true,
+        });
+      }
+      const valid = speakeasy.totp.verify({
+        secret: user.twoFactorSecret,
+        encoding: 'base32',
+        token: totpToken.replace(/\s/g, ''),
+        window: 1,
+      });
+      if (!valid) {
+        return res.status(401).json({ success: false, message: 'Invalid 2FA token. Re-authentication failed.' });
+      }
+    } else {
+      // Fallback: password re-entry via X-Admin-Password header
+      const adminPassword = req.headers['x-admin-password'];
+      if (!adminPassword) {
+        return res.status(401).json({
+          success: false,
+          message: 'Re-authentication required. Include X-Admin-Password header.',
+          requiresReauth: true,
+        });
+      }
+      const passwordMatch = await bcrypt.compare(adminPassword, user.password);
+      if (!passwordMatch) {
+        return res.status(401).json({ success: false, message: 'Invalid password. Re-authentication failed.' });
+      }
+    }
+
+    // Log the re-authentication event
+    AuditLog.create({
+      userId: req.user._id,
+      action: 'admin_reauthenticated',
+      resource: 'admin',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      metadata: { path: req.path, method: req.method },
+    }).catch(() => {});
+
+    next();
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

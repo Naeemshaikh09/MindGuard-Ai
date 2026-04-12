@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: mindguard-ai/frontend
 
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: backend
+        working-directory: mindguard-ai/backend
 
     steps:
       - uses: actions/checkout@v4
@@ -108,7 +108,7 @@ jobs:
     needs: [backend]
     defaults:
       run:
-        working-directory: backend
+        working-directory: mindguard-ai/backend
 
     steps:
       - uses: actions/checkout@v4
@@ -151,5 +151,4 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build backend Docker image
-        run: docker build -t mindguard-api:ci ./backend
-        working-directory: mindguard-ai
+        run: docker build -t mindguard-api:ci ./mindguard-ai/backend

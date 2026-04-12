@@ -185,14 +185,17 @@ function DoctorLoginContent() {
               </div>
               <Input value={totpToken} onChange={e => setTotpToken(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="• • • • • •" maxLength={6} autoFocus
+                data-testid="2fa-totp-input"
                 className="h-14 rounded-xl border-slate-200 bg-white text-center text-3xl tracking-[0.4em] font-mono focus:border-primary"
                 onKeyDown={e => { if (e.key === "Enter") handle2FAVerify(); }} />
               {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-600">{error}</p>}
               <Button onClick={handle2FAVerify} disabled={loading || totpToken.length !== 6}
+                data-testid="2fa-verify-btn"
                 className="w-full h-12 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
                 {loading ? "Verifying..." : "Verify & Sign In"}
               </Button>
               <button onClick={() => { setNeeds2FA(false); setTotpToken(""); }}
+                data-testid="2fa-back-btn"
                 className="w-full text-xs text-slate-400 hover:text-slate-600 py-1">← Back to login</button>
             </div>
           ) : (

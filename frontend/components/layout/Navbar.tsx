@@ -43,6 +43,7 @@ export default function Navbar() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -60,8 +61,9 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const handleLogout = () => {
-    logoutUser();
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await logoutUser();
     logout();
     setMobileOpen(false);
     router.push("/");
@@ -227,9 +229,10 @@ export default function Navbar() {
                 </Button>
               </Link>
               <Button variant="ghost" size="sm" onClick={handleLogout} data-testid="logout-button"
+                disabled={loggingOut}
                 className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 text-slate-600 hover:text-red-600 hover:bg-red-50 hidden sm:flex" style={{ fontWeight: 600 }}>
-                <LogOut className="h-3.5 w-3.5" />
-                {t("nav.logout")}
+                <LogOut className={`h-3.5 w-3.5 ${loggingOut ? "animate-spin" : ""}`} />
+                {loggingOut ? "Signing out..." : t("nav.logout")}
               </Button>
             </div>
           ) : (
@@ -279,8 +282,8 @@ export default function Navbar() {
                   <Link href="/profile" className="flex-1" onClick={() => setMobileOpen(false)}>
                     <Button variant="outline" size="sm" className="w-full h-9 text-xs font-600" style={{ fontWeight: 600 }}>Profile</Button>
                   </Link>
-                  <Button variant="outline" size="sm" onClick={handleLogout} className="flex-1 h-9 text-xs font-600 text-red-600 border-red-200 hover:bg-red-50" style={{ fontWeight: 600 }}>
-                    Logout
+                  <Button variant="outline" size="sm" onClick={handleLogout} disabled={loggingOut} className="flex-1 h-9 text-xs font-600 text-red-600 border-red-200 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                    {loggingOut ? "Signing out..." : "Logout"}
                   </Button>
                 </div>
               </>

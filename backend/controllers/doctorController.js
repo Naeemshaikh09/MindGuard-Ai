@@ -143,13 +143,8 @@ const registerDoctor = async (req, res) => {
       'identityVerification.emailVerified': !!email,
     });
 
-    return res.status(201).json({
-      success: true,
-      message: 'Registration submitted. Our team will review your profile within 2-3 business days.',
-      data: { doctorId: doctor._id, status: doctor.verificationStatus },
-    });
-
-    // v2 arch: async admin notification on new doctor registration
+    // Async admin notification on new doctor registration (spec task 8.7)
+    // Must be before the return statement — setImmediate after return is dead code
     setImmediate(async () => {
       try {
         const { isEmailConfigured } = require('../utils/emailService');
@@ -164,6 +159,12 @@ const registerDoctor = async (req, res) => {
           }).catch(() => {});
         }
       } catch { /* non-blocking */ }
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Registration submitted. Our team will review your profile within 2-3 business days.',
+      data: { doctorId: doctor._id, status: doctor.verificationStatus },
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

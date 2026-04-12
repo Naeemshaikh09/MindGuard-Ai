@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, MessageSquare, BookOpen, Calendar, MoreHorizontal, X, Users, IndianRupee, User, Bell } from "lucide-react";
+import { LayoutDashboard, MessageSquare, BookOpen, Calendar, MoreHorizontal, X, Users, User } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { hapticLight } from "@/lib/haptic";
 import { TOKEN_KEY, USER_KEY } from "@/lib/storage";

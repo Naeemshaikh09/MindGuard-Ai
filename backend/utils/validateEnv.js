@@ -49,6 +49,11 @@ function validateEnv() {
     if (!process.env.REDIS_URL) {
       warnings.push('REDIS_URL not set — using in-memory fallback. Set REDIS_URL for multi-instance production.');
     }
+
+    // Razorpay webhook secret required for payment security
+    if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
+      warnings.push('RAZORPAY_WEBHOOK_SECRET not set — Razorpay webhook signature verification is DISABLED. Set this before accepting real payments.');
+    }
   }
 
   // Always warn if ADMIN_USERNAME is missing

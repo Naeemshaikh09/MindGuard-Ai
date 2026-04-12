@@ -45,6 +45,15 @@ const bookingSchema = new mongoose.Schema(
     // v2 arch: anonymization (account deletion) + retention (7yr for financial records)
     anonymizedAt: { type: Date },
     retentionExpiresAt: { type: Date, default: () => new Date(Date.now() + 7 * 365 * 24 * 60 * 60 * 1000) },
+
+    // v2 arch: payment trust fields (spec task 25.2)
+    razorpayOrderId: { type: String, default: '' },
+    couponCode: { type: String, default: '' },
+    discountAmount: { type: Number, default: 0 },
+    gstAmount: { type: Number, default: 0 },
+    totalAmount: { type: Number, default: 0 },
+    paymentFailureCount: { type: Number, default: 0 },
+    paymentAbuseFlagged: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

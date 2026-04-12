@@ -106,8 +106,7 @@ async function processUpload(file, folder = 'doctor-documents') {
       });
 
       return {
-        url: result.secure_url,
-        publicId: result.public_id,
+        publicId: result.public_id,  // store only publicId — never return raw Cloudinary URL (spec req 5.11)
         provider: 'cloudinary',
         originalName: file.originalname,
         safeName,

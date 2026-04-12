@@ -90,9 +90,10 @@ app.use(
 );
 
 // Body parsers — 2mb limit (10mb was excessive for a mental health API with no body file uploads)
+// Razorpay webhook MUST receive raw body for HMAC-SHA256 verification — register before express.json()
+app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
-
 // Content-Length validation — reject POST/PUT/PATCH with declared body > 2mb
 // and reject requests that declare a body but send nothing (Content-Length: 0 on POST)
 app.use((req, res, next) => {

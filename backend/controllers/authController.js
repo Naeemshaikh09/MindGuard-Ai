@@ -6,7 +6,7 @@ const ChatMessage = require('../models/ChatMessage');
 const Assessment = require('../models/Assessment');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
-const { generateOTP, sendOTPEmail, storeOTP, verifyOTP, isEmailConfigured } = require('../utils/emailService');
+const { generateOTP, sendOTPEmail, isEmailConfigured } = require('../utils/emailService');
 const redis = require('../utils/redisClient');
 const logger = require('../utils/logger');
 const { logAuthFailure } = require('../middleware/securityLogger');
@@ -103,6 +103,8 @@ const register = async (req, res) => {
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
 
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.status(201).json({
       success: true,
       message: 'Welcome to MindGuard! 🧠💙',
@@ -182,6 +184,8 @@ const login = async (req, res) => {
       lastLoginDevice: (req.headers['user-agent'] || '').slice(0, 200),
     }).catch(() => {});
 
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.json({
       success: true,
       message: `Welcome back, ${user.displayName}! 👋`,
@@ -346,7 +350,6 @@ const requestPasswordReset = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Email is required' });
     }
 
-    // Support lookup by email alone, or email + displayName
     const query = displayName
       ? { $or: [{ displayName: displayName.trim().toLowerCase() }, { email: email.trim().toLowerCase() }] }
       : { email: email.trim().toLowerCase() };
@@ -357,11 +360,12 @@ const requestPasswordReset = async (req, res) => {
     }
 
     const otp = generateOTP();
-    storeOTP(user.displayName, otp);
 
-    // Dev mode — email not configured, return OTP directly (NEVER in production)
+    // Store OTP in Redis keyed by userId — survives server restarts and horizontal scaling
+    await redis.set(`otp:email:${user._id}`, otp, 'EX', 600);
+
     if (!isEmailConfigured()) {
-      logger.debug(`DEV OTP for ${displayName}: ${otp}`);
+      logger.debug(`DEV OTP for ${user.displayName}: ${otp}`);
       if (process.env.NODE_ENV === 'production') {
         return res.status(503).json({ success: false, message: 'Email service not configured. Contact support.' });
       }
@@ -373,12 +377,10 @@ const requestPasswordReset = async (req, res) => {
       });
     }
 
-    // Production mode — send real email
     try {
       await sendOTPEmail(email, user.displayName, otp);
     } catch (emailErr) {
       logger.error('Email send error: ' + emailErr.message);
-      // In production, don't expose OTP — return generic error
       if (process.env.NODE_ENV === 'production') {
         return res.status(503).json({ success: false, message: 'Email delivery failed. Please try again or contact support.' });
       }
@@ -390,6 +392,8 @@ const requestPasswordReset = async (req, res) => {
       });
     }
 
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.json({ success: true, message: 'OTP sent to your email. Valid for 10 minutes.' });
   } catch (error) {
     logger.error('FORGOT PASSWORD ERROR: ' + error.message);
@@ -408,15 +412,18 @@ const verifyOTPAndReset = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters' });
     }
 
-    const result = await verifyOTP(displayName, otp);
-    if (!result.valid) {
-      return res.status(400).json({ success: false, message: result.reason });
-    }
-
     const user = await User.findOne({ displayName: displayName.trim().toLowerCase() });
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
+
+    // Validate OTP from Redis (keyed by userId — consistent with requestPasswordReset)
+    const storedOTP = await redis.get(`otp:email:${user._id}`);
+    if (!storedOTP || storedOTP !== otp.trim()) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+    }
+    // Single-use: delete immediately
+    await redis.del(`otp:email:${user._id}`);
 
     user.password = newPassword;
     user.tokenVersion = (user.tokenVersion || 0) + 1; // invalidate all existing sessions
@@ -501,6 +508,8 @@ async function googleAuth(req, res) {
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
 
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.json({
       success: true,
       message: `Welcome, ${user.displayName}! 🧠💙`,
@@ -529,7 +538,6 @@ async function googleAuth(req, res) {
 }
 
 // ─── POST /api/auth/send-otp (Phone OTP — Feature 2) ─────────────────────────
-// In dev/no-Twilio mode: returns OTP in response for testing
 async function sendPhoneOTP(req, res) {
   try {
     const { phone } = req.body;
@@ -537,13 +545,25 @@ async function sendPhoneOTP(req, res) {
       return res.status(400).json({ success: false, message: 'Valid phone number required' });
     }
     const cleanPhone = phone.trim().replace(/\s+/g, '');
+
+    // Rate limit: max 3 OTP requests per phone per 15-minute window
+    const rateKey = `otp_rate:${cleanPhone}`;
+    const count = await redis.incr(rateKey);
+    if (count === 1) await redis.expire(rateKey, 900); // 15 min TTL on first hit
+    if (count > 3) {
+      const ttl = await redis.ttl(rateKey);
+      return res.status(429).json({
+        success: false,
+        message: `Too many OTP requests. Try again in ${Math.ceil(ttl / 60)} minutes.`,
+      });
+    }
+
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // Store OTP in memory (keyed by phone number, 10-min expiry)
-    const { storeOTP } = require('../utils/emailService');
-    storeOTP(`phone_${cleanPhone}`, otp);
+    // Store OTP in Redis with 10-minute TTL
+    await redis.set(`otp:${cleanPhone}`, otp, 'EX', 600);
 
-    // Try Twilio if configured
+    // Try Twilio SMS first
     const twilioSid = process.env.TWILIO_ACCOUNT_SID;
     const twilioToken = process.env.TWILIO_AUTH_TOKEN;
     const twilioPhone = process.env.TWILIO_PHONE_NUMBER;
@@ -559,25 +579,47 @@ async function sendPhoneOTP(req, res) {
         });
         return res.json({ success: true, message: 'OTP sent to your phone.' });
       } catch (twilioErr) {
-        logger.warn('Twilio OTP failed: ' + twilioErr.message);
+        logger.warn('Twilio SMS OTP failed: ' + twilioErr.message);
+        // Try WhatsApp fallback
+        const twilioWhatsApp = process.env.TWILIO_WHATSAPP_NUMBER;
+        if (twilioWhatsApp) {
+          try {
+            const twilio = require('twilio')(twilioSid, twilioToken);
+            await twilio.messages.create({
+              body: `Your MindGuard AI OTP is: ${otp}. Valid for 10 minutes. Do not share.`,
+              from: `whatsapp:${twilioWhatsApp}`,
+              to: `whatsapp:${cleanPhone}`,
+            });
+            return res.json({ success: true, message: 'OTP sent via WhatsApp.' });
+          } catch (waErr) {
+            logger.warn('Twilio WhatsApp OTP failed: ' + waErr.message);
+          }
+        }
       }
     }
 
-    // Email fallback — if user has an account with email, send OTP there
+    // Email fallback — if user has an account with a verified email
     const { sendPhoneOTPEmail, isEmailConfigured } = require('../utils/emailService');
-    const existingUser = await User.findOne({ phone: cleanPhone }).select('email displayName');
-    if (existingUser?.email && isEmailConfigured()) {
+    const existingUser = await User.findOne({ phone: cleanPhone }).select('email emailVerified displayName');
+    if (existingUser?.email && existingUser.emailVerified && isEmailConfigured()) {
       try {
         await sendPhoneOTPEmail(existingUser.email, existingUser.displayName, otp);
-        return res.json({ success: true, message: `OTP sent to your registered email (${existingUser.email.replace(/(.{2}).*(@.*)/, '$1***$2')}).` });
+        return res.json({
+          success: true,
+          message: `OTP sent to your registered email (${existingUser.email.replace(/(.{2}).*(@.*)/, '$1***$2')}).`,
+        });
       } catch (emailErr) {
         logger.warn('Email OTP fallback failed: ' + emailErr.message);
       }
     }
 
-    // Dev mode — return OTP in response
-    logger.info(`DEV PHONE OTP for ${cleanPhone}: ${otp}`);
-    return res.json({ success: true, message: 'OTP sent (dev mode)', devOTP: otp });
+    // Dev mode only — never expose OTP in production
+    if (process.env.NODE_ENV !== 'production') {
+      logger.info(`DEV PHONE OTP for ${cleanPhone}: ${otp}`);
+      return res.json({ success: true, message: 'OTP sent (dev mode)', devOTP: otp });
+    }
+
+    return res.status(503).json({ success: false, message: 'OTP delivery failed. Please try again.' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -590,19 +632,20 @@ async function verifyPhoneOTP(req, res) {
     if (!phone || !otp) return res.status(400).json({ success: false, message: 'Phone and OTP required' });
 
     const cleanPhone = phone.trim().replace(/\s+/g, '');
-    const { verifyOTP } = require('../utils/emailService');
-    const result = await verifyOTP(`phone_${cleanPhone}`, otp);
 
-    if (!result.valid) {
-      return res.status(400).json({ success: false, message: result.reason || 'Invalid or expired OTP' });
+    // Validate OTP from Redis
+    const storedOTP = await redis.get(`otp:${cleanPhone}`);
+    if (!storedOTP || storedOTP !== otp.trim()) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
+    // Single-use: delete immediately after match
+    await redis.del(`otp:${cleanPhone}`);
 
     // Find or create user by phone
     let user = await User.findOne({ phone: cleanPhone });
     let isNew = false;
 
     if (!user) {
-      // Create new user with phone
       const displayName = `user_${cleanPhone.slice(-4)}_${Date.now().toString().slice(-4)}`;
       user = await User.create({
         displayName,
@@ -611,18 +654,19 @@ async function verifyPhoneOTP(req, res) {
         phoneVerified: true,
         authMethod: 'phone',
         badges: ['first_step'],
-        password: require('crypto').randomBytes(32).toString('hex'), // random password
+        password: require('crypto').randomBytes(32).toString('hex'),
       });
       isNew = true;
     } else {
-      // Mark phone verified
-      await User.findByIdAndUpdate(user._id, { phoneVerified: true, authMethod: 'phone' });
+      await User.findByIdAndUpdate(user._id, { phoneVerified: true });
     }
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
 
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.json({
       success: true,
       message: isNew ? 'Account created! Welcome to MindGuard 💙' : 'Welcome back!',
@@ -753,15 +797,28 @@ async function refreshToken(req, res) {
     if (storedHash) {
       const incomingHash = crypto.createHash('sha256').update(token).digest('hex');
       if (incomingHash !== storedHash) {
+        // Possible replay attack — log it
+        const AuditLog = require('../models/AuditLog');
+        AuditLog.create({
+          userId: decoded.id,
+          action: 'SUSPICIOUS_TOKEN_REUSE',
+          resource: 'auth',
+          metadata: { type: 'refresh_token_replay' },
+        }).catch(() => {});
         return res.status(401).json({ success: false, message: 'Refresh token revoked. Please log in again.' });
       }
     }
+
+    // Token rotation: delete old hash, issue new tokens
+    await redis.del(`rt:${decoded.id}`);
 
     const user = await User.findById(decoded.id).select('tokenVersion');
     const newAccessToken = generateToken(decoded.id, user?.tokenVersion || 0);
     const newRefreshToken = generateRefreshToken(decoded.id);
     await storeRefreshToken(decoded.id, newRefreshToken);
 
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.json({ success: true, data: { token: newAccessToken, refreshToken: newRefreshToken } });
   } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired refresh token' });
@@ -774,11 +831,16 @@ async function requestEmailVerification(req, res) {
     const { email } = req.body;
     if (!email) return res.status(400).json({ success: false, message: 'Email required' });
 
-    const { generateOTP, storeOTP, sendOTPEmail, isEmailConfigured } = require('../utils/emailService');
+    const { generateOTP, sendOTPEmail, isEmailConfigured } = require('../utils/emailService');
     const otp = generateOTP();
-    storeOTP(`email_verify_${req.user._id}`, otp);
+
+    // Store OTP in Redis keyed by userId — consistent with password reset flow
+    await redis.set(`otp:email_verify:${req.user._id}`, otp, 'EX', 600);
 
     if (!isEmailConfigured()) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Email service not configured. Contact support.' });
+      }
       return res.json({ success: true, message: 'Email not configured — OTP shown for dev.', devOTP: otp });
     }
 
@@ -795,9 +857,12 @@ async function verifyEmail(req, res) {
     const { email, otp } = req.body;
     if (!email || !otp) return res.status(400).json({ success: false, message: 'Email and OTP required' });
 
-    const { verifyOTP } = require('../utils/emailService');
-    const result = await verifyOTP(`email_verify_${req.user._id}`, otp);
-    if (!result.valid) return res.status(400).json({ success: false, message: result.reason });
+    // Validate OTP from Redis — consistent with requestEmailVerification
+    const storedOTP = await redis.get(`otp:email_verify:${req.user._id}`);
+    if (!storedOTP || storedOTP !== otp.trim()) {
+      return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
+    }
+    await redis.del(`otp:email_verify:${req.user._id}`);
 
     await User.findByIdAndUpdate(req.user._id, { email: email.trim().toLowerCase(), emailVerified: true });
     return res.json({ success: true, message: 'Email verified successfully!' });

@@ -1,6 +1,5 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const bcrypt = require('bcryptjs');
 const Doctor = require('../models/Doctor');
 const User = require('../models/User');
 const redis = require('../utils/redisClient');
@@ -10,8 +9,8 @@ const LOCKOUT_MAX = 5;
 const LOCKOUT_TTL = 30 * 60; // 30 minutes in seconds
 const REFRESH_TTL = 30 * 24 * 60 * 60; // 30 days
 
-const generateToken = (id, role = 'doctor') =>
-  jwt.sign({ id, role }, process.env.JWT_SECRET, { expiresIn: '1h' }); // 1h for doctors (was 7d)
+const generateToken = (id, tokenVersion = 0, role = 'doctor') =>
+  jwt.sign({ id, tokenVersion, role }, process.env.JWT_SECRET, { expiresIn: '1h' }); // 1h for doctors
 
 const generateRefreshToken = (id) =>
   jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', { expiresIn: '30d' });
@@ -47,9 +46,11 @@ const doctorRegisterAuth = async (req, res) => {
       badges: [],
     });
 
-    const token = generateToken(user._id, 'doctor');
+    const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.status(201).json({
       success: true,
       message: 'Doctor account created. You can now login.',
@@ -112,7 +113,7 @@ const doctorLogin = async (req, res) => {
     // Successful login — clear lockout counter
     await redis.del(lockKey).catch(() => {});
 
-    const token = generateToken(user._id, 'doctor');
+    const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
 
@@ -125,6 +126,8 @@ const doctorLogin = async (req, res) => {
 
     // If 2FA is enabled, signal the frontend to show the challenge
     if (user.twoFactorEnabled) {
+      res.set('Cache-Control', 'no-store');
+      res.set('Pragma', 'no-cache');
       return res.json({
         success: true,
         message: '2FA required',
@@ -142,6 +145,8 @@ const doctorLogin = async (req, res) => {
       });
     }
 
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.json({
       success: true,
       message: `Welcome back, Dr. ${doctor.name}!`,
@@ -184,9 +189,11 @@ const setupPassword = async (req, res) => {
       role: 'doctor', linkedDoctorId: doctorId, badges: [],
     });
 
-    const token = generateToken(user._id, 'doctor');
+    const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
+    res.set('Cache-Control', 'no-store');
+    res.set('Pragma', 'no-cache');
     return res.json({
       success: true,
       message: 'Password set successfully. You can now login.',

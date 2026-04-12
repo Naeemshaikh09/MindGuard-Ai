@@ -18,10 +18,16 @@ const createOrder = async (req, res) => {
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     if (booking.paymentStatus === 'paid') return res.json({ success: true, message: 'Already paid', alreadyPaid: true });
 
+    // Block payment attempts on abuse-flagged bookings (spec task 25.1)
+    if (booking.paymentAbuseFlagged) {
+      return res.status(400).json({ success: false, message: 'Payment attempts blocked for this booking due to repeated failures.' });
+    }
+
     const razorpay = getRazorpay();
 
-    // Validate coupon if provided
+    // Server-side coupon validation — never trust client discount amount (spec req 7.4)
     let validatedDiscount = 0;
+    let appliedCouponCode = '';
     if (couponCode) {
       const Coupon = require('../models/Coupon');
       const coupon = await Coupon.findOne({
@@ -35,21 +41,30 @@ const createOrder = async (req, res) => {
       if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
         return res.status(400).json({ success: false, message: 'Coupon usage limit reached' });
       }
-      // Calculate discount
+      // Recalculate discount server-side — never use clientDiscount
       if (coupon.discountType === 'percentage') {
         validatedDiscount = Math.round(booking.amount * (coupon.discountValue / 100));
       } else {
         validatedDiscount = Math.min(coupon.discountValue, booking.amount);
       }
-      // Increment usage
+      appliedCouponCode = coupon.code;
       await Coupon.findByIdAndUpdate(coupon._id, { $inc: { usedCount: 1 } });
     }
 
     const discountedAmount = Math.max(0, booking.amount - validatedDiscount);
-    const totalWithGST = Math.round(discountedAmount * 1.18);
+    const gstAmount = Math.round(discountedAmount * 0.18);
+    const totalWithGST = discountedAmount + gstAmount;
 
     // Mock order if Razorpay not configured
     if (!razorpay) {
+      // Store order details on booking even in mock mode
+      await Booking.findByIdAndUpdate(bookingId, {
+        razorpayOrderId: `mock_order_${Date.now()}`,
+        couponCode: appliedCouponCode,
+        discountAmount: validatedDiscount,
+        gstAmount,
+        totalAmount: totalWithGST,
+      });
       return res.json({
         success: true,
         data: {
@@ -68,6 +83,15 @@ const createOrder = async (req, res) => {
       currency: 'INR',
       receipt: booking.invoiceId,
       notes: { bookingId, userId: req.user._id.toString(), discountAmount: String(validatedDiscount) },
+    });
+
+    // Persist order details on booking (spec req 7.9 — invoiceId already set at creation)
+    await Booking.findByIdAndUpdate(bookingId, {
+      razorpayOrderId: order.id,
+      couponCode: appliedCouponCode,
+      discountAmount: validatedDiscount,
+      gstAmount,
+      totalAmount: totalWithGST,
     });
 
     return res.json({
@@ -173,28 +197,39 @@ module.exports = { createOrder, verifyPayment, createSubscriptionOrder, razorpay
 // Handles Razorpay payment.authorized and payment.failed events for bookings
 async function razorpayBookingWebhook(req, res) {
   try {
-    const crypto = require('crypto');
     const secret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
 
-    // Verify webhook signature
+    // Verify webhook signature using RAW body (express.raw() must be used for this route)
+    // If express.json() runs first, the raw body is consumed and HMAC will always fail
     if (secret) {
       const signature = req.headers['x-razorpay-signature'];
-      const body = JSON.stringify(req.body);
-      const expected = crypto.createHmac('sha256', secret).update(body).digest('hex');
+      // req.body is a Buffer when express.raw() is used
+      const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.from(JSON.stringify(req.body));
+      const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
       if (signature !== expected) {
+        const AuditLog = require('../models/AuditLog');
+        AuditLog.create({
+          action: 'webhook_invalid_signature',
+          resource: 'payment',
+          ipAddress: req.ip,
+          metadata: { receivedSig: signature?.slice(0, 16) },
+        }).catch(() => {});
         return res.status(400).json({ success: false, message: 'Invalid webhook signature' });
       }
     }
 
-    const { event, payload } = req.body;
+    // Parse body — Buffer when express.raw() is used, object when express.json() ran
+    const payload = Buffer.isBuffer(req.body) ? JSON.parse(req.body.toString()) : req.body;
+    const { event } = payload;
     const logger = require('../utils/logger');
+    const redis = require('../utils/redisClient');
     logger.info(`Razorpay booking webhook: ${event}`);
 
     if (event === 'payment.authorized' || event === 'payment.captured') {
-      const payment = payload?.payment?.entity;
+      const payment = payload?.payload?.payment?.entity;
       const bookingId = payment?.notes?.bookingId;
       if (bookingId && payment?.id) {
-        // v2 arch: idempotency — check AuditLog for duplicate webhook processing
+        // Idempotency — check AuditLog for duplicate webhook processing
         const AuditLog = require('../models/AuditLog');
         const alreadyProcessed = await AuditLog.findOne({
           action: 'payment_webhook_processed',
@@ -205,8 +240,6 @@ async function razorpayBookingWebhook(req, res) {
           return res.json({ success: true });
         }
 
-        // Atomic update — only marks paid if not already paid (prevents double-processing)
-        // Also promotes draft → upcoming
         const booking = await Booking.findOneAndUpdate(
           { _id: bookingId, paymentStatus: { $ne: 'paid' } },
           { paymentStatus: 'paid', paymentMethod: 'razorpay', paymentId: payment.id, $set: { status: 'upcoming' } },
@@ -225,7 +258,6 @@ async function razorpayBookingWebhook(req, res) {
               'payoutLedger.pendingPayout': net,
             },
           });
-          // Log for deduplication
           await AuditLog.create({
             action: 'payment_webhook_processed',
             resource: 'booking',
@@ -238,20 +270,19 @@ async function razorpayBookingWebhook(req, res) {
     }
 
     if (event === 'payment.failed') {
-      const payment = payload?.payment?.entity;
+      const payment = payload?.payload?.payment?.entity;
       const bookingId = payment?.notes?.bookingId;
       if (bookingId) {
-        await Booking.findByIdAndUpdate(bookingId, { paymentStatus: 'failed' });
+        await Booking.findByIdAndUpdate(bookingId, { $inc: { paymentFailureCount: 1 } });
 
-        // v2 arch: payment abuse — track failure count per booking
-        const waf = require('../middleware/waf');
-        const failKey = `booking:${bookingId}`;
-        const failures = (waf.paymentFailureCounts.get(failKey) || 0) + 1;
-        waf.paymentFailureCounts.set(failKey, failures);
+        // Redis-backed failure counter (spec task 25.1) — replaces in-process waf.paymentFailureCounts
+        const failKey = `payment_fail:${bookingId}`;
+        const failures = await redis.incr(failKey);
+        await redis.expire(failKey, 86400); // 24-hour TTL
+
         if (failures >= 3) {
           logger.warn(`PAYMENT_ABUSE bookingId=${bookingId} failures=${failures}`);
-          // Mark booking as blocked from further payment attempts
-          await Booking.findByIdAndUpdate(bookingId, { paymentStatus: 'failed' });
+          await Booking.findByIdAndUpdate(bookingId, { paymentAbuseFlagged: true });
           const AuditLog = require('../models/AuditLog');
           AuditLog.create({
             action: 'payment_abuse_flag',
@@ -260,20 +291,30 @@ async function razorpayBookingWebhook(req, res) {
             metadata: { failures, paymentId: payment?.id },
           }).catch(() => {});
         }
-        logger.warn(`Booking ${bookingId} payment failed via webhook`);
+        logger.warn(`Booking ${bookingId} payment failed via webhook (total failures: ${failures})`);
       }
     }
 
     if (event === 'refund.processed') {
-      const refund = payload?.refund?.entity;
+      const refund = payload?.payload?.refund?.entity;
       const paymentId = refund?.payment_id;
       if (paymentId) {
+        // Idempotency check for refunds (spec task 11.1)
+        const AuditLog = require('../models/AuditLog');
+        const alreadyProcessed = await AuditLog.findOne({
+          action: 'refund_webhook_processed',
+          'metadata.refundId': refund.id,
+        });
+        if (alreadyProcessed) {
+          logger.info(`Refund webhook duplicate skipped: refundId=${refund.id}`);
+          return res.json({ success: true });
+        }
+
         const booking = await Booking.findOneAndUpdate(
           { paymentId },
           { paymentStatus: 'refunded', status: 'cancelled' },
           { returnDocument: 'after' }
         );
-        // Reverse doctor payout ledger on refund
         if (booking) {
           const Doctor = require('../models/Doctor');
           const net = Math.round(booking.amount * 0.8);
@@ -287,7 +328,13 @@ async function razorpayBookingWebhook(req, res) {
             },
           });
 
-          // v2 arch: notify user via in-app notification + email
+          await AuditLog.create({
+            action: 'refund_webhook_processed',
+            resource: 'booking',
+            resourceId: booking._id,
+            metadata: { refundId: refund.id, paymentId },
+          }).catch(() => {});
+
           const { createNotification } = require('../controllers/notificationController');
           createNotification(
             booking.userId,
@@ -297,7 +344,6 @@ async function razorpayBookingWebhook(req, res) {
             `/bookings/${booking._id}/invoice`
           ).catch(() => {});
 
-          // Async email notification
           setImmediate(async () => {
             try {
               const User = require('../models/User');
