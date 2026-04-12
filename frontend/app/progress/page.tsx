@@ -15,6 +15,8 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, AreaChart, Area, Legend
 } from "recharts";
+import NextActionCard from "@/components/common/NextActionCard";
+import EmptyState from "@/components/common/EmptyState";
 
 type Summary = {
   _id: string; summary: string; emotionalThemes: string[];
@@ -42,19 +44,22 @@ export default function ProgressPage() {
   const [assessmentTrends, setAssessmentTrends] = useState<any[]>([]);
   const [moodTrends, setMoodTrends] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [latestAssessment, setLatestAssessment] = useState<{ PHQ9: any; GAD7: any } | null>(null);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const [sessRes, assessRes, moodRes] = await Promise.allSettled([
+        const [sessRes, assessRes, moodRes, latestRes] = await Promise.allSettled([
           api.get("/sessions/my-history"),
           api.get("/analytics/assessment-trends"),
           api.get("/analytics/mood-trends?period=month"),
+          api.get("/assessment/latest"),
         ]);
         if (sessRes.status === "fulfilled") setSummaries(sessRes.value.data.data.summaries || []);
         if (assessRes.status === "fulfilled") setAssessmentTrends(assessRes.value.data.data.trends || []);
         if (moodRes.status === "fulfilled") setMoodTrends(moodRes.value.data.data.trends || []);
+        if (latestRes.status === "fulfilled") setLatestAssessment(latestRes.value.data.data || null);
       } catch { /* silent */ }
       finally { setLoading(false); }
     };
@@ -142,25 +147,30 @@ export default function ProgressPage() {
                 {/* OVERVIEW TAB */}
                 {tab === "overview" && (
                   <div className="space-y-4">
+                    {/* Next Recommended Action — top priority per design spec §10 */}
+                    {!loading && (
+                      <NextActionCard
+                        phq9Severity={latestAssessment?.PHQ9?.severity}
+                        gad7Severity={latestAssessment?.GAD7?.severity}
+                        hasUpcomingSession={false}
+                        lastSessionDaysAgo={
+                          summaries.length > 0
+                            ? Math.floor((Date.now() - new Date(summaries[0].createdAt).getTime()) / (1000 * 60 * 60 * 24))
+                            : null
+                        }
+                        data-testid="progress-next-action"
+                      />
+                    )}
+
                     {/* Zero-state: no sessions, no assessments, no mood data */}
                     {summaries.length === 0 && assessmentTrends.length === 0 && moodTrends.length === 0 && (
-                      <div data-testid="progress-empty-state" className="card p-10 text-center">
-                        <TrendingUp className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                        <p className="text-sm text-slate-700 mb-1" style={{ fontWeight: 700 }}>Your journey starts here</p>
-                        <p className="text-xs text-slate-500 mb-5">Take an assessment, log your mood, or book a session to start tracking your progress.</p>
-                        <div className="flex items-center justify-center gap-2 flex-wrap">
-                          <Link href="/assessment">
-                            <Button size="sm" className="h-9 rounded-xl px-4 text-xs gradient-brand border-0 shadow-brand" style={{ fontWeight: 700 }}>
-                              Take Assessment
-                            </Button>
-                          </Link>
-                          <Link href="/dashboard">
-                            <Button size="sm" variant="outline" className="h-9 rounded-xl px-4 text-xs border-slate-200" style={{ fontWeight: 600 }}>
-                              Log Mood
-                            </Button>
-                          </Link>
-                        </div>
-                      </div>
+                      <EmptyState
+                        data-testid="progress-empty-state"
+                        emoji="📈"
+                        title="Your journey starts here"
+                        description="Take an assessment, log your mood, or book a session to start tracking your progress."
+                        action={{ label: "Take Assessment", href: "/assessment" }}
+                      />
                     )}
                     {/* Summary stats */}
                     <div data-testid="progress-overview-stats" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -241,15 +251,12 @@ export default function ProgressPage() {
                 {tab === "assessments" && (
                   <div className="space-y-4">
                     {assessmentTrends.length < 2 ? (
-                      <div className="card p-10 text-center">
-                        <Brain className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                        <p className="text-sm text-slate-500 mb-4">Take at least 2 assessments to see trends.</p>
-                        <Link href="/assessment">
-                          <Button size="sm" className="h-9 rounded-xl px-5 text-sm gradient-brand border-0 shadow-brand" style={{ fontWeight: 700 }}>
-                            Take Assessment
-                          </Button>
-                        </Link>
-                      </div>
+                      <EmptyState
+                        emoji="🧠"
+                        title="Not enough data yet"
+                        description="Take at least 2 assessments to see trends over time."
+                        action={{ label: "Take Assessment", href: "/assessment" }}
+                      />
                     ) : (
                       <>
                         {/* PHQ-9 + GAD-7 combined trend */}
@@ -313,15 +320,12 @@ export default function ProgressPage() {
                 {tab === "sessions" && (
                   <div className="space-y-4">
                     {summaries.length === 0 ? (
-                      <div className="card p-10 text-center">
-                        <Calendar className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                        <p className="text-sm text-slate-500 mb-4">No session history yet.</p>
-                        <Link href="/doctors">
-                          <Button size="sm" className="h-9 rounded-xl px-5 text-sm gradient-brand border-0 shadow-brand" style={{ fontWeight: 700 }}>
-                            Find a Therapist
-                          </Button>
-                        </Link>
-                      </div>
+                      <EmptyState
+                        emoji="📅"
+                        title="No session history yet"
+                        description="Book a session with a verified therapist to start tracking your therapy journey."
+                        action={{ label: "Find a Therapist", href: "/doctors" }}
+                      />
                     ) : (
                       <>
                         {/* Session risk/sentiment chart */}
@@ -403,15 +407,12 @@ export default function ProgressPage() {
                 {tab === "mood" && (
                   <div className="space-y-4">
                     {moodTrends.length === 0 ? (
-                      <div className="card p-10 text-center">
-                        <Heart className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                        <p className="text-sm text-slate-500 mb-4">No mood data yet. Start logging daily.</p>
-                        <Link href="/dashboard">
-                          <Button size="sm" className="h-9 rounded-xl px-5 text-sm gradient-brand border-0 shadow-brand" style={{ fontWeight: 700 }}>
-                            Log Mood
-                          </Button>
-                        </Link>
-                      </div>
+                      <EmptyState
+                        emoji="💙"
+                        title="No mood data yet"
+                        description="Start logging your mood daily from the dashboard to see trends here."
+                        action={{ label: "Log Mood", href: "/dashboard" }}
+                      />
                     ) : (
                       <>
                         <div className="card p-5">

@@ -12,6 +12,7 @@ import {
   Brain, Heart, AlertTriangle, CheckCircle2, ArrowRight,
   Star, MessageSquare, Sparkles, TrendingUp, Shield
 } from "lucide-react";
+import NextActionCard from "@/components/common/NextActionCard";
 
 type Doctor = {
   _id: string; name: string; category: string; degree: string;
@@ -139,8 +140,7 @@ function AssessmentResultsContent() {
 
             {loading ? (
               <div data-testid="results-loading" className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-24 skeleton" />)}</div>
-            ) : !phq9 && !gad7 ? (
-              <div data-testid="results-empty" className="card p-10 text-center max-w-sm mx-auto">
+            ) : !phq9 && !gad7 ? (              <div data-testid="results-empty" className="card p-10 text-center max-w-sm mx-auto">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
                   <Brain className="h-7 w-7 text-slate-400" />
                 </div>
@@ -153,7 +153,16 @@ function AssessmentResultsContent() {
                 </Link>
               </div>
             ) : (
-              <div data-testid="results-content" className="grid gap-5 lg:grid-cols-2">
+              <div data-testid="results-content" className="space-y-5">
+                {/* Next Recommended Action — top priority per design spec §10 */}
+                <NextActionCard
+                  phq9Severity={phq9?.severity}
+                  gad7Severity={gad7?.severity}
+                  hasUpcomingSession={false}
+                  data-testid="results-next-action"
+                />
+
+                <div className="grid gap-5 lg:grid-cols-2">
                 {/* Left: Scores */}
                 <div className="space-y-4">
                   {/* Score cards — all 5 assessments */}
@@ -326,6 +335,7 @@ function AssessmentResultsContent() {
                     </div>
                   )}
                 </div>
+              </div>
               </div>
             )}
           </div>

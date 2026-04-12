@@ -14,9 +14,11 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
 import { getToken, getStoredUser } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Clock, Calendar, Brain, Sparkles, ArrowRight } from "lucide-react";
+import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Brain, Sparkles, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
+import SessionReminderCard from "@/components/dashboard/SessionReminderCard";
+import NextActionCard from "@/components/common/NextActionCard";
 
 // ─── Care Path Widget ─────────────────────────────────────────────────────────
 function CarePathWidget() {
@@ -294,10 +296,32 @@ export default function DashboardPage() {
               })}
             </div>
 
+            {/* Session reminder — shown at top when session within 24h */}
+            {upcomingSession && (() => {
+              try {
+                const sessionDateTime = new Date(`${upcomingSession.date} ${upcomingSession.time}`);
+                const diffHours = (sessionDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
+                if (diffHours >= 0 && diffHours <= 24) {
+                  return <SessionReminderCard session={upcomingSession} />;
+                }
+              } catch { /* ignore parse errors */ }
+              return null;
+            })()}
+
             {/* Main grid */}
             <div className="grid gap-4 lg:grid-cols-3">
               {/* Left 2 cols */}
               <div className="space-y-4 lg:col-span-2">
+                {/* Next Recommended Action */}
+                {!loading && (
+                  <NextActionCard
+                    phq9Severity={data?.latestAssessment?.PHQ9?.severity}
+                    gad7Severity={data?.latestAssessment?.GAD7?.severity}
+                    hasUpcomingSession={!!upcomingSession}
+                    data-testid="dashboard-next-action"
+                  />
+                )}
+
                 {/* Wellness bar */}
                 <div data-testid="wellness-score-bar" className="card p-5">
                   <p className="mb-2 flex items-center justify-between">
@@ -321,26 +345,9 @@ export default function DashboardPage() {
 
               {/* Right 1 col */}
               <div className="space-y-4">
-                {/* Upcoming session */}
+                {/* Upcoming session card in sidebar (always shown if exists) */}
                 {upcomingSession && (
-                  <div className="card p-5">
-                    <div className="mb-3 flex items-center justify-between">
-                      <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Upcoming Session</p>
-                      <span className="rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] text-blue-700" style={{ fontWeight: 600 }}>Confirmed</span>
-                    </div>
-                    <div className="space-y-1.5 mb-3">
-                      <p className="text-xs text-slate-700" style={{ fontWeight: 700 }}>{upcomingSession.doctorId?.name || "Therapist"}</p>
-                      <div className="flex items-center gap-3 text-xs text-slate-500">
-                        <span className="flex items-center gap-1"><Calendar className="h-3 w-3" /> {upcomingSession.date}</span>
-                        <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {upcomingSession.time}</span>
-                      </div>
-                    </div>
-                    <a href={upcomingSession.sessionLink} target="_blank" rel="noopener noreferrer">
-                      <Button size="sm" className="w-full h-8 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
-                        Join Session
-                      </Button>
-                    </a>
-                  </div>
+                  <SessionReminderCard session={upcomingSession} />
                 )}
 
                 <MoodLogCard hasLoggedToday={data?.hasLoggedToday ?? false} onMoodLogged={loadDashboard} />

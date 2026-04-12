@@ -17,6 +17,41 @@
   --brand-800: #3e32a8;
   --brand-900: #342d85;
 
+  /* Spacing scale — 4px base, 8px unit */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Typography scale */
+  --text-xs:   12px;
+  --text-sm:   14px;
+  --text-base: 16px;
+  --text-lg:   18px;
+  --text-xl:   20px;
+  --text-2xl:  24px;
+  --text-3xl:  32px;
+
+  /* Border radius tokens */
+  --radius-card:   16px;  /* standard card */
+  --radius-modal:  20px;  /* modal / bottom sheet */
+  --radius-pill:   9999px;
+  --radius-btn:    12px;  /* button default */
+  --radius-input:  10px;  /* input field */
+
+  /* Elevation / shadow levels */
+  --elevation-0: none;
+  --elevation-1: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --elevation-2: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -1px rgba(0,0,0,0.04);
+  --elevation-3: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.03);
+  --elevation-brand: 0 8px 24px rgba(108, 99, 255, 0.18);
+
   /* Semantic tokens */
   --background: 0 0% 100%;
   --foreground: 224 71% 4%;

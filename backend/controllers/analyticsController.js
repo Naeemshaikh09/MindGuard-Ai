@@ -103,6 +103,7 @@ const getDashboardStats = async (req, res) => {
 
     const totalChats = await ChatMessage.countDocuments({ userId, role: 'user' });
     const totalJournals = await JournalEntry.countDocuments({ userId });
+    const totalMoodLogs = await MoodLog.countDocuments({ userId });
 
     const recentChats = await ChatMessage.find({
       userId,
@@ -169,7 +170,7 @@ const getDashboardStats = async (req, res) => {
         stats: {
           totalChats,
           totalJournals,
-          totalMoodLogs: weekMoods.length,
+          totalMoodLogs,
           emotionDistribution: emotionCounts,
         },
       },
