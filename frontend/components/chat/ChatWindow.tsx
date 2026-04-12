@@ -145,7 +145,8 @@ export default function ChatWindow() {
   // On send start: always scroll to bottom so user sees their own message
   useEffect(() => {
     if (state.isAiTyping) scrollToBottom();
-  }, [state.isAiTyping, scrollToBottom]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.isAiTyping]);
 
   // Floating crisis banner: show when user scrolls up while crisis is active
   useEffect(() => {
@@ -207,6 +208,7 @@ export default function ChatWindow() {
   }, []);
 
   // SSE streaming send using fetch + ReadableStream (supports auth header)
+  // Uses manual token refresh on 401 to match the Axios interceptor behavior
   const handleSend = useCallback(async function sendMessage(message: string, isVoice = false) {
     const trimmed = message.trim();
     if (!trimmed || isAiTypingRef.current || limitHitRef.current) return;
@@ -214,17 +216,48 @@ export default function ChatWindow() {
     const timestamp = formatTime();
     const activeSessionId = sessionIdRef.current ?? optimisticSessionId.current;
     dispatch({ type: "SEND_START", tempId, content: trimmed, isVoice, timestamp });
-    const token = getToken();
-    const params = new URLSearchParams({ message: trimmed, sessionId: activeSessionId });
-    try {
-      const response = await fetch(`${API_BASE}/chat/stream?${params}`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
+
+    async function doStream(authToken: string): Promise<Response> {
+      const params = new URLSearchParams({ message: trimmed, sessionId: activeSessionId });
+      return fetch(`${API_BASE}/chat/stream?${params}`, {
+        headers: { Authorization: `Bearer ${authToken}`, Accept: "text/event-stream" },
       });
+    }
+
+    try {
+      let token = getToken() ?? "";
+      let response = await doStream(token);
+
+      // Auto-refresh on 401 — mirrors the Axios interceptor in lib/api.ts
+      if (response.status === 401) {
+        const { getRefreshToken, setToken, setRefreshToken, clearStorage } = await import("@/lib/storage");
+        const refreshToken = getRefreshToken();
+        if (!refreshToken) { clearStorage(); window.location.href = "/login"; return; }
+        try {
+          const rr = await fetch(`${API_BASE}/auth/refresh`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refreshToken }),
+          });
+          if (!rr.ok) throw new Error("refresh failed");
+          const rd = await rr.json();
+          setToken(rd.data.token);
+          setRefreshToken(rd.data.refreshToken);
+          token = rd.data.token;
+          response = await doStream(token);
+        } catch {
+          clearStorage();
+          window.location.href = "/login";
+          return;
+        }
+      }
+
       if (!response.ok || !response.body) {
         const errJson = await response.json().catch(() => ({}));
         if (response.status === 429 && (errJson as any)?.upgradeRequired) { dispatch({ type: "SEND_LIMIT" }); return; }
         throw new Error(`HTTP ${response.status}`);
       }
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
