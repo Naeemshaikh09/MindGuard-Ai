@@ -119,8 +119,16 @@ const registerDoctor = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Name, email, category, degree, and registration number are required' });
     }
 
-    const existing = await Doctor.findOne({ email: email.toLowerCase() });
-    if (existing) return res.status(400).json({ success: false, message: 'A doctor with this email already exists' });
+    // Spec req 9.1 — detect duplicate registrations by email, phone, and registrationNumber
+    const [emailExists, regExists, phoneExists] = await Promise.all([
+      Doctor.findOne({ email: email.toLowerCase() }).select('_id').lean(),
+      Doctor.findOne({ registrationNumber }).select('_id').lean(),
+      phone ? Doctor.findOne({ phone }).select('_id').lean() : Promise.resolve(null),
+    ]);
+
+    if (emailExists) return res.status(400).json({ success: false, message: 'A doctor with this email already exists' });
+    if (regExists) return res.status(400).json({ success: false, message: 'A doctor with this registration number already exists' });
+    if (phoneExists) return res.status(400).json({ success: false, message: 'A doctor with this phone number already exists' });
 
     const doctor = await Doctor.create({
       name, email, phone, category, specializations: specializations || [],
@@ -266,6 +274,8 @@ const matchDoctors = async (req, res) => {
 };
 
 // ─── ADMIN: PUT /api/admin/doctors/:id/verify ─────────────────────────────────
+// Legacy single-call verify endpoint — kept for backward compat.
+// Writes to verificationHistory and DoctorVerificationEvent for full audit trail.
 const verifyDoctor = async (req, res) => {
   try {
     const { status, notes } = req.body;
@@ -273,18 +283,37 @@ const verifyDoctor = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid status' });
     }
 
-    const doctor = await Doctor.findByIdAndUpdate(
-      req.params.id,
-      {
-        verificationStatus: status,
-        verificationNotes: notes || '',
-        isVerified: status === 'approved',
-        verifiedAt: status === 'approved' ? new Date() : null,
-      },
-      { returnDocument: 'after' }
-    );
-
+    const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const fromStatus = doctor.verificationStatus;
+
+    doctor.verificationStatus = status;
+    doctor.verificationNotes = notes || '';
+    doctor.isVerified = status === 'approved';
+    if (status === 'approved') doctor.verifiedAt = new Date();
+    else if (status !== 'approved') doctor.verifiedAt = null;
+
+    // Append to verificationHistory + write DoctorVerificationEvent
+    const DoctorVerificationEvent = require('../models/DoctorVerificationEvent');
+    doctor.verificationHistory.push({
+      status,
+      adminId: req.user?._id || null,
+      timestamp: new Date(),
+      notes: notes || `Status set to ${status}`,
+    });
+    DoctorVerificationEvent.create({
+      doctorId: doctor._id,
+      layer: 'overall',
+      fromStatus,
+      toStatus: status,
+      adminId: req.user?._id || null,
+      adminDisplayName: req.user?.displayName || '',
+      notes: notes || `Status set to ${status}`,
+      ipAddress: req.ip || '',
+    }).catch(() => {});
+
+    await doctor.save();
 
     // Send verification email to doctor
     if (status === 'approved' && doctor.email) {
@@ -300,7 +329,6 @@ const verifyDoctor = async (req, res) => {
             html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
               <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${doctor.name}! 🧠</h2>
               <p style="color:#475569;">Your profile has been verified and is now live on our platform.</p>
-              <p style="color:#475569;">Patients can now find and book sessions with you.</p>
               <a href="${process.env.FRONTEND_URL}/doctor-login" style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">Login to Your Dashboard →</a>
               <p style="color:#94a3b8;font-size:12px;margin-top:24px;">MindGuard Care · DPDP Act 2023 Compliant</p>
             </div>`,

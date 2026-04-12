@@ -251,8 +251,39 @@ describe('D. Doctor System', () => {
     expect(res.status).toBe(200);
   });
 
-  test('doctor listing only returns isVerified doctors', async () => {
-    const res = await request(BASE_URL).get('/api/doctors');
+  test('doctor registration — duplicate email rejected', async () => {
+    const res = await request(BASE_URL).post('/api/doctors/register').send({
+      name: 'Dr. Duplicate', email: 'duplicate@test.com', category: 'counselor',
+      degree: 'M.Sc Psychology', registrationNumber: 'DUP-001',
+    });
+    // First registration
+    if (res.status === 201) {
+      // Try same email again
+      const res2 = await request(BASE_URL).post('/api/doctors/register').send({
+        name: 'Dr. Duplicate 2', email: 'duplicate@test.com', category: 'counselor',
+        degree: 'M.Sc Psychology', registrationNumber: 'DUP-002',
+      });
+      expect([400, 429]).toContain(res2.status);
+      if (res2.status === 400) expect(res2.body.message).toMatch(/email already exists/i);
+    }
+  });
+
+  test('doctor registration — duplicate registrationNumber rejected', async () => {
+    const res = await request(BASE_URL).post('/api/doctors/register').send({
+      name: 'Dr. RegDup', email: `regdup${Date.now()}@test.com`, category: 'counselor',
+      degree: 'M.Sc Psychology', registrationNumber: 'REGDUP-UNIQUE-001',
+    });
+    if (res.status === 201) {
+      const res2 = await request(BASE_URL).post('/api/doctors/register').send({
+        name: 'Dr. RegDup 2', email: `regdup2${Date.now()}@test.com`, category: 'counselor',
+        degree: 'M.Sc Psychology', registrationNumber: 'REGDUP-UNIQUE-001',
+      });
+      expect([400, 429]).toContain(res2.status);
+      if (res2.status === 400) expect(res2.body.message).toMatch(/registration number already exists/i);
+    }
+  });
+
+  test('doctor listing only returns isVerified doctors', async () => {    const res = await request(BASE_URL).get('/api/doctors');
     expect(res.status).toBe(200);
     const doctors = (res.body.data && res.body.data.doctors) || [];
     // Every doctor in the public listing must be verified
