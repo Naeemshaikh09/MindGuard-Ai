@@ -83,7 +83,16 @@ const doctorLogin = async (req, res) => {
     // Find doctor by email
     const doctor = await Doctor.findOne({ email: emailKey });
     if (!doctor) {
-      await redis.incr(lockKey); await redis.expire(lockKey, LOCKOUT_TTL);
+      // Atomic increment with expiry — avoids race condition between incr and expire
+      const pipeline = redis.pipeline ? redis.pipeline() : null;
+      if (pipeline) {
+        pipeline.incr(lockKey);
+        pipeline.expire(lockKey, LOCKOUT_TTL);
+        await pipeline.exec().catch(() => {});
+      } else {
+        await redis.incr(lockKey).catch(() => {});
+        await redis.expire(lockKey, LOCKOUT_TTL).catch(() => {});
+      }
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
@@ -100,8 +109,16 @@ const doctorLogin = async (req, res) => {
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      const newAttempts = await redis.incr(lockKey);
-      await redis.expire(lockKey, LOCKOUT_TTL);
+      // Atomic increment with expiry
+      const pipeline = redis.pipeline ? redis.pipeline() : null;
+      let newAttempts;
+      if (pipeline) {
+        const results = await pipeline.incr(lockKey).expire(lockKey, LOCKOUT_TTL).exec().catch(() => [[null, 1]]);
+        newAttempts = results?.[0]?.[1] ?? 1;
+      } else {
+        newAttempts = await redis.incr(lockKey).catch(() => 1);
+        await redis.expire(lockKey, LOCKOUT_TTL).catch(() => {});
+      }
       const remaining = LOCKOUT_MAX - newAttempts;
       if (remaining <= 0) {
         logger.warn(`Doctor account locked: ${emailKey}`);

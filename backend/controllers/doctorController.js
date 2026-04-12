@@ -1,15 +1,12 @@
 const Doctor = require('../models/Doctor');
 const DoctorReview = require('../models/DoctorReview');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
-const { encrypt, decrypt } = require('../utils/encrypt');
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const { encrypt } = require('../utils/encrypt');
 
 // ─── PUBLIC: GET /api/doctors ─────────────────────────────────────────────────
 const getDoctors = async (req, res) => {
   try {
     const {
-      category, language, minFee, maxFee, mode, gender,
+      category, language, minFee, maxFee, mode,
       specialization, page = 1, limit = 12, sort = 'rating',
     } = req.query;
 
@@ -19,7 +16,6 @@ const getDoctors = async (req, res) => {
     if (language) filter.languages = { $in: [language] };
     if (mode) filter.sessionModes = { $in: [mode] };
     if (specialization) filter.specializations = { $in: [specialization] };
-    // gender filter — spec: doctor listing filter dimensions
     if (req.query.gender) filter.gender = req.query.gender;
     if (minFee || maxFee) {
       filter['sessionFees.thirtyMin'] = {};
@@ -211,8 +207,7 @@ const addReview = async (req, res) => {
 // ─── AUTH: GET /api/doctors/match — AI-powered matching ──────────────────────
 const matchDoctors = async (req, res) => {
   try {
-    const userId = req.user._id;
-    const { phq9Score = 0, gad7Score = 0, language = 'english', budget = 500, issueCategory = 'general' } = req.query;
+    const { phq9Score = 0, gad7Score = 0, language = 'english', budget = 500 } = req.query;
 
     // Determine recommended category based on scores
     let recommendedCategory = 'counselor';
@@ -247,12 +242,13 @@ const matchDoctors = async (req, res) => {
     const doctors = await Doctor.find(filter)
       .sort({ rating: -1, yearsOfExperience: -1 })
       .limit(6)
-      .select('-bankDetails -documents -registrationNumber');
+      .select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted -registrationNumber');
 
     // If no exact match, broaden search
     if (doctors.length === 0) {
       const broadDoctors = await Doctor.find({ verificationStatus: 'approved', isVerified: true, isActive: true })
-        .sort({ rating: -1 }).limit(6).select('-bankDetails -documents -registrationNumber');
+        .sort({ rating: -1 }).limit(6)
+        .select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted -registrationNumber');
       return res.json({ success: true, data: { doctors: broadDoctors, recommendedCategory, matchReason: 'Showing top-rated doctors' } });
     }
 

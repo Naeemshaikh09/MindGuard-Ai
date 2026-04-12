@@ -1,7 +1,5 @@
 const User = require('../models/User');
 const ChatMessage = require('../models/ChatMessage');
-const MoodLog = require('../models/MoodLog');
-const Assessment = require('../models/Assessment');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const Doctor = require('../models/Doctor');
@@ -439,7 +437,7 @@ async function approveDoctor(req, res) {
     doctor.isVerified = true;
     doctor.verifiedAt = new Date();
     doctor.platformApproval.adminReviewed = true;
-    doctor.platformApproval.approvedBy = req.user._id.toString();
+    doctor.platformApproval.approvedBy = req.user.displayName || req.user._id.toString();
     doctor.platformApproval.approvalNotes = notes;
     await recordVerificationEvent(doctor, {
       layer: 'platform',
@@ -493,12 +491,13 @@ async function rejectDoctor(req, res) {
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
+    const fromStatus = doctor.verificationStatus;
     doctor.verificationStatus = 'rejected';
     doctor.isVerified = false;
     doctor.verificationNotes = reason;
     await recordVerificationEvent(doctor, {
       layer: 'overall',
-      fromStatus: doctor.verificationStatus,
+      fromStatus: fromStatus,
       toStatus: 'rejected',
       adminId: req.user._id,
       adminDisplayName: req.user.displayName || '',
@@ -542,11 +541,12 @@ async function requestCorrection(req, res) {
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
+    const fromStatus = doctor.verificationStatus;
     doctor.verificationStatus = 'needs_correction';
     doctor.verificationNotes = correctionRequest;
     await recordVerificationEvent(doctor, {
       layer: 'overall',
-      fromStatus: doctor.verificationStatus,
+      fromStatus: fromStatus,
       toStatus: 'needs_correction',
       adminId: req.user._id,
       adminDisplayName: req.user.displayName || '',
