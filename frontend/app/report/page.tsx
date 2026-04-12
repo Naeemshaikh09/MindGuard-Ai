@@ -42,13 +42,15 @@ function ReportContent() {
   const handleSubmit = async () => {
     if (!reportType) return;
     setSubmitting(true);
+    // Sanitize IDs from URL — only pass valid-looking ObjectIds
+    const isValidId = (id: string | null) => id && /^[0-9a-fA-F]{24}$/.test(id);
     try {
       await api.post("/doctor/reports/create", {
         reportType,
         description,
-        reportedDoctor: doctorId || undefined,
-        reportedUser: userId || undefined,
-        bookingId: bookingId || undefined,
+        reportedDoctor: isValidId(doctorId) ? doctorId : undefined,
+        reportedUser: isValidId(userId) ? userId : undefined,
+        bookingId: isValidId(bookingId) ? bookingId : undefined,
       });
       setSubmitted(true);
     } catch { toast.error("Failed to submit report. Please try again."); }

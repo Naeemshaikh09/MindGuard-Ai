@@ -420,9 +420,13 @@ export default function DoctorDashboardPage() {
                                   </div>
                                 </div>
                                 <div className="flex gap-2">
-                                  <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
-                                    <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
-                                  </a>
+                                  {s.sessionLink ? (
+                                    <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
+                                      <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
+                                    </a>
+                                  ) : (
+                                    <Button size="sm" disabled className="h-7 rounded-lg px-3 text-[10px] border-0 opacity-40" style={{ fontWeight: 700 }}>Join</Button>
+                                  )}
                                   <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
                                     className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
                                 </div>

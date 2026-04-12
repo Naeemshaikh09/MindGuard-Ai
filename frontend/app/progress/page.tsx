@@ -471,11 +471,13 @@ export default function ProgressPage() {
                                     </div>
                                   )}
                                 </div>
-                                <Link href={`/bookings/${s.bookingId?._id || s._id}/summary`}>
-                                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors">
-                                    <ChevronRight className="h-4 w-4" />
-                                  </button>
-                                </Link>
+                                {(s.bookingId?._id) && (
+                                  <Link href={`/bookings/${s.bookingId._id}/summary`}>
+                                    <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 hover:text-slate-600 hover:bg-slate-50 transition-colors">
+                                      <ChevronRight className="h-4 w-4" />
+                                    </button>
+                                  </Link>
+                                )}
                               </div>
                             </div>
                           ))}

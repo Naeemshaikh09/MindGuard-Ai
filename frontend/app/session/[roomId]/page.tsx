@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, Suspense } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import AuthGuard from "@/components/auth/AuthGuard";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
@@ -20,6 +20,18 @@ declare global {
 }
 
 export default function SessionRoomPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex h-screen items-center justify-center bg-slate-900">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    }>
+      <SessionRoomContent />
+    </Suspense>
+  );
+}
+
+function SessionRoomContent() {
   const { roomId } = useParams<{ roomId: string }>();
   const searchParams = useSearchParams();
   const bookingId = searchParams.get("bookingId");

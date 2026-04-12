@@ -300,7 +300,7 @@ export default function DashboardPage() {
             {/* Session reminder — shown at top when session within 24h */}
             {upcomingSession && (() => {
               try {
-                const sessionDateTime = new Date(`${upcomingSession.date} ${upcomingSession.time}`);
+                const sessionDateTime = new Date(`${upcomingSession.date}T${upcomingSession.time}:00`);
                 const diffHours = (sessionDateTime.getTime() - Date.now()) / (1000 * 60 * 60);
                 if (diffHours >= 0 && diffHours <= 24) {
                   return <SessionReminderCard session={upcomingSession} />;
@@ -354,9 +354,8 @@ export default function DashboardPage() {
                 {/* Upcoming session card in sidebar — only when NOT within 24h (non-imminent) */}
                 {upcomingSession && (() => {
                   try {
-                    const dt = new Date(`${upcomingSession.date} ${upcomingSession.time}`);
+                    const dt = new Date(`${upcomingSession.date}T${upcomingSession.time}:00`);
                     const diffHours = (dt.getTime() - Date.now()) / (1000 * 60 * 60);
-                    // Only show in sidebar when session is more than 24h away
                     if (diffHours > 24) return <SessionReminderCard session={upcomingSession} />;
                   } catch { /* ignore */ }
                   return null;

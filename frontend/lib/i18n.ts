@@ -53,6 +53,16 @@ const translations: Record<string, Record<Lang, string>> = {
   "book.join":        { en: "Join",              hi: "जुड़ें",              mr: "सामील व्हा" },
   "book.cancel":      { en: "Cancel",            hi: "रद्द करें",           mr: "रद्द करा" },
   "book.reschedule":  { en: "Reschedule",        hi: "पुनर्निर्धारित करें", mr: "पुनर्निर्धारित करा" },
+  "book.bookSession": { en: "Book a Session",    hi: "सत्र बुक करें",       mr: "सत्र बुक करा" },
+  "book.selectDate":  { en: "Select Date",       hi: "तारीख चुनें",         mr: "तारीख निवडा" },
+  "book.selectTime":  { en: "Available Slots",   hi: "उपलब्ध स्लॉट",       mr: "उपलब्ध स्लॉट" },
+  "book.duration":    { en: "Duration",          hi: "अवधि",                mr: "कालावधी" },
+  "book.mode":        { en: "Session Mode",      hi: "सत्र मोड",            mr: "सत्र मोड" },
+  "book.review":      { en: "Review Booking",    hi: "बुकिंग की समीक्षा",   mr: "बुकिंग तपासा" },
+  "book.payment":     { en: "Payment",           hi: "भुगतान",              mr: "पेमेंट" },
+  "book.confirmed":   { en: "Session Booked!",   hi: "सत्र बुक हो गया!",   mr: "सत्र बुक झाले!" },
+  "book.followUp":    { en: "Book Follow-up",    hi: "फॉलो-अप बुक करें",    mr: "फॉलो-अप बुक करा" },
+  "book.noSlots":     { en: "No slots available for this date.", hi: "इस तारीख के लिए कोई स्लॉट उपलब्ध नहीं।", mr: "या तारखेसाठी कोणतेही स्लॉट उपलब्ध नाहीत." },
 
   // Forum
   "forum.title":      { en: "Community Forum",   hi: "सामुदायिक फोरम",     mr: "समुदाय फोरम" },
