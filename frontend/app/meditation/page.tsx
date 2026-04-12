@@ -45,7 +45,7 @@ export default function MeditationPage() {
       setTotalTime(t => { if (t + 1 >= selected.duration) { setRunning(false); if (timerRef.current) clearInterval(timerRef.current); } return t + 1; });
     }, 1000);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [running, selected, stepIdx]);
+  }, [running, selected]);
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
   const progress = selected ? (totalTime / selected.duration) * 100 : 0;

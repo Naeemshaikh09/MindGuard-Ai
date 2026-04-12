@@ -25,7 +25,7 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleRequest = async (e: React.FormEvent) => {
+  const handleRequest = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(""); setLoading(true);
     try {
@@ -37,7 +37,7 @@ export default function ForgotPasswordPage() {
     } finally { setLoading(false); }
   };
 
-  const handleReset = async (e: React.FormEvent) => {
+  const handleReset = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) { setError("Passwords do not match."); return; }
     setError(""); setLoading(true);
