@@ -100,14 +100,14 @@ export default function BottomNav() {
     return (
       <>
         <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl lg:hidden safe-area-bottom">
-          <div className="flex items-center justify-around px-2 py-2">
+          <div className="flex items-center justify-around px-2 py-1">
             {DOCTOR_NAV_ITEMS.map(item => {
               const Icon = item.icon;
               const active = isActive(item.href);
               return (
                 <Link key={item.href} href={item.href}
                   onClick={() => hapticLight()}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${active ? "text-primary" : "text-slate-400"}`}>
+                  className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${active ? "text-primary" : "text-slate-400"}`}>
                   <Icon className={`h-5 w-5 ${active ? "stroke-[2.5]" : "stroke-2"}`} />
                   <span className="text-[10px]" style={{ fontWeight: active ? 700 : 500 }}>{item.label}</span>
                 </Link>
@@ -124,14 +124,14 @@ export default function BottomNav() {
     <>
       {/* Bottom nav — mobile only */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-xl lg:hidden safe-area-bottom">
-        <div className="flex items-center justify-around px-2 py-2">
+        <div className="flex items-center justify-around px-2 py-1">
           {NAV_ITEMS.map(item => {
             const Icon = item.icon;
             const active = isActive(item.href);
             return (
               <Link key={item.href} href={item.href}
                 onClick={() => hapticLight()}
-                className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${active ? "text-primary" : "text-slate-400"}`}>
+                className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${active ? "text-primary" : "text-slate-400"}`}>
                 <Icon className={`h-5 w-5 ${active ? "stroke-[2.5]" : "stroke-2"}`} />
                 <span className="text-[10px]" style={{ fontWeight: active ? 700 : 500 }}>{item.label}</span>
               </Link>
@@ -140,7 +140,7 @@ export default function BottomNav() {
 
           {/* More button */}
           <button onClick={() => { hapticLight(); setShowMore(o => !o); }}
-            className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${showMore ? "text-primary" : "text-slate-400"}`}>
+            className={`flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-3 py-2 transition-all active:scale-95 ${showMore ? "text-primary" : "text-slate-400"}`}>
             <MoreHorizontal className="h-5 w-5 stroke-2" />
             <span className="text-[10px]" style={{ fontWeight: 500 }}>More</span>
           </button>

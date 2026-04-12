@@ -16,5 +16,6 @@ router.get('/real-time', protect, analyticsController.getRealTimeAnalytics);
 router.get('/mood-trends', protect, analyticsController.getMoodTrends);
 router.get('/emotion-distribution', protect, analyticsController.getEmotionDistribution);
 router.get('/assessment-trends', protect, analyticsController.getAssessmentTrends);
+router.get('/wellness-trend', protect, analyticsController.getWellnessTrend);
 
 module.exports = router;

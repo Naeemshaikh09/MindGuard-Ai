@@ -316,10 +316,51 @@ const getAssessmentTrends = async (req, res) => {
   }
 };
 
+// @route   GET /api/analytics/wellness-trend
+// Returns user's wellnessScore history derived from assessment scores over time
+const getWellnessTrend = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const phq9History = await Assessment.find({ userId, type: 'PHQ9' }).sort('createdAt').limit(12).lean();
+    const gad7History = await Assessment.find({ userId, type: 'GAD7' }).sort('createdAt').limit(12).lean();
+
+    const maxLen = Math.max(phq9History.length, gad7History.length);
+    if (maxLen === 0) {
+      return res.json({ success: true, data: { trend: [] } });
+    }
+
+    const trend = Array.from({ length: maxLen }, (_, i) => {
+      const phqScore = phq9History[i]?.totalScore ?? null;
+      const gadScore = gad7History[i]?.totalScore ?? null;
+      let wellness = 50; // default
+      if (phqScore !== null && gadScore !== null) {
+        wellness = Math.max(0, Math.min(100, Math.round(100 - (phqScore / 27) * 50 - (gadScore / 21) * 50)));
+      } else if (phqScore !== null) {
+        wellness = Math.max(0, Math.min(100, Math.round(100 - (phqScore / 27) * 100)));
+      } else if (gadScore !== null) {
+        wellness = Math.max(0, Math.min(100, Math.round(100 - (gadScore / 21) * 100)));
+      }
+      return {
+        index: i + 1,
+        date: (phq9History[i] || gad7History[i])?.createdAt,
+        wellness,
+        phq9: phqScore,
+        gad7: gadScore,
+      };
+    });
+
+    return res.json({ success: true, data: { trend } });
+  } catch (error) {
+    logger.error('WELLNESS TREND ERROR:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getRealTimeAnalytics,
   getDashboardStats,
   getMoodTrends,
   getEmotionDistribution,
   getAssessmentTrends,
+  getWellnessTrend,
 };

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, AreaChart, Area, Legend
+  ResponsiveContainer, AreaChart, Area, Legend, BarChart, Bar
 } from "recharts";
 import NextActionCard from "@/components/common/NextActionCard";
 import EmptyState from "@/components/common/EmptyState";
@@ -47,26 +47,39 @@ export default function ProgressPage() {
   const [latestAssessment, setLatestAssessment] = useState<{ PHQ9: any; GAD7: any } | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
   const [exportError, setExportError] = useState("");
+  const [wellnessTrend, setWellnessTrend] = useState<any[]>([]);
+  const [moodPeriod, setMoodPeriod] = useState<"7d" | "30d" | "90d">("30d");
+  const [journalActivity, setJournalActivity] = useState<any[]>([]);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      try {
-        const [sessRes, assessRes, moodRes, latestRes] = await Promise.allSettled([
+      try {        const [sessRes, assessRes, moodRes, latestRes, wellnessRes] = await Promise.allSettled([
           api.get("/sessions/my-history"),
           api.get("/analytics/assessment-trends"),
-          api.get("/analytics/mood-trends?period=month"),
+          api.get(`/analytics/mood-trends?period=${moodPeriod === "7d" ? "week" : moodPeriod === "90d" ? "quarter" : "month"}`),
           api.get("/assessment/latest"),
+          api.get("/analytics/wellness-trend"),
         ]);
         if (sessRes.status === "fulfilled") setSummaries(sessRes.value.data.data.summaries || []);
         if (assessRes.status === "fulfilled") setAssessmentTrends(assessRes.value.data.data.trends || []);
         if (moodRes.status === "fulfilled") setMoodTrends(moodRes.value.data.data.trends || []);
         if (latestRes.status === "fulfilled") setLatestAssessment(latestRes.value.data.data || null);
+        if (wellnessRes.status === "fulfilled") setWellnessTrend(wellnessRes.value.data.data.trend || []);
+
+        // Build journal activity from mood trends (proxy — weekly entry counts)
+        if (moodRes.status === "fulfilled") {
+          const trends = moodRes.value.data.data.trends || [];
+          setJournalActivity(trends.slice(-8).map((t: any) => ({
+            date: t.date,
+            entries: t.entries || 0,
+          })));
+        }
       } catch { /* silent */ }
       finally { setLoading(false); }
     };
     load();
-  }, []);
+  }, [moodPeriod]);
 
   // Derived stats
   const sessionChartData = [...summaries].reverse().map((s, i) => ({
@@ -228,6 +241,59 @@ export default function ProgressPage() {
                         <span>Goal: {recommendedSessions}/month</span>
                       </div>
                     </div>
+
+                    {/* Wellness score trend — per design spec §11 */}
+                    {wellnessTrend.length >= 2 && (
+                      <div className="card p-5">
+                        <div className="flex items-center gap-2 mb-4">
+                          <TrendingUp className="h-4 w-4 text-violet-500" />
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Wellness Score Trend</p>
+                          <span className="text-[10px] text-slate-400">(higher is better)</span>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <ResponsiveContainer width="100%" height={160}>
+                            <AreaChart data={wellnessTrend}>
+                              <defs>
+                                <linearGradient id="wellnessGrad" x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="5%" stopColor="#6c63ff" stopOpacity={0.18} />
+                                  <stop offset="95%" stopColor="#6c63ff" stopOpacity={0} />
+                                </linearGradient>
+                              </defs>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                              <XAxis dataKey="index" tickFormatter={v => `#${v}`} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                              <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                              <Tooltip
+                                contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid #e2e8f0" }}
+                                formatter={(v: any) => [`${v}/100`, "Wellness"]}
+                                labelFormatter={v => `Assessment #${v}`}
+                              />
+                              <Area type="monotone" dataKey="wellness" stroke="#6c63ff" strokeWidth={2} fill="url(#wellnessGrad)" dot={{ r: 3, fill: "#6c63ff" }} />
+                            </AreaChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Journal activity bar chart — per design spec §11 */}
+                    {journalActivity.length > 0 && (
+                      <div className="card p-5">
+                        <div className="flex items-center gap-2 mb-4">
+                          <Activity className="h-4 w-4 text-sky-500" />
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Mood Log Activity</p>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <ResponsiveContainer width="100%" height={120}>
+                            <BarChart data={journalActivity} barSize={16}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                              <XAxis dataKey="date" tickFormatter={d => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} tick={{ fontSize: 9, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                              <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                              <Tooltip contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid #e2e8f0" }} formatter={(v: any) => [v, "Entries"]} />
+                              <Bar dataKey="entries" fill="#6c63ff" radius={[4, 4, 0, 0]} opacity={0.8} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Emotional themes */}
                     {topThemes.length > 0 && (
@@ -433,10 +499,21 @@ export default function ProgressPage() {
                       />
                     ) : (
                       <>
+                        {/* Range selector — 7d / 30d / 90d */}
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-slate-400" style={{ fontWeight: 500 }}>Range:</span>
+                          {(["7d", "30d", "90d"] as const).map(p => (
+                            <button key={p} onClick={() => setMoodPeriod(p)}
+                              className={`rounded-full px-3 py-1 text-xs transition-all ${moodPeriod === p ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                              style={{ fontWeight: moodPeriod === p ? 700 : 500 }}>
+                              {p}
+                            </button>
+                          ))}
+                        </div>
                         <div className="card p-5">
                           <div className="flex items-center gap-2 mb-4">
                             <Heart className="h-4 w-4 text-rose-500" />
-                            <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Mood Trend (Last 30 Days)</p>
+                            <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Mood Trend (Last {moodPeriod === "7d" ? "7 Days" : moodPeriod === "90d" ? "90 Days" : "30 Days"})</p>
                           </div>
                           <ResponsiveContainer width="100%" height={200}>
                             <AreaChart data={moodTrends}>

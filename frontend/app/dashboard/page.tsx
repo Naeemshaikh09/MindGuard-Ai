@@ -14,7 +14,7 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
 import { getToken, getStoredUser } from "@/lib/storage";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Brain, Sparkles, ArrowRight } from "lucide-react";
+import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Brain, Sparkles, ArrowRight, Clock } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import SessionReminderCard from "@/components/dashboard/SessionReminderCard";
@@ -364,7 +364,8 @@ export default function DashboardPage() {
                 )}
 
                 {/* My Therapist */}
-                {lastTherapist && !upcomingSession && (                  <div className="card p-5">
+                {lastTherapist && !upcomingSession && (
+                  <div className="card p-5">
                     <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>My Therapist</p>
                     <div className="flex items-center gap-3 mb-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl gradient-brand text-white text-sm overflow-hidden" style={{ fontWeight: 800 }}>
