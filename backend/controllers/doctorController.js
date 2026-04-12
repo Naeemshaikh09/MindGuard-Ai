@@ -292,7 +292,7 @@ const verifyDoctor = async (req, res) => {
     doctor.verificationNotes = notes || '';
     doctor.isVerified = status === 'approved';
     if (status === 'approved') doctor.verifiedAt = new Date();
-    else if (status !== 'approved') doctor.verifiedAt = null;
+    else doctor.verifiedAt = null;
 
     // Append to verificationHistory + write DoctorVerificationEvent
     const DoctorVerificationEvent = require('../models/DoctorVerificationEvent');
@@ -351,7 +351,8 @@ const getAdminDoctors = async (req, res) => {
     const skip = (Number(page) - 1) * 20;
 
     const [doctors, total] = await Promise.all([
-      Doctor.find(filter).sort('-createdAt').skip(skip).limit(20),
+      Doctor.find(filter).sort('-createdAt').skip(skip).limit(20)
+        .select('-bankDetails -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted'),
       Doctor.countDocuments(filter),
     ]);
 

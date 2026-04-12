@@ -42,7 +42,8 @@ router.get('/', doctorsListLimiter, getDoctors);
 router.get('/match', protect, matchDoctors);
 router.get('/:id', getDoctorById);
 router.get('/:id/slots', getDoctorSlots);
-router.get('/:id/completeness', getDoctorCompleteness);
+// Completeness is doctor-only — requires auth (only the doctor checks their own profile)
+router.get('/:id/completeness', protect, getDoctorCompleteness);
 
 // Auth required
 router.post('/register', doctorRegisterLimiter, registerDoctor);
