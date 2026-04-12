@@ -828,11 +828,21 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
     const key = `${doctorId}_${layer}`;
     setSaving(key);
     try {
-      await api.put(`/admin/doctors/${doctorId}/verification-layer`, {
-        layer,
-        status,
-        notes: layerNotes[key] || "",
-      });
+      // Use named endpoints per spec tasks.md 8.2–8.6
+      if (layer === "identity" && status === "verified") {
+        await api.post(`/admin/doctors/${doctorId}/approve-layer1`, { notes: layerNotes[key] || "" });
+      } else if (layer === "credential" && status === "verified") {
+        await api.post(`/admin/doctors/${doctorId}/approve-layer2`, { notes: layerNotes[key] || "" });
+      } else if (layer === "platform" && status === "verified") {
+        await api.post(`/admin/doctors/${doctorId}/approve`, { notes: layerNotes[key] || "" });
+      } else if (status === "rejected") {
+        await api.post(`/admin/doctors/${doctorId}/reject`, { reason: layerNotes[key] || `Layer "${layer}" rejected.` });
+      } else {
+        // Fallback to legacy combined endpoint for other transitions
+        await api.put(`/admin/doctors/${doctorId}/verification-layer`, {
+          layer, status, notes: layerNotes[key] || "",
+        });
+      }
       toast.success(`Layer "${layer}" marked as ${status}`);
       loadAll(filterStatus);
       onRefresh();
@@ -1021,6 +1031,23 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
                       onClick={() => updateLayer(doc._id, "platform", "rejected")}
                       className="h-8 rounded-xl px-4 text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
                       Reject
+                    </Button>
+                    <Button size="sm" variant="outline"
+                      disabled={saving === `${doc._id}_platform`}
+                      onClick={async () => {
+                        const correction = layerNotes[`${doc._id}_platform`] || "";
+                        if (!correction.trim()) { toast.error("Add correction details in the notes field first."); return; }
+                        setSaving(`${doc._id}_platform`);
+                        try {
+                          await api.post(`/admin/doctors/${doc._id}/request-correction`, { correctionRequest: correction });
+                          toast.success("Correction request sent to doctor.");
+                          loadAll(filterStatus);
+                          onRefresh();
+                        } catch (e: any) { toast.error(e?.response?.data?.message || "Failed"); }
+                        finally { setSaving(null); }
+                      }}
+                      className="h-8 rounded-xl px-4 text-xs border-amber-200 text-amber-600 hover:bg-amber-50" style={{ fontWeight: 600 }}>
+                      Request Correction
                     </Button>
                   </div>
                   {idStatus !== "verified" || credStatus !== "verified" ? (

@@ -2,7 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { protect, requireAdminReauth } = require('../middleware/authMiddleware');
 const { require2FA } = require('../controllers/twoFactorController');
-const { getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail, isAdmin } = require('../controllers/adminController');
+const {
+  getAdminStats, getUsers, deleteForumPost, getCrisisAlerts,
+  getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail,
+  approveLayer1, approveLayer2, approveDoctor, rejectDoctor, requestCorrection,
+  isAdmin,
+} = require('../controllers/adminController');
 const { verifyDoctor, getAdminDoctors } = require('../controllers/doctorController');
 
 // requireAdmin — role check only, no 2FA gate (safe for read-only overview)
@@ -24,6 +29,18 @@ router.get('/doctors/:id/verification', protect, require2FA, getDoctorVerificati
 // Sensitive doctor verification actions — require 2FA + re-authentication
 router.put('/doctors/:id/verify', protect, require2FA, requireAdminReauth, verifyDoctor);
 router.put('/doctors/:id/verification-layer', protect, require2FA, requireAdminReauth, updateDoctorVerificationLayer);
+
+// ─── Named 3-layer verification actions (spec: tasks.md 8.2–8.6) ─────────────
+// Layer 1: Identity approval
+router.post('/doctors/:id/approve-layer1', protect, require2FA, requireAdminReauth, approveLayer1);
+// Layer 2: Credential approval
+router.post('/doctors/:id/approve-layer2', protect, require2FA, requireAdminReauth, approveLayer2);
+// Layer 3: Full platform approval
+router.post('/doctors/:id/approve', protect, require2FA, requireAdminReauth, approveDoctor);
+// Rejection (any layer)
+router.post('/doctors/:id/reject', protect, require2FA, requireAdminReauth, rejectDoctor);
+// Request corrections
+router.post('/doctors/:id/request-correction', protect, require2FA, requireAdminReauth, requestCorrection);
 
 // v2 arch: forum moderation queue
 router.get('/forum/moderation-queue', protect, require2FA, async (req, res) => {

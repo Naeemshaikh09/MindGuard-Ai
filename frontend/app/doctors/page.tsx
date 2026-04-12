@@ -64,7 +64,7 @@ function DoctorsContent() {
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({ category: "", language: "", mode: "", sort: "rating" });
+  const [filters, setFilters] = useState({ category: "", language: "", mode: "", sort: "rating", gender: "" });
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
@@ -81,6 +81,7 @@ function DoctorsContent() {
       if (filters.category) params.set("category", filters.category);
       if (filters.language) params.set("language", filters.language);
       if (filters.mode) params.set("mode", filters.mode);
+      if (filters.gender) params.set("gender", filters.gender);
       const res = await api.get(`/doctors?${params}`);
       setDoctors(res.data.data.doctors);
       setTotal(res.data.data.total);
@@ -97,7 +98,7 @@ function DoctorsContent() {
       )
     : doctors;
 
-  const activeFilterCount = [filters.category, filters.language, filters.mode].filter(Boolean).length;
+  const activeFilterCount = [filters.category, filters.language, filters.mode, filters.gender].filter(Boolean).length;
 
   return (
     <main className="min-h-screen bg-slate-50/50 pb-16">
@@ -161,7 +162,7 @@ function DoctorsContent() {
               <div className="flex items-center justify-between mb-3">
                 <p className="text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 700 }}>Filter Results</p>
                 {activeFilterCount > 0 && (
-                  <button onClick={() => setFilters({ category: "", language: "", mode: "", sort: "rating" })}
+                  <button onClick={() => setFilters({ category: "", language: "", mode: "", sort: "rating", gender: "" })}
                     className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-500 transition-colors" style={{ fontWeight: 500 }}>
                     <X className="h-3 w-3" /> Clear all
                   </button>
@@ -187,6 +188,16 @@ function DoctorsContent() {
                   <select value={filters.mode} onChange={e => setFilters(f => ({ ...f, mode: e.target.value }))}
                     className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
                     {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Gender</label>
+                  <select value={filters.gender} onChange={e => setFilters(f => ({ ...f, gender: e.target.value }))}
+                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    <option value="">Any Gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
                   </select>
                 </div>
                 <div>
@@ -226,13 +237,14 @@ function DoctorsContent() {
           ) : filtered.length === 0 ? (
             <div className="card p-12 text-center">
               <p className="text-sm text-slate-400">No therapists found matching your criteria.</p>
-              <button onClick={() => { setFilters({ category: "", language: "", mode: "", sort: "rating" }); setSearch(""); }}
-                className="mt-3 text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>Clear filters</button>
+              <button onClick={() => { setFilters({ category: "", language: "", mode: "", sort: "rating", gender: "" }); setSearch(""); }}
+                className="mt-3 text-xs text-primary hover:underline" style={{ fontWeight: 600 }}
+                data-testid="doctors-clear-filters">Clear filters</button>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="doctors-list">
               {filtered.map(doc => (
-                <div key={doc._id} className="card card-hover flex flex-col overflow-hidden">
+                <div key={doc._id} className="card card-hover flex flex-col overflow-hidden" data-testid={`doctor-card-${doc._id}`}>
                   {/* Card header with photo */}
                   <div className="flex items-start gap-3 p-5 pb-4">
                     <div className="relative shrink-0">

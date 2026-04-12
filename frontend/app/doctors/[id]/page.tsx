@@ -61,7 +61,7 @@ export default function DoctorProfilePage() {
   if (!doctor) return null;
 
   return (
-    <main className="min-h-screen bg-slate-50/50 pb-16">
+    <main className="min-h-screen bg-slate-50/50 pb-24 lg:pb-16">
       <Navbar />
       <PageContainer>
         <div className="py-6">
@@ -340,6 +340,26 @@ export default function DoctorProfilePage() {
           </div>
         </div>
       </PageContainer>
+
+      {/* Sticky mobile Book Now bar — spec: doctor profile sticky CTA */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white px-4 py-3 lg:hidden"
+        style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>
+        <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
+          <div>
+            <p className="text-[10px] text-slate-400">Starting from</p>
+            <p className="text-sm text-slate-900" style={{ fontWeight: 800 }}>
+              ₹{doctor.sessionFees.thirtyMin}
+              <span className="text-[10px] text-slate-400 font-normal">/30min</span>
+            </p>
+          </div>
+          <Link href={`/doctors/${doctor._id}/book`} className="flex-1 max-w-[200px]">
+            <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90"
+              style={{ fontWeight: 700 }} data-testid="mobile-book-session-btn">
+              Book Session
+            </Button>
+          </Link>
+        </div>
+      </div>
     </main>
   );
 }

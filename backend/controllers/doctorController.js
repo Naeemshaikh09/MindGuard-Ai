@@ -13,12 +13,14 @@ const getDoctors = async (req, res) => {
       specialization, page = 1, limit = 12, sort = 'rating',
     } = req.query;
 
-    const filter = { verificationStatus: 'approved', isActive: true };
+    const filter = { verificationStatus: 'approved', isVerified: true, isActive: true };
 
     if (category) filter.category = category;
     if (language) filter.languages = { $in: [language] };
     if (mode) filter.sessionModes = { $in: [mode] };
     if (specialization) filter.specializations = { $in: [specialization] };
+    // gender filter — spec: doctor listing filter dimensions
+    if (req.query.gender) filter.gender = req.query.gender;
     if (minFee || maxFee) {
       filter['sessionFees.thirtyMin'] = {};
       if (minFee) filter['sessionFees.thirtyMin'].$gte = Number(minFee);
@@ -30,7 +32,7 @@ const getDoctors = async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(limit);
     const [doctors, total] = await Promise.all([
-      Doctor.find(filter).sort(sortObj).skip(skip).limit(Number(limit)).select('-bankDetails -documents'),
+      Doctor.find(filter).sort(sortObj).skip(skip).limit(Number(limit)).select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted'),
       Doctor.countDocuments(filter),
     ]);
 
@@ -56,8 +58,12 @@ const getDoctors = async (req, res) => {
 // ─── PUBLIC: GET /api/doctors/:id ─────────────────────────────────────────────
 const getDoctorById = async (req, res) => {
   try {
-    const doctor = await Doctor.findOne({ _id: req.params.id, verificationStatus: 'approved', isActive: true })
-      .select('-bankDetails -documents');
+    const doctor = await Doctor.findOne({
+      _id: req.params.id,
+      verificationStatus: 'approved',
+      isVerified: true,
+      isActive: true,
+    }).select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted');
 
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
@@ -218,6 +224,7 @@ const matchDoctors = async (req, res) => {
 
     const filter = {
       verificationStatus: 'approved',
+      isVerified: true,
       isActive: true,
       'sessionFees.thirtyMin': { $lte: Number(budget) },
     };
@@ -244,7 +251,7 @@ const matchDoctors = async (req, res) => {
 
     // If no exact match, broaden search
     if (doctors.length === 0) {
-      const broadDoctors = await Doctor.find({ verificationStatus: 'approved', isActive: true })
+      const broadDoctors = await Doctor.find({ verificationStatus: 'approved', isVerified: true, isActive: true })
         .sort({ rating: -1 }).limit(6).select('-bankDetails -documents -registrationNumber');
       return res.json({ success: true, data: { doctors: broadDoctors, recommendedCategory, matchReason: 'Showing top-rated doctors' } });
     }
