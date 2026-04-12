@@ -134,7 +134,8 @@ function ReviewModal({ doctorId, doctorName, onClose }: { doctorId: string; doct
 
 type BookingItem = {
   _id: string; date: string; time: string; duration: number; mode: string;
-  amount: number; status: string; paymentStatus: string; sessionLink: string; invoiceId: string;
+  amount: number; status: string; paymentStatus: string; paymentMethod: string;
+  sessionLink: string; invoiceId: string;
   doctorId: { _id: string; name: string; category: string; degree: string };
 };
 
@@ -311,6 +312,11 @@ export default function BookingsPage() {
                               <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {b.time} · {b.duration}min</span>
                               <span className="flex items-center gap-1 capitalize">{MODE_ICON[b.mode]} {b.mode}</span>
                               <span className="text-slate-900" style={{ fontWeight: 700 }}>₹{b.amount}</span>
+                              {b.paymentMethod && b.paymentMethod !== "mock" && (
+                                <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-500 capitalize" style={{ fontWeight: 600 }}>
+                                  {b.paymentMethod === "upi" ? "📱 UPI" : b.paymentMethod === "card" ? "💳 Card" : b.paymentMethod === "netbanking" ? "🏦 Net Banking" : b.paymentMethod}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -346,6 +352,11 @@ export default function BookingsPage() {
                               <div className="flex gap-1.5">
                                 <Link href={`/bookings/${b._id}/invoice`} className="flex-1">
                                   <Button size="sm" variant="outline" className="h-7 w-full rounded-lg px-2 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Invoice</Button>
+                                </Link>
+                                <Link href={`/doctors/${b.doctorId?._id}/book?followUp=true&reason=${encodeURIComponent("Follow-up session")}`} className="flex-1">
+                                  <Button size="sm" variant="outline" className="h-7 w-full rounded-lg px-2 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
+                                    Follow-up
+                                  </Button>
                                 </Link>
                                 <Button size="sm" variant="outline"
                                   onClick={() => setReviewFor({ doctorId: b.doctorId?._id || "", doctorName: b.doctorId?.name || "Doctor" })}

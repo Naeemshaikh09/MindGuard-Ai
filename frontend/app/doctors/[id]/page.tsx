@@ -32,12 +32,16 @@ const MODE_ICON: Record<string, React.ReactNode> = {
   video: <Video className="h-3.5 w-3.5" />, audio: <Phone className="h-3.5 w-3.5" />, chat: <MessageSquare className="h-3.5 w-3.5" />,
 };
 
+type NextSlot = { date: string; time: string; day: string };
+
 export default function DoctorProfilePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [nextSlots, setNextSlots] = useState<NextSlot[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(true);
 
   useEffect(() => {
     const load = async () => {
@@ -45,6 +49,11 @@ export default function DoctorProfilePage() {
         const res = await api.get(`/doctors/${id}`);
         setDoctor(res.data.data.doctor);
         setReviews(res.data.data.reviews || []);
+        // Load next 3 available slots for preview
+        api.get(`/doctors/${id}/next-slots`)
+          .then(r => setNextSlots(r.data.data.slots || []))
+          .catch(() => {})
+          .finally(() => setSlotsLoading(false));
       } catch { router.push("/doctors"); }
       finally { setLoading(false); }
     };
@@ -304,6 +313,36 @@ export default function DoctorProfilePage() {
                       </span>
                     ))}
                   </div>
+                </div>
+
+                {/* Next available slots preview — spec: "Real-time availability preview (next 3 slots)" */}
+                <div className="mb-4">
+                  <p className="mb-2 text-xs text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>Next Available</p>
+                  {slotsLoading ? (
+                    <div className="space-y-1.5">
+                      {[1, 2, 3].map(i => (
+                        <div key={i} className="h-9 w-full skeleton rounded-xl" />
+                      ))}
+                    </div>
+                  ) : nextSlots.length > 0 ? (
+                    <div className="space-y-1.5">
+                      {nextSlots.map((s, i) => (
+                        <Link key={i} href={`/doctors/${doctor._id}/book`}>
+                          <div className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 hover:border-primary hover:bg-primary/5 transition-all cursor-pointer">
+                            <div className="flex items-center gap-2 text-xs text-slate-600">
+                              <Calendar className="h-3 w-3 text-primary shrink-0" />
+                              <span style={{ fontWeight: 600 }} className="capitalize">{s.day.slice(0, 3)}, {s.date}</span>
+                              <span className="text-slate-400">·</span>
+                              <span style={{ fontWeight: 600 }}>{s.time}</span>
+                            </div>
+                            <span className="text-[10px] text-primary" style={{ fontWeight: 700 }}>Book →</span>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400">No upcoming slots — check back soon.</p>
+                  )}
                 </div>
 
                 <Link href={`/doctors/${doctor._id}/book`}>
