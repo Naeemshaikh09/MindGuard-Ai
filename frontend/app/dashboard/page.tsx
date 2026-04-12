@@ -322,8 +322,12 @@ export default function DashboardPage() {
                     data-testid="dashboard-next-action"
                   />
                 )}
+                {loading && <div className="card h-28 skeleton" />}
 
                 {/* Wellness bar */}
+                {loading ? (
+                  <div className="card h-20 skeleton" />
+                ) : (
                 <div data-testid="wellness-score-bar" className="card p-5">
                   <p className="mb-2 flex items-center justify-between">
                     <span className="text-sm text-slate-700" style={{ fontWeight: 700 }}>{t("dash.wellness")}</span>
@@ -336,6 +340,7 @@ export default function DashboardPage() {
                     <span>Critical</span><span>Moderate</span><span>Good</span><span>Excellent</span>
                   </div>
                 </div>
+                )}
 
                 {/* Trend chart */}
                 <TrendPreview data={trendData} isLoading={loading} />
@@ -346,10 +351,16 @@ export default function DashboardPage() {
 
               {/* Right 1 col */}
               <div className="space-y-4">
-                {/* Upcoming session card in sidebar (always shown if exists) */}
-                {upcomingSession && (
-                  <SessionReminderCard session={upcomingSession} />
-                )}
+                {/* Upcoming session card in sidebar — only when NOT within 24h (non-imminent) */}
+                {upcomingSession && (() => {
+                  try {
+                    const dt = new Date(`${upcomingSession.date} ${upcomingSession.time}`);
+                    const diffHours = (dt.getTime() - Date.now()) / (1000 * 60 * 60);
+                    // Only show in sidebar when session is more than 24h away
+                    if (diffHours > 24) return <SessionReminderCard session={upcomingSession} />;
+                  } catch { /* ignore */ }
+                  return null;
+                })()}
 
                 <MoodLogCard hasLoggedToday={data?.hasLoggedToday ?? false} onMoodLogged={loadDashboard} />
 

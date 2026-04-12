@@ -13,6 +13,7 @@ import {
   Star, MessageSquare, Sparkles, TrendingUp, Shield
 } from "lucide-react";
 import NextActionCard from "@/components/common/NextActionCard";
+import CrisisBanner from "@/components/common/CrisisBanner";
 
 type Doctor = {
   _id: string; name: string; category: string; degree: string;
@@ -140,7 +141,8 @@ function AssessmentResultsContent() {
 
             {loading ? (
               <div data-testid="results-loading" className="space-y-3">{[1,2,3].map(i => <div key={i} className="card h-24 skeleton" />)}</div>
-            ) : !phq9 && !gad7 ? (              <div data-testid="results-empty" className="card p-10 text-center max-w-sm mx-auto">
+            ) : !phq9 && !gad7 ? (
+              <div data-testid="results-empty" className="card p-10 text-center max-w-sm mx-auto">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
                   <Brain className="h-7 w-7 text-slate-400" />
                 </div>
@@ -154,6 +156,12 @@ function AssessmentResultsContent() {
               </div>
             ) : (
               <div data-testid="results-content" className="space-y-5">
+                {/* Crisis escalation — show prominently when severe scores detected */}
+                {(phq9?.severity === "severe" || phq9?.severity === "moderately_severe" ||
+                  gad7?.severity === "severe" || gad7?.severity === "moderately_severe") && (
+                  <CrisisBanner variant="expanded" />
+                )}
+
                 {/* Next Recommended Action — top priority per design spec §10 */}
                 <NextActionCard
                   phq9Severity={phq9?.severity}

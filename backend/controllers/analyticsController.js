@@ -193,6 +193,7 @@ const getMoodTrends = async (req, res) => {
     let startDate = new Date();
     if (period === 'week') startDate.setDate(startDate.getDate() - 7);
     else if (period === 'month') startDate.setDate(startDate.getDate() - 30);
+    else if (period === 'quarter') startDate.setDate(startDate.getDate() - 90);
     else startDate.setDate(startDate.getDate() - 7);
 
     const moods = await MoodLog.find({
