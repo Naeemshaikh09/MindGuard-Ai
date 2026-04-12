@@ -6,9 +6,9 @@ const Assessment = require('../models/Assessment');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const Booking = require('../models/Booking');
+const redis = require('../utils/redisClient');
 
-// Track last export time per user (in-memory, resets on restart — acceptable for startup)
-const exportCooldown = new Map();
+const EXPORT_COOLDOWN_TTL = 24 * 60 * 60; // 24 hours in seconds
 
 // @route GET /api/export/my-data
 // Returns all user data as JSON (DPDP Act compliance)
@@ -17,13 +17,15 @@ const exportUserData = async (req, res) => {
     const userId = req.user._id;
     const userIdStr = userId.toString();
 
-    // v2 arch: rate limit — 1 export per 24 hours per user
-    const lastExport = exportCooldown.get(userIdStr);
-    if (lastExport && Date.now() - lastExport < 24 * 60 * 60 * 1000) {
-      const hoursLeft = Math.ceil((24 * 60 * 60 * 1000 - (Date.now() - lastExport)) / (60 * 60 * 1000));
+    // Rate limit — 1 export per 24 hours per user (Redis-backed, survives restarts)
+    const cooldownKey = `export_cooldown:${userIdStr}`;
+    const lastExport = await redis.get(cooldownKey);
+    if (lastExport) {
+      const ttl = await redis.ttl(cooldownKey);
+      const hoursLeft = Math.ceil(ttl / 3600);
       return res.status(429).json({ success: false, message: `Data export is limited to once per 24 hours. Try again in ${hoursLeft} hour(s).` });
     }
-    exportCooldown.set(userIdStr, Date.now());
+    await redis.set(cooldownKey, '1', 'EX', EXPORT_COOLDOWN_TTL);
 
     const ConsentLog = require('../models/ConsentLog');
     const [user, moods, chats, assessments, journals, posts, bookings, consentHistory] = await Promise.all([

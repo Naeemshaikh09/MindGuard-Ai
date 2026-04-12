@@ -248,31 +248,19 @@ async function updateDoctorVerificationLayer(req, res) {
 
     logAdminAction(req, `verify_doctor_${layer}`, req.params.id);
 
-    // Send email on full approval
-    if (doctor.verificationStatus === 'approved' && doctor.email) {
-      try {
-        const { isEmailConfigured } = require('../utils/emailService');
-        if (isEmailConfigured()) {
-          const nodemailer = require('nodemailer');
-          const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
-          await transporter.sendMail({
-            from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
-            to: doctor.email,
-            subject: '🎉 Your MindGuard Care profile is approved!',
-            html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
-              <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${doctor.name}! 🧠</h2>
-              <p style="color:#475569;">Your identity, credentials, and profile have been verified. You are now live on our platform.</p>
-              <a href="${process.env.FRONTEND_URL}/doctor-login" style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">Login to Your Dashboard →</a>
-              <p style="color:#94a3b8;font-size:12px;margin-top:24px;">MindGuard Care · DPDP Act 2023 Compliant</p>
-            </div>`,
-          }).catch(() => {});
-        }
-      } catch { /* non-blocking */ }
-    }
+    // Append to verificationHistory (spec task 8.1 — append-only audit trail)
+    await Doctor.findByIdAndUpdate(req.params.id, {
+      $push: {
+        verificationHistory: {
+          status: doctor.verificationStatus,
+          adminId: req.user._id,
+          timestamp: new Date(),
+          notes: notes || `Layer "${layer}" set to "${status}"`,
+        },
+      },
+    });
 
-    return res.json({ success: true, message: `Layer "${layer}" updated to "${status}"`, data: { doctor } });
-
-    // v2 arch: notify doctor of per-layer status change async (not just on full approval)
+    // Per-layer email notification to doctor (must be before return — not after)
     setImmediate(async () => {
       try {
         if (doctor.email && status !== 'pending') {
@@ -292,6 +280,32 @@ async function updateDoctorVerificationLayer(req, res) {
         }
       } catch { /* non-blocking */ }
     });
+
+    // Full approval email (on approved status)
+    if (doctor.verificationStatus === 'approved' && doctor.email) {
+      setImmediate(async () => {
+        try {
+          const { isEmailConfigured } = require('../utils/emailService');
+          if (isEmailConfigured()) {
+            const nodemailer = require('nodemailer');
+            const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+            await transporter.sendMail({
+              from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+              to: doctor.email,
+              subject: '🎉 Your MindGuard Care profile is approved!',
+              html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
+                <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${doctor.name}! 🧠</h2>
+                <p style="color:#475569;">Your identity, credentials, and profile have been verified. You are now live on our platform.</p>
+                <a href="${process.env.FRONTEND_URL}/doctor-login" style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">Login to Your Dashboard →</a>
+                <p style="color:#94a3b8;font-size:12px;margin-top:24px;">MindGuard Care · DPDP Act 2023 Compliant</p>
+              </div>`,
+            }).catch(() => {});
+          }
+        } catch { /* non-blocking */ }
+      });
+    }
+
+    return res.json({ success: true, message: `Layer "${layer}" updated to "${status}"`, data: { doctor } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

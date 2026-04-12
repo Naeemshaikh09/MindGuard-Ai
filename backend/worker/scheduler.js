@@ -17,6 +17,8 @@ const forumAIScreeningJob = require('./jobs/forumAIScreeningJob');
 const dataRetentionJob = require('./jobs/dataRetentionJob');
 const monthlyReconciliationJob = require('./jobs/monthlyReconciliationJob');
 const backupJob = require('./jobs/backupJob');
+const registrationExpiryJob = require('./jobs/registrationExpiryJob');
+const staleApplicationAlertJob = require('./jobs/staleApplicationAlertJob');
 
 function startScheduler() {
   logger.info('Starting MindGuard worker scheduler...');
@@ -54,6 +56,12 @@ function startScheduler() {
   // 1st of each month at 4am IST — monthly reconciliation
   scheduleJob(cron, '0 4 1 * *', 'monthlyReconciliation', monthlyReconciliationJob);
 
+  // Daily at 2am IST — registration expiry monitoring (spec task 22.1)
+  scheduleJob(cron, '0 2 * * *', 'registrationExpiry', registrationExpiryJob);
+
+  // Every 6 hours — stale application alert (spec task 23.1)
+  scheduleJob(cron, '0 */6 * * *', 'staleApplicationAlert', staleApplicationAlertJob);
+
   logger.info('All jobs scheduled. Worker is running.');
 }
 
@@ -70,6 +78,8 @@ const JOB_NAMES = [
   'backup',
   'dataRetention',
   'monthlyReconciliation',
+  'registrationExpiry',
+  'staleApplicationAlert',
 ];
 
 module.exports = { startScheduler, JOB_NAMES };
