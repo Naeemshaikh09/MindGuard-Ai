@@ -155,7 +155,7 @@ const doctorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-doctorSchema.index({ verificationStatus: 1, isActive: 1 });
+doctorSchema.index({ verificationStatus: 1, isVerified: 1, isActive: 1 }); // public listing query
 doctorSchema.index({ category: 1, languages: 1 });
 doctorSchema.index({ rating: -1 });
 

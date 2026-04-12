@@ -329,6 +329,7 @@ async function approveLayer1(req, res) {
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
+    const fromStatus = doctor.verificationStatus;
     doctor.identityVerification.identityStatus = 'verified';
     doctor.identityVerification.identityNotes = notes;
     // Only advance to under_review if not already further along
@@ -337,7 +338,7 @@ async function approveLayer1(req, res) {
     }
     await recordVerificationEvent(doctor, {
       layer: 'identity',
-      fromStatus: 'pending',
+      fromStatus,
       toStatus: doctor.verificationStatus,
       adminId: req.user._id,
       adminDisplayName: req.user.displayName || '',
@@ -382,11 +383,12 @@ async function approveLayer2(req, res) {
       return res.status(400).json({ success: false, message: 'Layer 1 (Identity) must be approved before Layer 2.' });
     }
 
+    const fromStatus = doctor.verificationStatus;
     doctor.credentialVerification.credentialStatus = 'verified';
     doctor.credentialVerification.credentialNotes = notes;
     await recordVerificationEvent(doctor, {
       layer: 'credential',
-      fromStatus: 'pending',
+      fromStatus,
       toStatus: doctor.verificationStatus,
       adminId: req.user._id,
       adminDisplayName: req.user.displayName || '',
