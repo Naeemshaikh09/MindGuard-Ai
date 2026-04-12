@@ -19,6 +19,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import SessionReminderCard from "@/components/dashboard/SessionReminderCard";
 import NextActionCard from "@/components/common/NextActionCard";
+import ContextualRecommendation from "@/components/dashboard/ContextualRecommendation";
 
 // ─── Care Path Widget ─────────────────────────────────────────────────────────
 function CarePathWidget() {
@@ -352,9 +353,18 @@ export default function DashboardPage() {
 
                 <MoodLogCard hasLoggedToday={data?.hasLoggedToday ?? false} onMoodLogged={loadDashboard} />
 
+                {/* Contextual recommendation — when no upcoming session */}
+                {!upcomingSession && !loading && (
+                  <ErrorBoundary>
+                    <ContextualRecommendation
+                      phq9Severity={data?.latestAssessment?.PHQ9?.severity}
+                      gad7Severity={data?.latestAssessment?.GAD7?.severity}
+                    />
+                  </ErrorBoundary>
+                )}
+
                 {/* My Therapist */}
-                {lastTherapist && !upcomingSession && (
-                  <div className="card p-5">
+                {lastTherapist && !upcomingSession && (                  <div className="card p-5">
                     <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>My Therapist</p>
                     <div className="flex items-center gap-3 mb-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl gradient-brand text-white text-sm overflow-hidden" style={{ fontWeight: 800 }}>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CheckCircle2, Calendar, Clock, Video, Phone, MessageSquare, CreditCard } from "lucide-react";
+import Stepper from "@/components/common/Stepper";
 
 type Doctor = { _id: string; name: string; category: string; sessionFees: { thirtyMin: number; fortyFiveMin: number; sixtyMin: number }; sessionModes: string[]; languages: string[] };
 type BookingResult = { id: string; date: string; time: string; duration: number; mode: string; amount: number; sessionLink: string; invoiceId: string; doctor: { name: string } };
@@ -251,11 +252,14 @@ function BookSessionContent() {
               <p className="text-xs text-slate-500">with {doctor.name}</p>
             </div>
 
-            {/* Progress */}
-            <div className="mb-6 flex items-center gap-2" data-testid="booking-progress">
-              {(["slot", "details", "payment", "confirm"] as Step[]).map((s, i) => (
-                <div key={s} className={`h-1.5 flex-1 rounded-full transition-all ${["slot","details","payment","confirm"].indexOf(step) >= i ? "bg-primary" : "bg-slate-200"}`} />
-              ))}
+            {/* Progress — shared Stepper component */}
+            <div className="mb-6">
+              <Stepper
+                steps={["Date & Time", "Details", "Payment", "Confirmed"]}
+                currentStep={["slot","details","payment","confirm"].indexOf(step) + 1}
+                variant="numbered"
+                data-testid="booking-progress"
+              />
             </div>
 
             {/* Step: Slot Selection */}

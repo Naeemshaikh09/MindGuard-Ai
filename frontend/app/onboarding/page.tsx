@@ -10,6 +10,7 @@ import { registerUser } from "@/lib/auth";
 import { setToken, setStoredUser, setRefreshToken } from "@/lib/storage";
 import { ONBOARDING_STEP_KEY } from "@/lib/storage";
 import api from "@/lib/api";
+import Stepper from "@/components/common/Stepper";
 
 // Cartoon-style SVG avatars — gender-based
 const MALE_AVATARS = [
@@ -247,14 +248,9 @@ export default function OnboardingPage() {
             </>
           )}
 
-          {/* Progress */}
+          {/* Progress — use shared Stepper component */}
           <div className="mb-6">
-            <div className="flex items-center gap-1.5 mb-2">
-              {STEPS.map((s, i) => (
-                <div key={s} className={`h-1.5 flex-1 rounded-full transition-all ${step > i ? "bg-primary" : step === i + 1 ? "bg-primary/50" : "bg-slate-200"}`} />
-              ))}
-            </div>
-            <p className="text-xs text-slate-400" data-testid="onboarding-step-indicator">Step {step} of 3 — <span style={{ fontWeight: 600 }}>{STEPS[step - 1]}</span></p>
+            <Stepper steps={STEPS} currentStep={step} variant="bar" data-testid="onboarding-step-indicator" />
           </div>
 
           {/* STEP 1: Avatar */}

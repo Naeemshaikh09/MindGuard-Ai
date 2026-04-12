@@ -6,10 +6,11 @@ import Navbar from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight, CheckCircle2, Star, Shield, Brain,
-  Heart, Stethoscope, MessageSquare, BarChart2, Lock
+  Heart, Stethoscope, MessageSquare, BarChart2
 } from "lucide-react";
 import PageContainer from "@/components/layout/PageContainer";
 import api from "@/lib/api";
+import TrustBar from "@/components/common/TrustBar";
 
 const STATS = [
   { value: "10,000+", label: "Users Supported" },
@@ -36,13 +37,6 @@ const TESTIMONIALS = [
   { text: "MindGuard helped me understand my anxiety and find the right therapist. The Hindi support made it so much easier.", name: "Priya S.", role: "Student, Mumbai", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Priya&backgroundColor=ffd5dc&clotheType=BlazerSweater&hairColor=BrownDark&topType=LongHairStraight" },
   { text: "The AI chat is available at 2am when I need it most. It actually understands Hinglish!", name: "Rahul M.", role: "Software Engineer, Bangalore", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Rahul&backgroundColor=b6e3f4&clotheType=Hoodie&hairColor=Black&facialHairType=BeardLight" },
   { text: "As a therapist, the AI intake summaries save me 20 minutes per session. My patients love it too.", name: "Dr. Ananya K.", role: "Psychologist, Chennai", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Ananya&backgroundColor=c1f0c8&clotheType=BlazerShirt&hairColor=BrownDark&topType=LongHairCurvy&accessoriesType=Prescription01" },
-];
-
-const TRUST_BADGES = [
-  { icon: <Lock className="h-4 w-4" />, label: "AES-256 Encrypted" },
-  { icon: <Shield className="h-4 w-4" />, label: "DPDP Act 2023" },
-  { icon: <CheckCircle2 className="h-4 w-4" />, label: "Anonymous by Default" },
-  { icon: <Star className="h-4 w-4" />, label: "RCI Verified Doctors" },
 ];
 
 // Featured therapists — loads from API
@@ -119,14 +113,14 @@ export default function Home() {
         <PageContainer>
           <div className="relative mx-auto max-w-2xl text-center">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-xs text-primary" style={{ fontWeight: 600 }}>
-              India's Mental Wellness Platform · DPDP Act 2023 Compliant
+              India&apos;s Mental Wellness Platform · DPDP Act 2023 Compliant
             </div>
             <h1 className="mb-4 text-4xl sm:text-5xl text-slate-900 leading-tight tracking-tight" style={{ fontWeight: 900 }}>
               Mental health support<br />
               <span className="bg-gradient-to-r from-[#6c63ff] to-[#8b5cf6] bg-clip-text text-transparent">in your language.</span>
             </h1>
             <p className="mb-8 text-base text-slate-500 max-w-lg mx-auto leading-relaxed">
-              AI-powered support in Hindi, Marathi, English & Hinglish. Verified therapists. Anonymous. Free to start.
+              AI-powered support in Hindi, Marathi, English &amp; Hinglish. Verified therapists. Anonymous. Free to start.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link href="/onboarding">
@@ -134,9 +128,9 @@ export default function Home() {
                   Start Free Today <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
-              <Link href="/doctors">
-                <Button size="lg" variant="outline" className="h-11 rounded-xl px-8 text-sm border-slate-200 hover:border-slate-300" style={{ fontWeight: 600 }}>
-                  Find a Therapist
+              <Link href="/for-doctors">
+                <Button size="lg" variant="outline" className="h-11 rounded-xl px-8 text-sm border-slate-200 hover:border-slate-300 gap-2" style={{ fontWeight: 600 }}>
+                  <Stethoscope className="h-4 w-4" /> Join as a Doctor
                 </Button>
               </Link>
             </div>
@@ -154,6 +148,9 @@ export default function Home() {
           </div>
         </PageContainer>
       </section>
+
+      {/* Trust bar — per design spec section order: Hero → TrustBar → Value Props */}
+      <TrustBar variant="landing" />
 
       {/* How it works */}
       <section className="py-16">
@@ -237,20 +234,13 @@ export default function Home() {
       {/* Featured Therapists */}
       <FeaturedTherapists />
 
-      {/* Trust section */}
+      {/* Trust section — compact TrustBar */}
       <section className="py-12 bg-slate-50/60 border-t border-slate-100">
         <PageContainer>
           <div className="max-w-2xl mx-auto text-center">
             <h2 className="text-xl text-slate-900 mb-2" style={{ fontWeight: 800 }}>Your privacy is our foundation</h2>
-            <p className="text-sm text-slate-500 mb-8">MindGuard is built with privacy-first architecture. No real name required, ever.</p>
-            <div className="flex flex-wrap justify-center gap-3">
-              {TRUST_BADGES.map(b => (
-                <div key={b.label} className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600" style={{ fontWeight: 600 }}>
-                  <span className="text-emerald-500">{b.icon}</span>
-                  {b.label}
-                </div>
-              ))}
-            </div>
+            <p className="text-sm text-slate-500 mb-6">MindGuard is built with privacy-first architecture. No real name required, ever.</p>
+            <TrustBar variant="compact" />
           </div>
         </PageContainer>
       </section>
@@ -284,7 +274,7 @@ export default function Home() {
             <div className="flex items-center gap-2">
               <span className="text-lg">🧠</span>
               <span className="text-sm text-slate-700" style={{ fontWeight: 700 }}>MindGuard AI</span>
-              <span className="text-xs text-slate-400">· India's Mental Wellness Platform</span>
+              <span className="text-xs text-slate-400">· India&apos;s Mental Wellness Platform</span>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
               <Link href="/pricing" className="hover:text-slate-600 transition-colors">Pricing</Link>

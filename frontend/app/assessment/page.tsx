@@ -7,7 +7,7 @@ import PageContainer from "@/components/layout/PageContainer";
 import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, ArrowRight, ArrowLeft, Brain, Clock } from "lucide-react";
+import { CheckCircle2, ArrowRight, ArrowLeft, Brain, Clock, AlertTriangle, X } from "lucide-react";
 import {
   PHQ9_QUESTIONS, GAD7_QUESTIONS, STRESS_QUESTIONS, SLEEP_QUESTIONS, BURNOUT_QUESTIONS,
   ASSESSMENT_OPTIONS,
@@ -31,6 +31,8 @@ export default function AssessmentPage() {
   const [submitting, setSubmitting] = useState(false);
   // Cooldown: days since last PHQ-9 (recommended interval is 14 days)
   const [daysSinceLast, setDaysSinceLast] = useState<number | null>(null);
+  // Cooldown confirmation modal state
+  const [showCooldownModal, setShowCooldownModal] = useState(false);
 
   useEffect(() => {
     api.get("/assessment/latest")
@@ -166,10 +168,50 @@ export default function AssessmentPage() {
                     </div>
                   ))}
                 </div>
-                <Button onClick={() => { setStage("phq"); setIdx(0); }}
+                <Button onClick={() => {
+                    if (daysSinceLast !== null && daysSinceLast < 14) {
+                      setShowCooldownModal(true);
+                    } else {
+                      setStage("phq"); setIdx(0);
+                    }
+                  }}
                   className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
                   {t("assess.start")} <ArrowRight className="h-4 w-4" />
                 </Button>
+
+                {/* Cooldown confirmation modal */}
+                {showCooldownModal && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+                    <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+                      <div className="flex items-start justify-between mb-4">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50">
+                          <AlertTriangle className="h-5 w-5 text-amber-500" />
+                        </div>
+                        <button onClick={() => setShowCooldownModal(false)} className="text-slate-400 hover:text-slate-600">
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <h3 className="text-sm text-slate-900 mb-2" style={{ fontWeight: 700 }}>
+                        Retaking too soon?
+                      </h3>
+                      <p className="text-xs text-slate-500 leading-relaxed mb-4">
+                        PHQ-9 and GAD-7 are most accurate when taken at least 14 days apart. You last took this assessment{" "}
+                        <span style={{ fontWeight: 700 }}>{daysSinceLast === 0 ? "today" : `${daysSinceLast} day${daysSinceLast === 1 ? "" : "s"} ago`}</span>.
+                        Retaking too soon may not reflect meaningful change.
+                      </p>
+                      <div className="flex gap-2">
+                        <Button variant="outline" onClick={() => setShowCooldownModal(false)}
+                          className="flex-1 h-9 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                          Wait {14 - (daysSinceLast ?? 0)}d
+                        </Button>
+                        <Button onClick={() => { setShowCooldownModal(false); setStage("phq"); setIdx(0); }}
+                          className="flex-1 h-9 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                          Retake Anyway
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Cooldown indicator — PHQ-9 is designed for 2-week intervals */}
                 {daysSinceLast !== null && daysSinceLast < 14 && (

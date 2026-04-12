@@ -45,6 +45,8 @@ export default function ProgressPage() {
   const [moodTrends, setMoodTrends] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [latestAssessment, setLatestAssessment] = useState<{ PHQ9: any; GAD7: any } | null>(null);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -102,19 +104,35 @@ export default function ProgressPage() {
                 <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>My Journey</h1>
                 <p className="text-xs text-slate-500">Progress across assessments, sessions, and mood</p>
               </div>
-              <div className="flex items-center gap-2">
-                <button onClick={async () => {
-                  try {
-                    const res = await api.get("/export/my-data", { responseType: "blob" });
-                    const url = URL.createObjectURL(res.data);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = `mindguard-progress-${Date.now()}.json`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  } catch { /* silent */ }
-                }} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 transition-colors" style={{ fontWeight: 600 }}>
-                  <Download className="h-3.5 w-3.5" /> Export
+              <div className="flex items-center gap-2 flex-wrap">
+                {exportError && (
+                  <span className="text-xs text-red-500">{exportError}</span>
+                )}
+                <button
+                  onClick={async () => {
+                    setExportLoading(true);
+                    setExportError("");
+                    try {
+                      const res = await api.get("/export/my-data", { responseType: "blob" });
+                      const url = URL.createObjectURL(res.data);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `mindguard-data-${Date.now()}.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    } catch (e: any) {
+                      const msg = e?.response?.data?.message || "Export failed. Try again later.";
+                      setExportError(msg);
+                    } finally {
+                      setExportLoading(false);
+                    }
+                  }}
+                  disabled={exportLoading}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                  style={{ fontWeight: 600 }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {exportLoading ? "Exporting..." : "Export Data"}
                 </button>
                 <Link href="/assessment">
                   <Button size="sm" variant="outline" className="h-8 rounded-xl px-3 text-xs border-slate-200" style={{ fontWeight: 600 }}>
