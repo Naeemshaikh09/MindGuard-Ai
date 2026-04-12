@@ -30,6 +30,12 @@ async function ensureIndexes() {
       require('../models/Coupon'),
       require('../models/Subscription'),
       require('../models/CareRecommendation'),
+      require('../models/DirectMessage'),
+      require('../models/AuditLog'),
+      require('../models/ConsentLog'),
+      require('../models/SessionSummary'),
+      require('../models/IntakeForm'),
+      require('../models/Report'),
       require('../models/RecoveryProgram').RecoveryProgram,
       require('../models/RecoveryProgram').UserProgramProgress,
     ];

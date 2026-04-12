@@ -11,11 +11,12 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 async function generateWeeklyReport(userId) {
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-  const [user, moods, chats, journals] = await Promise.all([
+  const [user, moods, chats, journals, sessions] = await Promise.all([
     User.findById(userId).select('displayName wellnessScore streakDays currentRiskLevel').lean(),
     MoodLog.find({ userId, createdAt: { $gte: weekAgo } }).lean(),
     ChatMessage.find({ userId, role: 'user', createdAt: { $gte: weekAgo } }).lean(),
     JournalEntry.find({ userId, createdAt: { $gte: weekAgo } }).lean(),
+    require('../models/Booking').countDocuments({ userId, status: 'completed', createdAt: { $gte: weekAgo } }),
   ]);
 
   if (!user) return null;
@@ -36,7 +37,7 @@ async function generateWeeklyReport(userId) {
   try {
     const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
     const prompt = `Write a warm, personal weekly wellness summary for ${user.displayName}.
-Data: Mood logs this week: ${moods.length}, Average mood score: ${avgMood}/10, Chat sessions: ${chats.length}, Journal entries: ${journals.length}, Dominant emotion: ${topEmotion}, Current wellness score: ${user.wellnessScore}/100, Streak: ${user.streakDays} days.
+Data: Mood logs this week: ${moods.length}, Average mood score: ${avgMood}/10, Chat sessions: ${chats.length}, Journal entries: ${journals.length}, Therapy sessions: ${sessions}, Dominant emotion: ${topEmotion}, Current wellness score: ${user.wellnessScore}/100, Streak: ${user.streakDays} days.
 Write 3-4 sentences. Be warm, encouraging, and specific. End with one gentle suggestion for next week.`;
     const result = await model.generateContent(prompt);
     aiSummary = result.response.text().trim();
@@ -52,6 +53,7 @@ Write 3-4 sentences. Be warm, encouraging, and specific. End with one gentle sug
       avgMood,
       chatSessions: chats.length,
       journalEntries: journals.length,
+      therapySessions: sessions,
       topEmotion,
       wellnessScore: user.wellnessScore,
       streak: user.streakDays,
@@ -89,6 +91,7 @@ async function sendWeeklyReportEmail(toEmail, report) {
             ['Mood Check-ins', report.stats.moodLogs],
             ['Chat Sessions', report.stats.chatSessions],
             ['Journal Entries', report.stats.journalEntries],
+            ['Therapy Sessions', report.stats.therapySessions || 0],
             ['Streak Days', `${report.stats.streak} 🔥`],
             ['Wellness Score', `${report.stats.wellnessScore}/100`],
             ['Top Emotion', report.stats.topEmotion],
