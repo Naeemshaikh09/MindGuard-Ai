@@ -30,6 +30,7 @@ type PendingDoctor = {
   credentialVerification?: { credentialStatus: string; credentialNotes: string; degreeVerified: boolean; registrationVerified: boolean; institutionVerified: boolean };
   platformApproval?: { adminReviewed: boolean; approvalNotes: string };
   documents?: { degreeCertificate: string; registrationProof: string; governmentId: string; panCard: string };
+  verificationHistory?: { status: string; adminId?: string; timestamp: string; notes: string }[];
 };
 type Report = { _id: string; reportType: string; description: string; status: string; createdAt: string; reportedBy?: { displayName: string }; reportedUser?: { displayName: string }; reportedDoctor?: { name: string } };
 
@@ -1059,6 +1060,30 @@ function DoctorVerificationPanel({ pendingDoctors, onRefresh }: { pendingDoctors
                     <p className="text-[10px] text-amber-600 mt-2">⚠️ Complete identity and credential verification first.</p>
                   ) : null}
                 </div>
+
+                {/* Verification History Timeline */}
+                {doc.verificationHistory && doc.verificationHistory.length > 0 && (
+                  <div>
+                    <p className="text-xs text-slate-700 mb-2" style={{ fontWeight: 700 }}>Verification History</p>
+                    <div className="space-y-2" data-testid="verification-history-timeline">
+                      {[...doc.verificationHistory].reverse().map((h, i) => (
+                        <div key={i} className="flex items-start gap-2.5 text-[10px] text-slate-600">
+                          <div className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${
+                            h.status === "approved" ? "bg-emerald-500" :
+                            h.status === "rejected" ? "bg-red-500" :
+                            h.status === "needs_correction" ? "bg-amber-500" :
+                            h.status === "under_review" ? "bg-blue-500" : "bg-slate-300"
+                          }`} />
+                          <div className="flex-1 min-w-0">
+                            <span className="capitalize" style={{ fontWeight: 600 }}>{h.status.replace("_", " ")}</span>
+                            {h.notes && <span className="text-slate-400"> — {h.notes}</span>}
+                            <div className="text-slate-400 mt-0.5">{new Date(h.timestamp).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
