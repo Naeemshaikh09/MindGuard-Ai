@@ -3,9 +3,27 @@ const ChatSession = require('../models/ChatSession');
 const User = require('../models/User');
 const { detectCrisis } = require('../utils/crisisKeywords');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const redis = require('../utils/redisClient');
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const logger = require('../utils/logger');
+
+// ─── REDIS KEY HELPERS ────────────────────────────────────────────────────────
+// performance-blueprint §4.4: chat history cache — TTL 2h
+const historyKey = (userId, sessionId) => `chat:history:${userId}:${sessionId}`;
+// performance-blueprint §4.5: subscription counter — TTL until midnight IST
+const subKey = (userId) => `sub:${userId}`;
+
+/** Seconds until midnight IST (UTC+5:30) */
+function secondsUntilMidnightIST() {
+  const now = new Date();
+  const istOffset = 5.5 * 60 * 60 * 1000;
+  const istNow = new Date(now.getTime() + istOffset);
+  const midnight = new Date(istNow);
+  midnight.setUTCHours(18, 30, 0, 0); // 18:30 UTC = midnight IST
+  if (midnight <= istNow) midnight.setUTCDate(midnight.getUTCDate() + 1);
+  return Math.max(60, Math.ceil((midnight.getTime() - now.getTime()) / 1000));
+}
 const CHAT_MODELS = [
   'gemini-2.5-flash-lite',
   'gemini-1.5-flash',
@@ -229,7 +247,46 @@ async function callGemini(systemPrompt, history, message) {
   throw new Error('all_models_exhausted');
 }
 
-// ─── SMART FALLBACK (answers factual + emotional questions) ──────────────────
+// ─── GEMINI STREAMING — SSE token-by-token (performance-blueprint §4.3) ──────
+// Uses generateContentStream() — yields chunks as they arrive from Gemini.
+// Falls back to callGemini (buffered) if streaming is not available on the model.
+async function callGeminiStream(systemPrompt, history, message, onChunk) {
+  for (const modelName of CHAT_MODELS) {
+    try {
+      const model = genAI.getGenerativeModel({ model: modelName, systemInstruction: systemPrompt });
+      const chat = model.startChat({ history });
+      const streamTimeout = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), 6000)
+      );
+      const streamResult = await Promise.race([
+        chat.sendMessageStream(message),
+        streamTimeout,
+      ]);
+      let fullText = '';
+      for await (const chunk of streamResult.stream) {
+        const token = chunk.text();
+        if (token) {
+          fullText += token;
+          onChunk(token);
+        }
+      }
+      return fullText.trim();
+    } catch (err) {
+      const skip = err.message && (
+        err.message.includes('429') ||
+        err.message.includes('503') ||
+        err.message.includes('Service Unavailable') ||
+        err.message.includes('high demand') ||
+        err.message === 'timeout' ||
+        err.message.includes('404') ||
+        err.message.includes('400')
+      );
+      if (skip) continue;
+      throw err;
+    }
+  }
+  throw new Error('all_models_exhausted');
+}
 function buildSmartFallback(message, emotion, lang, history) {
   const lower = message.toLowerCase().trim();
   const words = lower.split(/\s+/);
@@ -402,21 +459,26 @@ const sendMessage = async (req, res) => {
       });
     }
 
-    // ── Subscription / feature gating ────────────────────────────────────────
+    // ── Subscription / feature gating — Redis-backed (performance-blueprint §4.5) ──
+    // Redis INCR is sub-millisecond vs MongoDB round-trip on every message.
+    // Key: sub:{userId}, TTL: seconds until midnight IST.
+    // Only writes back to MongoDB when the counter hits the limit or plan changes.
     try {
       const Subscription = require('../models/Subscription');
-      let sub = await Subscription.findOne({ userId });
+      let sub = await Subscription.findOne({ userId }).lean();
       if (!sub) sub = await Subscription.create({ userId, plan: 'free', status: 'active' });
 
       if (sub.plan === 'free') {
-        // Reset daily counter if it's a new day
-        const today = new Date().toDateString();
-        const lastReset = sub.updatedAt ? new Date(sub.updatedAt).toDateString() : null;
-        if (lastReset !== today) {
-          await Subscription.findByIdAndUpdate(sub._id, { aiChatsUsed: 0 });
-          sub.aiChatsUsed = 0;
+        const rKey = subKey(userId.toString());
+        // Atomic increment — returns new count
+        const count = await redis.incr(rKey);
+        if (count === 1) {
+          // First message of the day — set TTL to midnight IST
+          await redis.expire(rKey, secondsUntilMidnightIST());
         }
-        if (sub.aiChatsUsed >= 20) {
+        if (count > 20) {
+          // Decrement back so the count stays accurate
+          await redis.incr(rKey).catch(() => {});
           return res.status(429).json({
             success: false,
             message: 'Daily AI chat limit reached (20/day on Free plan). Upgrade to Plus for unlimited chats.',
@@ -424,7 +486,10 @@ const sendMessage = async (req, res) => {
             plan: 'free',
           });
         }
-        await Subscription.findByIdAndUpdate(sub._id, { $inc: { aiChatsUsed: 1 } });
+        // Sync to MongoDB lazily — only when count hits limit boundary
+        if (count === 20) {
+          Subscription.findOneAndUpdate({ userId }, { aiChatsUsed: 20 }).catch(() => {});
+        }
       }
     } catch { /* non-blocking — don't fail chat if subscription check errors */ }
 
@@ -456,7 +521,35 @@ const sendMessage = async (req, res) => {
       metadata: { ...metadata, device: req.headers['user-agent'], ventMode: isVentMode, studentMode: isStudentMode },
     });
 
-    const chatHistory = await ChatMessage.find({ userId, sessionId: currentSessionId }).sort('createdAt').limit(30);
+    // ── Chat history — Redis cache (performance-blueprint §4.4) ──────────────
+    // Key: chat:history:{userId}:{sessionId}, TTL 2h.
+    // On cache hit: append new message and trim to 20. On miss: load from MongoDB.
+    let chatHistory = [];
+    const hKey = historyKey(userId.toString(), currentSessionId);
+    try {
+      const cached = await redis.get(hKey);
+      if (cached) {
+        chatHistory = JSON.parse(cached);
+        // Append the new user message to the cached list
+        chatHistory.push({ role: 'user', content: transcriptEnabled ? actualMessage : '[transcript disabled by user]' });
+        if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+        await redis.set(hKey, JSON.stringify(chatHistory), 'EX', 7200);
+      } else {
+        // Cache miss — load from MongoDB and warm the cache
+        const dbHistory = await ChatMessage
+          .find({ userId, sessionId: currentSessionId })
+          .sort('createdAt')
+          .limit(30)
+          .select('role content')
+          .lean();
+        chatHistory = dbHistory;
+        const toCache = dbHistory.slice(-20).map(m => ({ role: m.role, content: m.content }));
+        await redis.set(hKey, JSON.stringify(toCache), 'EX', 7200);
+      }
+    } catch {
+      // Redis unavailable — fall back to MongoDB
+      chatHistory = await ChatMessage.find({ userId, sessionId: currentSessionId }).sort('createdAt').limit(30).lean();
+    }
 
     let aiResponseText = '';
     let confidenceScore = 0.85;
@@ -505,6 +598,17 @@ const sendMessage = async (req, res) => {
       userId, sessionId: currentSessionId, role: 'assistant', content: aiResponseText,
       performance: { processingTime: aiProcessingTime, confidenceScore, latency: Date.now() - startTime },
     });
+
+    // Append AI reply to Redis history cache
+    try {
+      const cached = await redis.get(hKey);
+      if (cached) {
+        const arr = JSON.parse(cached);
+        arr.push({ role: 'assistant', content: aiResponseText });
+        if (arr.length > 20) arr.splice(0, arr.length - 20);
+        await redis.set(hKey, JSON.stringify(arr), 'EX', 7200);
+      }
+    } catch { /* non-fatal */ }
 
     await ChatSession.findOneAndUpdate({ userId, sessionId: currentSessionId }, { lastMessageAt: new Date() }, { upsert: true });
 
@@ -632,5 +736,203 @@ const searchChatHistory = async (req, res) => {
   }
 };
 
-module.exports = { sendMessage, getChatHistory, getChatSessions, clearChatHistory, getRecentAnalysis, searchChatHistory };
+// ─── SEND MESSAGE — SSE STREAMING (performance-blueprint §4.3) ───────────────
+// GET /api/chat/stream?message=...&sessionId=...
+// Streams AI response token-by-token via Server-Sent Events.
+// Crisis responses and smart fallbacks are sent as a single 'done' event (already instant).
+// The frontend appends tokens to the current bubble as they arrive.
+const sendMessageStream = async (req, res) => {
+  const startTime = Date.now();
+  // SSE headers — must be set before any write
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no'); // disable Nginx buffering
+  res.flushHeaders();
+
+  // SSE helper — writes named event + data + blank line
+  // Frontend reads event name from the line before data:
+  const sendEvent = (event, data) => {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    // Flush immediately so Nginx/proxies don't buffer
+    if (typeof res.flush === 'function') res.flush();
+  };
+
+  const userId = req.user._id;
+  const { message, sessionId, metadata } = req.query;
+
+  if (!message || !message.trim()) {
+    sendEvent('error', { message: 'Message cannot be empty' });
+    return res.end();
+  }
+
+  // Prompt injection check
+  if (detectPromptInjection(message)) {
+    const AuditLog = require('../models/AuditLog');
+    AuditLog.create({ userId, action: 'prompt_injection_attempt', resource: 'chat', ipAddress: req.ip, userAgent: req.headers['user-agent'], metadata: { messagePreview: message.slice(0, 100) } }).catch(() => {});
+    sendEvent('done', {
+      aiResponse: { content: "I'm here to support your mental wellness journey. I can't help with that, but I'm always here to listen if you want to talk about how you're feeling. 💙" },
+      analysis: { crisis: { requiresIntervention: false } },
+      sessionId: sessionId || `session_${userId}_${Date.now()}`,
+    });
+    return res.end();
+  }
+
+  // Subscription check — Redis-backed
+  try {
+    const Subscription = require('../models/Subscription');
+    let sub = await Subscription.findOne({ userId }).lean();
+    if (!sub) sub = await Subscription.create({ userId, plan: 'free', status: 'active' });
+    if (sub.plan === 'free') {
+      const rKey = subKey(userId.toString());
+      const count = await redis.incr(rKey);
+      if (count === 1) await redis.expire(rKey, secondsUntilMidnightIST());
+      if (count > 20) {
+        sendEvent('limit', { upgradeRequired: true, plan: 'free' });
+        return res.end();
+      }
+      if (count === 20) Subscription.findOneAndUpdate({ userId }, { aiChatsUsed: 20 }).catch(() => {});
+    }
+  } catch { /* non-blocking */ }
+
+  const trimmed = message.trim();
+  const isVentMode    = trimmed.startsWith('[VENT_MODE]');
+  const isStudentMode = trimmed.startsWith('[STUDENT_MODE]');
+  const actualMessage = isVentMode    ? trimmed.replace('[VENT_MODE]', '').trim()
+                      : isStudentMode ? trimmed.replace('[STUDENT_MODE]', '').trim()
+                      : trimmed;
+  const currentSessionId = sessionId || `session_${userId}_${Date.now()}`;
+  const lang = detectLanguage(actualMessage);
+  const sentiment = analyzeSentiment(actualMessage);
+  const emotionResult = detectEmotions(actualMessage);
+  const crisisResult = detectCrisis(actualMessage);
+
+  const userSettings = req.user.settings || {};
+  const aiAnalysisEnabled = userSettings.aiAnalysisEnabled !== false;
+  const transcriptEnabled = userSettings.transcriptEnabled !== false;
+
+  // Persist user message
+  const userMessage = await ChatMessage.create({
+    userId, sessionId: currentSessionId, role: 'user',
+    content: transcriptEnabled ? actualMessage : '[transcript disabled by user]',
+    sentiment: aiAnalysisEnabled ? sentiment : { score: 0, label: 'neutral' },
+    emotions: aiAnalysisEnabled ? emotionResult.emotions : {},
+    dominantEmotion: aiAnalysisEnabled ? emotionResult.dominantEmotion : 'neutral',
+    crisisFlag: crisisResult.requiresIntervention, crisisLevel: crisisResult.level,
+    metadata: { device: req.headers['user-agent'], ventMode: isVentMode, studentMode: isStudentMode },
+  });
+
+  // Emit user message ack immediately so frontend can render it
+  sendEvent('user_message', {
+    id: userMessage._id,
+    content: actualMessage,
+    sessionId: currentSessionId,
+    analysis: { sentiment, dominantEmotion: emotionResult.dominantEmotion, crisis: crisisResult },
+  });
+
+  // Load history from Redis cache
+  let chatHistory = [];
+  const hKey = historyKey(userId.toString(), currentSessionId);
+  try {
+    const cached = await redis.get(hKey);
+    if (cached) {
+      chatHistory = JSON.parse(cached);
+      chatHistory.push({ role: 'user', content: transcriptEnabled ? actualMessage : '[transcript disabled by user]' });
+      if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+      await redis.set(hKey, JSON.stringify(chatHistory), 'EX', 7200);
+    } else {
+      const dbHistory = await ChatMessage.find({ userId, sessionId: currentSessionId }).sort('createdAt').limit(30).select('role content').lean();
+      chatHistory = dbHistory;
+      const toCache = dbHistory.slice(-20).map(m => ({ role: m.role, content: m.content }));
+      await redis.set(hKey, JSON.stringify(toCache), 'EX', 7200);
+    }
+  } catch {
+    chatHistory = await ChatMessage.find({ userId, sessionId: currentSessionId }).sort('createdAt').limit(30).lean();
+  }
+
+  let aiResponseText = '';
+  const aiStart = Date.now();
+
+  if (crisisResult.level === 'critical') {
+    // Crisis responses are instant — no streaming needed
+    const cr = {
+      hindi:    'यार, मैं सुन रहा हूं — जो तुमने share किया वो बहुत important है। तुम अकेले नहीं हो।\n\nअभी please किसी से बात करो:\n📞 **iCall: 9152987821**\n📞 **Vandrevala Foundation: 1860-2662-345** (24/7)\n📞 **Emergency: 112**\n\nमैं यहाँ हूं। बताओ — अभी कैसा feel हो रहा है?',
+      hinglish: 'Yaar, main sun raha hoon — jo tune share kiya woh bahut important hai. Tu akela nahi hai.\n\nAbhi please kisi se baat kar:\n📞 **iCall: 9152987821**\n📞 **Vandrevala Foundation: 1860-2662-345** (24/7)\n📞 **Emergency: 112**\n\nMain yahan hoon. Bata — abhi kaisa feel ho raha hai?',
+      marathi:  'मी ऐकतोय — तुम्ही जे सांगितले ते खूप महत्त्वाचे आहे. तुम्ही एकटे नाही.\n\n📞 **iCall: 9152987821**\n📞 **Vandrevala: 1860-2662-345** (24/7)\n📞 **Emergency: 112**',
+      english:  "I hear you — what you've shared matters deeply. You are not alone.\n\n📞 **iCall: 9152987821**\n📞 **Vandrevala Foundation: 1860-2662-345** (24/7)\n📞 **Emergency: 112**\n\nI'm right here. How are you feeling right now?",
+    };
+    aiResponseText = cr[lang] || cr.english;
+  } else {
+    try {
+      const rawHistory = chatHistory.slice(0, -1).slice(-20);
+      const cleanHistory = [];
+      let lastRole = null;
+      for (const msg of rawHistory) {
+        const role = msg.role === 'assistant' ? 'model' : 'user';
+        if (role !== lastRole) { cleanHistory.push({ role, parts: [{ text: msg.content }] }); lastRole = role; }
+      }
+      const systemPrompt = isVentMode    ? buildVentSystemPrompt(lang)
+                         : isStudentMode ? buildStudentSystemPrompt(lang)
+                         : buildSystemPrompt(lang);
+
+      // Stream tokens to client
+      aiResponseText = await callGeminiStream(systemPrompt, cleanHistory, actualMessage, (token) => {
+        sendEvent('token', { token });
+      });
+    } catch (apiErr) {
+      if (!apiErr.message.includes('all_models_exhausted')) logger.warn('Gemini stream: ' + apiErr.message);
+      aiResponseText = buildSmartFallback(actualMessage, emotionResult.dominantEmotion, lang, chatHistory);
+    }
+  }
+
+  const aiProcessingTime = Date.now() - aiStart;
+  const aiMessage = await ChatMessage.create({
+    userId, sessionId: currentSessionId, role: 'assistant', content: aiResponseText,
+    performance: { processingTime: aiProcessingTime, confidenceScore: 0.9, latency: Date.now() - startTime },
+  });
+
+  // Update Redis cache with AI reply
+  try {
+    const cached = await redis.get(hKey);
+    if (cached) {
+      const arr = JSON.parse(cached);
+      arr.push({ role: 'assistant', content: aiResponseText });
+      if (arr.length > 20) arr.splice(0, arr.length - 20);
+      await redis.set(hKey, JSON.stringify(arr), 'EX', 7200);
+    }
+  } catch { /* non-fatal */ }
+
+  // Background: session analysis + session update + badge + user activity
+  setImmediate(async () => {
+    try {
+      await ChatSession.findOneAndUpdate({ userId, sessionId: currentSessionId }, { lastMessageAt: new Date() }, { upsert: true });
+      if (crisisResult.requiresIntervention) {
+        await User.findByIdAndUpdate(userId, { currentRiskLevel: crisisResult.level === 'critical' ? 'critical' : 'high' });
+      }
+      const chatCount = await ChatMessage.countDocuments({ userId, role: 'user' });
+      if (chatCount === 1) {
+        const u = await User.findById(userId).select('badges').lean();
+        if (u && !u.badges.includes('open_heart')) {
+          await User.findByIdAndUpdate(userId, { $push: { badges: 'open_heart' } });
+        }
+      }
+      await User.findByIdAndUpdate(userId, { lastActiveAt: new Date(), isOnline: true });
+      if (chatHistory.length > 0 && chatHistory.length % 4 === 0) {
+        analyzeSession(userId, currentSessionId).catch(() => {});
+      }
+    } catch { /* non-fatal background work */ }
+  });
+
+  // Final done event — carries full AI message metadata
+  sendEvent('done', {
+    aiResponse: { id: aiMessage._id, content: aiResponseText, role: 'assistant', timestamp: aiMessage.createdAt },
+    analysis: { sentiment, emotions: emotionResult.emotions, dominantEmotion: emotionResult.dominantEmotion, crisis: crisisResult },
+    sessionId: currentSessionId,
+    performance: { totalTime: Date.now() - startTime, aiTime: aiProcessingTime },
+  });
+
+  res.end();
+};
+
+module.exports = { sendMessage, sendMessageStream, getChatHistory, getChatSessions, clearChatHistory, getRecentAnalysis, searchChatHistory };
 

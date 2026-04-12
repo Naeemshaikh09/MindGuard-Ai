@@ -23,6 +23,9 @@ const chatRateLimit = rateLimit({
 router.get('/ping', (req, res) => res.json({ success: true, message: 'Chat route working' }));
 
 router.post('/send', protect, chatRateLimit, chatController.sendMessage);
+// SSE streaming endpoint — GET with query params (EventSource doesn't support POST body)
+// performance-blueprint §4.3: token-by-token streaming via generateContentStream()
+router.get('/stream', protect, chatRateLimit, chatController.sendMessageStream);
 router.get('/analysis', protect, chatController.getRecentAnalysis);
 router.get('/search', protect, chatController.searchChatHistory);
 router.get('/history/:sessionId', protect, chatController.getChatHistory);
