@@ -30,7 +30,7 @@ export default function () {
   const health = http.get(`${BASE_URL}/api/health`);
   check(health, {
     'health: status 200': r => r.status === 200,
-    'health: db connected': r => JSON.parse(r.body).dbState === 1,
+    'health: db connected': r => JSON.parse(r.body).db === 'connected',
     'health: response < 500ms': r => r.timings.duration < 500,
   });
   apiLatency.add(health.timings.duration, { endpoint: 'health' });

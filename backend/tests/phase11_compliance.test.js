@@ -71,7 +71,7 @@ describe('Data Deletion — Right to Erasure', () => {
     // Create some data
     await request(BASE_URL).post('/api/mood/log')
       .set('Authorization', `Bearer ${throwawayToken}`)
-      .send({ mood: 'okay', score: 5, sleepHours: 7, energyLevel: 5 });
+      .send({ mood: 'okay', moodScore: 5, sleepHours: 7, energyLevel: 5 });
 
     // Delete account
     const deleteRes = await request(BASE_URL).delete('/api/auth/account')
@@ -88,7 +88,7 @@ describe('Data Deletion — Right to Erasure', () => {
 // ─── Privacy Controls ─────────────────────────────────────────────────────────
 describe('Privacy Controls', () => {
   test('private journal entries not visible to other users', async () => {
-    const createRes = await request(BASE_URL).post('/api/journal')
+    const createRes = await request(BASE_URL).post('/api/journal/create')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ title: 'Private', content: 'Secret', mood: 'okay', isPrivate: true });
 

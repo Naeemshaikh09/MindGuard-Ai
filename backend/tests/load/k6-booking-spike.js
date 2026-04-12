@@ -98,7 +98,7 @@ export default function (data) {
         date: '2026-06-01',
         time: '10:00',
         duration: 30,
-        sessionMode: 'video',
+        mode: 'video',
       }),
       { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` } }
     );

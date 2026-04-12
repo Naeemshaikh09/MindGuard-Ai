@@ -167,6 +167,31 @@ export default function (data) {
     errorRate.add(notifs.status !== 200);
   });
 
+  // ─── Group 5: Booking Endpoints ───────────────────────────────────────────
+  group('Booking Endpoints', () => {
+    if (!user?.token) return;
+
+    // My bookings list
+    const myBookings = http.get(`${BASE_URL}/api/bookings/my`, {
+      headers: { Authorization: `Bearer ${user.token}` },
+    });
+    check(myBookings, {
+      'my bookings 200': r => r.status === 200,
+      'my bookings has array': r => r.body.includes('"bookings"'),
+    });
+    errorRate.add(myBookings.status !== 200);
+
+    sleep(0.3);
+
+    // Check slot availability (public-ish endpoint)
+    const slotCheck = http.get(
+      `${BASE_URL}/api/bookings/check-slot?doctorId=000000000000000000000000&date=2099-01-01&time=10:00`,
+      { headers: { Authorization: `Bearer ${user.token}` } }
+    );
+    // 400 = invalid doctorId (expected), 200 = valid response
+    check(slotCheck, { 'slot check not 500': r => r.status !== 500 });
+  });
+
   sleep(1);
 }
 

@@ -147,10 +147,19 @@ describe('Index Performance', () => {
     expect(hasIndex).toBe(true);
   });
 
-  test('Booking model has status+date compound index', async () => {
+  test('Booking model has userId+status compound index', async () => {
     const indexes = await Booking.collection.indexes();
     const hasIndex = indexes.some(function(idx) {
-      return idx.key && idx.key.status !== undefined && idx.key.date !== undefined;
+      return idx.key && idx.key.userId !== undefined && idx.key.status !== undefined;
+    });
+    expect(hasIndex).toBe(true);
+  });
+
+  test('SessionSummary model has userId index', async () => {
+    const SessionSummary = require('../models/SessionSummary');
+    const indexes = await SessionSummary.collection.indexes();
+    const hasIndex = indexes.some(function(idx) {
+      return idx.key && idx.key.userId !== undefined;
     });
     expect(hasIndex).toBe(true);
   });

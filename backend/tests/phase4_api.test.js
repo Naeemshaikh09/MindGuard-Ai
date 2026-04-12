@@ -190,6 +190,80 @@ describe('Subscription API', () => {
   });
 });
 
+// ─── Booking API ─────────────────────────────────────────────────────────────
+describe('Booking API', () => {
+  test('GET /api/bookings/my — requires auth', async () => {
+    const res = await request(BASE_URL).get('/api/bookings/my');
+    expect([401, 429]).toContain(res.status);
+  });
+
+  test('GET /api/bookings/my — with auth returns correct shape', async () => {
+    const res = await request(BASE_URL).get('/api/bookings/my')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([200, 429]).toContain(res.status);
+    if (res.status === 200) {
+      expect(res.body.data).toHaveProperty('bookings');
+      expect(Array.isArray(res.body.data.bookings)).toBe(true);
+      expect(res.body.data).toHaveProperty('total');
+    }
+  });
+
+  test('GET /api/bookings/check-slot — missing params returns 400', async () => {
+    const res = await request(BASE_URL).get('/api/bookings/check-slot')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([400, 429]).toContain(res.status);
+  });
+
+  test('POST /api/bookings/create — invalid duration returns 400', async () => {
+    const res = await request(BASE_URL).post('/api/bookings/create')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ doctorId: '000000000000000000000000', date: '2099-01-01', time: '10:00', duration: 15 });
+    expect([400, 429]).toContain(res.status);
+    if (res.status === 400) {
+      expect(res.body.message).toMatch(/duration/i);
+    }
+  });
+
+  test('POST /api/bookings/create — missing required fields returns 400', async () => {
+    const res = await request(BASE_URL).post('/api/bookings/create')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ doctorId: '000000000000000000000000' });
+    expect([400, 429]).toContain(res.status);
+  });
+
+  test('GET /api/bookings/my — status filter works', async () => {
+    const res = await request(BASE_URL).get('/api/bookings/my?status=upcoming')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([200, 429]).toContain(res.status);
+    if (res.status === 200) {
+      const bookings = res.body.data.bookings;
+      bookings.forEach((b) => expect(b.status).toBe('upcoming'));
+    }
+  });
+});
+
+// ─── Payment API ──────────────────────────────────────────────────────────────
+describe('Payment API', () => {
+  test('POST /api/payments/create-order — requires auth', async () => {
+    const res = await request(BASE_URL).post('/api/payments/create-order')
+      .send({ bookingId: '000000000000000000000000' });
+    expect([401, 429]).toContain(res.status);
+  });
+
+  test('POST /api/payments/create-order — non-existent booking returns 404', async () => {
+    const res = await request(BASE_URL).post('/api/payments/create-order')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ bookingId: '000000000000000000000000' });
+    expect([404, 429]).toContain(res.status);
+  });
+
+  test('POST /api/payments/verify — requires auth', async () => {
+    const res = await request(BASE_URL).post('/api/payments/verify')
+      .send({ bookingId: '000000000000000000000000', isMock: true });
+    expect([401, 429]).toContain(res.status);
+  });
+});
+
 // ─── Response Format Consistency ─────────────────────────────────────────────
 describe('Response Format Consistency', () => {
   const AUTH_ROUTES = [
