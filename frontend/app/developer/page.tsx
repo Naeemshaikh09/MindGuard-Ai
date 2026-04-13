@@ -470,8 +470,6 @@ export default function DeveloperConsolePage() {
                 </Section>
               </div>
             )}
-          </>
-        )}
 
             {tab === "workers" && (
               <div className="space-y-6">
