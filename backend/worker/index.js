@@ -20,6 +20,17 @@ const { connectDB, disconnectDB } = require('../config/db');
 const { ensureIndexes } = require('../utils/ensureIndexes');
 const { startScheduler } = require('./scheduler');
 
+// Global worker heartbeat — written every 5 minutes so monitors can detect a dead worker
+const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000;
+let heartbeatTimer = null;
+
+async function writeWorkerHeartbeat() {
+  try {
+    const redis = require('../utils/redisClient');
+    await redis.set('worker:heartbeat', new Date().toISOString(), 'EX', 15 * 60); // 15-min TTL
+  } catch { /* Redis unavailable — heartbeat is best-effort */ }
+}
+
 async function startWorker() {
   logger.info('MindGuard Worker starting...');
 
@@ -38,18 +49,33 @@ async function startWorker() {
 
   startScheduler();
 
+  // Write initial heartbeat immediately, then every 5 minutes
+  await writeWorkerHeartbeat();
+  heartbeatTimer = setInterval(writeWorkerHeartbeat, HEARTBEAT_INTERVAL_MS);
+  heartbeatTimer.unref(); // don't prevent process exit
+
   // Minimal health HTTP server for deployment readiness probes
   const WORKER_HEALTH_PORT = process.env.WORKER_HEALTH_PORT || 5001;
   const http = require('http');
   const mongoose = require('mongoose');
-  http.createServer((req, res) => {
+  http.createServer(async (req, res) => {
     if (req.url === '/health') {
       const dbReady = mongoose.connection.readyState === 1;
+
+      // Check worker heartbeat freshness
+      let heartbeatAge = null;
+      try {
+        const redis = require('../utils/redisClient');
+        const hb = await redis.get('worker:heartbeat');
+        if (hb) heartbeatAge = Math.floor((Date.now() - new Date(hb).getTime()) / 1000);
+      } catch { /* ignore */ }
+
       res.writeHead(dbReady ? 200 : 503, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         status: dbReady ? 'ok' : 'degraded',
         service: 'mindguard-worker',
         db: dbReady ? 'connected' : 'disconnected',
+        heartbeatAgeSeconds: heartbeatAge,
         uptime: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
       }));
@@ -60,29 +86,30 @@ async function startWorker() {
   }).listen(WORKER_HEALTH_PORT, () => {
     logger.info(`Worker health endpoint listening on port ${WORKER_HEALTH_PORT}`);
   });
+
+  logger.info('MindGuard Worker started successfully');
 }
 
-// Graceful shutdown
-process.on('SIGINT', async () => {
-  logger.info('Worker shutting down...');
+async function shutdown(signal) {
+  logger.info(`Worker received ${signal}, shutting down gracefully...`);
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
   await disconnectDB();
   process.exit(0);
-});
+}
 
-process.on('SIGTERM', async () => {
-  logger.info('Worker received SIGTERM, shutting down...');
-  await disconnectDB();
-  process.exit(0);
-});
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
-// Catch unhandled rejections — log but do not crash the worker
+// Catch unhandled rejections — log but do not crash (a single bad job should not kill all jobs)
 process.on('unhandledRejection', (reason) => {
   logger.error('Worker unhandledRejection: ' + (reason?.message || reason));
 });
 
+// uncaughtException in the worker is fatal — log and exit so PM2/Docker restarts cleanly
+// (unlike API server, worker has no in-flight HTTP requests to drain)
 process.on('uncaughtException', (err) => {
-  logger.error('Worker uncaughtException: ' + err.message);
-  // Do not exit — keep worker alive for remaining scheduled jobs
+  logger.error('Worker uncaughtException (fatal): ' + err.message);
+  process.exit(1);
 });
 
 startWorker();

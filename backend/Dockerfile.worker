@@ -1,0 +1,32 @@
+# Dockerfile.worker — MindGuard background job worker
+# Shares the same source as the API but runs worker/index.js instead of server.js.
+# Build: docker build -f Dockerfile.worker -t mindguard-worker .
+# Run:   docker run --env-file .env mindguard-worker
+
+FROM node:20-alpine AS deps
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Non-root user for security
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+
+# Create logs directory with correct ownership
+RUN mkdir -p logs && chown -R appuser:appgroup /app
+
+USER appuser
+
+# Worker exposes a health probe port (no public API)
+EXPOSE 5001
+
+HEALTHCHECK --interval=60s --timeout=10s --retries=3 --start-period=30s \
+  CMD wget -qO- http://localhost:5001/health || exit 1
+
+CMD ["node", "worker/index.js"]

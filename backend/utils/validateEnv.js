@@ -50,6 +50,11 @@ function validateEnv() {
       warnings.push('REDIS_URL not set — using in-memory fallback. Set REDIS_URL for multi-instance production.');
     }
 
+    // Worker health port — warn if not set (defaults to 5001 but should be explicit)
+    if (!process.env.WORKER_HEALTH_PORT) {
+      warnings.push('WORKER_HEALTH_PORT not set — worker health probe will default to port 5001.');
+    }
+
     // Razorpay webhook secret required for payment security
     if (!process.env.RAZORPAY_WEBHOOK_SECRET) {
       warnings.push('RAZORPAY_WEBHOOK_SECRET not set — Razorpay webhook signature verification is DISABLED. Set this before accepting real payments.');

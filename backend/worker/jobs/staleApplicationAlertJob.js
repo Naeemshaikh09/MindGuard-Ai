@@ -20,7 +20,10 @@ module.exports = async function staleApplicationAlertJob() {
 
   logger.warn(`staleApplicationAlertJob: ${staleDoctors.length} stale application(s) found`);
 
-  if (!process.env.ALERT_EMAIL || !isEmailConfigured()) return;
+  if (!process.env.ALERT_EMAIL || !isEmailConfigured()) {
+    logger.warn('staleApplicationAlertJob: email not configured — skipping admin alert');
+    return;
+  }
 
   const list = staleDoctors
     .map(d => `<li>Dr. ${d.name} — status: ${d.verificationStatus} — last updated: ${d.updatedAt?.toDateString()}</li>`)
@@ -37,7 +40,7 @@ module.exports = async function staleApplicationAlertJob() {
     to: process.env.ALERT_EMAIL,
     subject: `⚠️ ${staleDoctors.length} stale doctor application(s) require review`,
     html: `<p>The following doctor applications have been waiting for more than 48 hours without admin action:</p><ul>${list}</ul><p><a href="${process.env.FRONTEND_URL}/admin">Review in Admin Panel →</a></p>`,
-  }).catch(() => {});
+  }).catch(err => logger.warn(`staleApplicationAlertJob: email send failed: ${err.message}`));
 
   logger.info(`staleApplicationAlertJob: alert sent for ${staleDoctors.length} stale application(s)`);
 };

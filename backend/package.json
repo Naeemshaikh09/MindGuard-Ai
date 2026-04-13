@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "worker": "node worker/index.js",
+    "worker:start": "node worker/index.js",
     "worker:dev": "nodemon worker/index.js",
+    "backup": "node utils/backup.js",
     "dev": "nodemon server.js",
     "dev:test": "node server.js",
     "seed:programs": "node utils/seedPrograms.js",

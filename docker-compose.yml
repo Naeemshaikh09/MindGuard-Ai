@@ -33,8 +33,7 @@ services:
   worker:
     build:
       context: ./backend
-      dockerfile: Dockerfile
-    command: node worker/index.js
+      dockerfile: Dockerfile.worker
     ports:
       - '5001:5001'
     env_file:
