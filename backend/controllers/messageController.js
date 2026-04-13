@@ -46,6 +46,22 @@ const sendMessage = async (req, res) => {
     const { content } = req.body;
     if (!content?.trim()) return res.status(400).json({ success: false, message: 'Message content required' });
 
+    // Content length cap — prevent oversized payloads
+    if (content.trim().length > 5000) {
+      return res.status(400).json({ success: false, message: 'Message too long. Maximum 5000 characters.' });
+    }
+
+    // Per-user rate limit: 20 messages per minute per booking
+    try {
+      const redis = require('../utils/redisClient');
+      const rKey = `msg:rate:${req.user._id}:${bookingId}`;
+      const count = await redis.incr(rKey);
+      if (count === 1) await redis.expire(rKey, 60);
+      if (count > 20) {
+        return res.status(429).json({ success: false, message: 'Sending too fast. Please slow down.' });
+      }
+    } catch { /* Redis unavailable — allow */ }
+
     const booking = await Booking.findById(bookingId)
       .populate('userId', 'displayName')
       .populate('doctorId', 'name');

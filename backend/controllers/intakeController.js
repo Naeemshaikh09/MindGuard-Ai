@@ -32,7 +32,24 @@ const getIntake = async (req, res) => {
     if (!bookingId.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({ success: false, message: 'Invalid booking ID' });
     }
-    const form = await IntakeForm.findOne({ bookingId: req.params.bookingId });
+
+    // Ownership check — patient, assigned doctor, or admin only
+    const booking = await Booking.findById(bookingId).select('userId doctorId');
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    const isPatient = booking.userId.toString() === req.user._id.toString();
+    const Doctor = require('../models/Doctor');
+    const doctorProfile = req.user.linkedDoctorId
+      ? await Doctor.findOne({ _id: booking.doctorId }).select('_id').lean()
+      : null;
+    const isDoctorOwner = doctorProfile && req.user.linkedDoctorId &&
+      doctorProfile._id.toString() === req.user.linkedDoctorId.toString();
+
+    if (!isPatient && !isDoctorOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
+    const form = await IntakeForm.findOne({ bookingId });
     return res.json({ success: true, data: { form } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

@@ -40,6 +40,23 @@ const createPost = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Post content is required' });
     }
 
+    // Check forum ban
+    if (req.user.forumBannedUntil && new Date(req.user.forumBannedUntil) > new Date()) {
+      const until = new Date(req.user.forumBannedUntil).toLocaleDateString('en-IN');
+      return res.status(403).json({ success: false, message: `You are banned from posting until ${until}.` });
+    }
+
+    // Redis-backed per-user rate limit: 5 posts per hour
+    try {
+      const redis = require('../utils/redisClient');
+      const rKey = `forum:post:${userId}`;
+      const count = await redis.incr(rKey);
+      if (count === 1) await redis.expire(rKey, 3600);
+      if (count > 5) {
+        return res.status(429).json({ success: false, message: 'Too many posts. You can post up to 5 times per hour.' });
+      }
+    } catch { /* Redis unavailable — allow */ }
+
     // Hard-block patterns (sexual, harassment, spam)
     const BLOCKED_PATTERNS = [
       /\b(spam|advertisement|buy now|click here|free money|earn \$|make money fast|whatsapp me|call me at)\b/i,
@@ -191,40 +208,37 @@ const addComment = async (req, res) => {
     const { content } = body;
 
     if (!content || content.trim().length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Comment content is required',
-      });
+      return res.status(400).json({ success: false, message: 'Comment content is required' });
+    }
+
+    if (content.trim().length > 500) {
+      return res.status(400).json({ success: false, message: 'Comment too long. Maximum 500 characters.' });
+    }
+
+    // Check forum ban before allowing comment
+    if (req.user.forumBannedUntil && new Date(req.user.forumBannedUntil) > new Date()) {
+      const until = new Date(req.user.forumBannedUntil).toLocaleDateString('en-IN');
+      return res.status(403).json({ success: false, message: `You are banned from commenting until ${until}.` });
     }
 
     const post = await ForumPost.findById(postId);
     if (!post) {
-      return res.status(404).json({
-        success: false,
-        message: 'Post not found',
-      });
+      return res.status(404).json({ success: false, message: 'Post not found' });
     }
 
     post.comments.push({
       userId: req.user._id,
       authorName: req.user.displayName,
       authorAvatar: req.user.avatar,
-      content,
+      content: content.trim(),
     });
 
     await post.save();
 
-    return res.json({
-      success: true,
-      message: 'Comment added! 💙',
-      data: { post },
-    });
+    return res.json({ success: true, message: 'Comment added! 💙', data: { post } });
   } catch (error) {
     logger.error('COMMENT FORUM POST ERROR:', error);
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 

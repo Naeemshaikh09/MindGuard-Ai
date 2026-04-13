@@ -109,11 +109,31 @@ const CRISIS_RESPONSES = {
 
 function detectCrisis(text) {
   const lowerText = text.toLowerCase().trim();
+
+  // Negation prefixes — if these appear before a keyword, skip it
+  // e.g. "I don't want to die" should NOT trigger crisis detection
+  const NEGATION_PREFIXES = /\b(don'?t|didn'?t|won'?t|wouldn'?t|can'?t|couldn'?t|shouldn'?t|never|not|no way|nahi|mat|na)\s+/i;
+
+  function isNegated(keyword, text) {
+    const idx = text.indexOf(keyword);
+    if (idx === -1) return false;
+    // Check the 30 chars before the keyword for negation
+    const before = text.slice(Math.max(0, idx - 30), idx);
+    return NEGATION_PREFIXES.test(before);
+  }
+
+  // Sarcasm/humor context — phrases that indicate non-literal use
+  const SARCASM_CONTEXT = /\b(laughing|lol|lmao|haha|joke|kidding|jk|funny|hilarious|dying of|bored to|so bored)\b/i;
+  const hasSarcasmContext = SARCASM_CONTEXT.test(lowerText);
+
   let detectedLevel = 'none';
   let matchedKeywords = [];
 
   for (const keyword of CRISIS_KEYWORDS.critical) {
     if (lowerText.includes(keyword)) {
+      // Skip if negated or in obvious sarcasm context
+      if (isNegated(keyword, lowerText)) continue;
+      if (hasSarcasmContext && ['want to die', 'kill myself', 'end my life'].includes(keyword)) continue;
       detectedLevel = 'critical';
       matchedKeywords.push(keyword);
     }
@@ -122,6 +142,7 @@ function detectCrisis(text) {
   if (detectedLevel === 'none') {
     for (const keyword of CRISIS_KEYWORDS.high) {
       if (lowerText.includes(keyword)) {
+        if (isNegated(keyword, lowerText)) continue;
         detectedLevel = 'high';
         matchedKeywords.push(keyword);
       }

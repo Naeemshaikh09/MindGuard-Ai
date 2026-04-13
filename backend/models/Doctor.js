@@ -159,4 +159,34 @@ doctorSchema.index({ verificationStatus: 1, isVerified: 1, isActive: 1 }); // pu
 doctorSchema.index({ category: 1, languages: 1 });
 doctorSchema.index({ rating: -1 });
 
+// ─── Pre-save: encrypt sensitive bank details ─────────────────────────────────
+// accountNumber and ifscCode are encrypted with AES-256-GCM before storage.
+// The bankDetailsEncrypted flag is set to true after encryption.
+// On read, decrypt before returning (handled in doctorController/doctorDashboardController).
+doctorSchema.pre('save', function (next) {
+  try {
+    const { encrypt } = require('../utils/encrypt');
+    const bank = this.bankDetails;
+    if (!bank) return next();
+
+    // Only encrypt if not already encrypted and values are present
+    if (!this.bankDetailsEncrypted) {
+      if (bank.accountNumber && !bank.accountNumber.includes(':')) {
+        bank.accountNumber = encrypt(bank.accountNumber);
+      }
+      if (bank.ifscCode && !bank.ifscCode.includes(':')) {
+        bank.ifscCode = encrypt(bank.ifscCode);
+      }
+      if (bank.panNumber && !bank.panNumber.includes(':')) {
+        bank.panNumber = encrypt(bank.panNumber);
+      }
+      this.bankDetailsEncrypted = true;
+    }
+    next();
+  } catch (err) {
+    // Encryption failure must not silently pass — reject the save
+    next(err);
+  }
+});
+
 module.exports = mongoose.model('Doctor', doctorSchema);
