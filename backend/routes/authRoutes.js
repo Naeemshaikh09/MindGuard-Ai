@@ -104,12 +104,14 @@ router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 5, keyGenerat
     const { isEmailConfigured } = require('../utils/emailService');
     if (isEmailConfigured()) {
       const nodemailer = require('nodemailer');
+      // Escape user-provided fields before inserting into HTML
+      const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
       await transporter.sendMail({
         from: `"MindGuard AI" <${process.env.ALERT_EMAIL}>`,
         to: process.env.ALERT_EMAIL,
-        subject: `[${type || 'inquiry'}] ${org || name} — Demo Request`,
-        html: `<p><strong>Name:</strong> ${name}</p><p><strong>Org:</strong> ${org || '—'}</p><p><strong>Email:</strong> ${email}</p><p><strong>Size:</strong> ${size || '—'}</p><p><strong>Message:</strong> ${message || '—'}</p>`,
+        subject: `[${esc(type || 'inquiry')}] ${esc(org || name)} — Demo Request`,
+        html: `<p><strong>Name:</strong> ${esc(name)}</p><p><strong>Org:</strong> ${esc(org) || '—'}</p><p><strong>Email:</strong> ${esc(email)}</p><p><strong>Size:</strong> ${esc(size) || '—'}</p><p><strong>Message:</strong> ${esc(message) || '—'}</p>`,
       }).catch(() => {});
     }
     return res.json({ success: true, message: 'Inquiry received. We will contact you within 24 hours.' });

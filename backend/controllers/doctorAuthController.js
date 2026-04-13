@@ -26,6 +26,7 @@ const doctorRegisterAuth = async (req, res) => {
   try {
     const { doctorId, password } = req.body;
     if (!doctorId || !password) return res.status(400).json({ success: false, message: 'doctorId and password required' });
+    if (password.length < 8) return res.status(400).json({ success: false, message: 'Password must be at least 8 characters' });
 
     const doctor = await Doctor.findById(doctorId);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
@@ -193,6 +194,7 @@ const setupPassword = async (req, res) => {
   try {
     const { doctorId, email, password } = req.body;
     if (!doctorId || !email || !password) return res.status(400).json({ success: false, message: 'All fields required' });
+    if (password.length < 8) return res.status(400).json({ success: false, message: 'Password must be at least 8 characters' });
 
     const doctor = await Doctor.findOne({ _id: doctorId, email: email.toLowerCase() });
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found or email mismatch' });

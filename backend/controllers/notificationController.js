@@ -39,14 +39,18 @@ const markRead = async (req, res) => {
 async function createNotification(userId, type, title, message, link = '', metadata = {}) {
   try {
     const notif = await Notification.create({ userId, type, title, message, link, metadata });
-    // Push real-time notification via Socket.io
+    // Push real-time notification via Socket.io (non-blocking)
     try {
       const { pushNotificationToUser } = require('../utils/socketHandler');
       pushNotificationToUser(userId.toString(), {
         _id: notif._id, type, title, message, link, isRead: false, createdAt: notif.createdAt,
       });
     } catch { /* socket may not be ready */ }
-  } catch { /* non-blocking */ }
+  } catch (err) {
+    // Log but never throw — notification failure must not break the calling flow
+    const logger = require('../utils/logger');
+    logger.warn(`createNotification failed for userId=${userId}: ${err.message}`);
+  }
 }
 
 module.exports = { getNotifications, markAllRead, markRead, createNotification };

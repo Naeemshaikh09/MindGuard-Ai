@@ -29,7 +29,12 @@ const errorHandler = (err, req, res, next) => {
     message = 'Token expired. Please login again.';
   }
 
-  // Never expose stack traces in production
+  // Never expose stack traces or internal error messages in production
+  // Sanitize 500 errors — don't leak DB schema, file paths, or internal state
+  if (statusCode === 500 && process.env.NODE_ENV === 'production') {
+    message = 'An internal error occurred. Please try again or contact support.';
+  }
+
   res.status(statusCode).json({
     success: false,
     message,

@@ -12,7 +12,7 @@ async function ensureIndexes() {
   try {
     const mongoose = require('mongoose');
 
-    // Load all models to trigger index creation
+    // Load all models to trigger index creation (no duplicates)
     const models = [
       require('../models/User'),
       require('../models/Doctor'),
@@ -30,10 +30,8 @@ async function ensureIndexes() {
       require('../models/Coupon'),
       require('../models/Subscription'),
       require('../models/CareRecommendation'),
-      require('../models/DirectMessage'),
       require('../models/AuditLog'),
       require('../models/ConsentLog'),
-      require('../models/SessionSummary'),
       require('../models/IntakeForm'),
       require('../models/Report'),
       require('../models/UserAdminNote'),

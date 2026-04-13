@@ -16,22 +16,36 @@ class MemoryStore {
     this._ttls = new Map();
   }
 
-  async get(key) {
+  _isExpired(key) {
     const ttl = this._ttls.get(key);
     if (ttl && Date.now() > ttl) {
       this._store.delete(key);
       this._ttls.delete(key);
-      return null;
+      return true;
     }
+    return false;
+  }
+
+  async get(key) {
+    if (this._isExpired(key)) return null;
     return this._store.get(key) ?? null;
   }
 
   async set(key, value, ...args) {
-    this._store.set(key, value);
-    // Support: set(key, value, 'EX', seconds)
-    const exIdx = args.indexOf('EX');
+    this._store.set(key, String(value));
+    // Support: set(key, value, 'EX', seconds) and set(key, value, 'NX', 'EX', seconds)
+    const exIdx = args.findIndex(a => String(a).toUpperCase() === 'EX');
     if (exIdx !== -1 && args[exIdx + 1]) {
       this._ttls.set(key, Date.now() + Number(args[exIdx + 1]) * 1000);
+    }
+    // NX — only set if not exists
+    const nxIdx = args.findIndex(a => String(a).toUpperCase() === 'NX');
+    if (nxIdx !== -1) {
+      if (this._store.has(key) && !this._isExpired(key)) return null; // key exists — NX fails
+      this._store.set(key, String(value));
+      if (exIdx !== -1 && args[exIdx + 1]) {
+        this._ttls.set(key, Date.now() + Number(args[exIdx + 1]) * 1000);
+      }
     }
     return 'OK';
   }
@@ -43,28 +57,49 @@ class MemoryStore {
   }
 
   async incr(key) {
-    const val = parseInt(await this.get(key) || '0', 10) + 1;
-    await this.set(key, String(val));
+    if (this._isExpired(key)) this._store.delete(key);
+    const val = parseInt(this._store.get(key) || '0', 10) + 1;
+    this._store.set(key, String(val));
+    return val;
+  }
+
+  async decr(key) {
+    if (this._isExpired(key)) this._store.delete(key);
+    const val = parseInt(this._store.get(key) || '0', 10) - 1;
+    this._store.set(key, String(val));
     return val;
   }
 
   async expire(key, seconds) {
-    if (this._store.has(key)) {
-      this._ttls.set(key, Date.now() + seconds * 1000);
+    if (this._store.has(key) && !this._isExpired(key)) {
+      this._ttls.set(key, Date.now() + Number(seconds) * 1000);
       return 1;
     }
     return 0;
   }
 
   async ttl(key) {
+    if (this._isExpired(key)) return -2;
     const exp = this._ttls.get(key);
     if (!exp) return -1;
     const remaining = Math.ceil((exp - Date.now()) / 1000);
     return remaining > 0 ? remaining : -2;
   }
 
-  // No-op ping for health checks
   async ping() { return 'PONG'; }
+
+  // rate-limit-redis uses sendCommand — proxy to our methods
+  async call(...args) {
+    const cmd = String(args[0]).toUpperCase();
+    if (cmd === 'INCR') return this.incr(args[1]);
+    if (cmd === 'DECR') return this.decr(args[1]);
+    if (cmd === 'GET') return this.get(args[1]);
+    if (cmd === 'SET') return this.set(...args.slice(1));
+    if (cmd === 'DEL') return this.del(args[1]);
+    if (cmd === 'EXPIRE') return this.expire(args[1], args[2]);
+    if (cmd === 'TTL') return this.ttl(args[1]);
+    return null;
+  }
 }
 
 // ─── Build client ─────────────────────────────────────────────────────────────

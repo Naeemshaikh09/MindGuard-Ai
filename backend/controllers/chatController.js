@@ -477,8 +477,8 @@ const sendMessage = async (req, res) => {
           await redis.expire(rKey, secondsUntilMidnightIST());
         }
         if (count > 20) {
-          // Decrement back so the count stays accurate
-          await redis.incr(rKey).catch(() => {});
+          // Undo the increment — user is over limit, don't count this attempt
+          await redis.decr(rKey).catch(() => {});
           return res.status(429).json({
             success: false,
             message: 'Daily AI chat limit reached (20/day on Free plan). Upgrade to Plus for unlimited chats.',
