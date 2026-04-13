@@ -50,8 +50,10 @@ async function recordVerificationEvent(doctor, { layer, fromStatus, toStatus, ad
   }).catch(() => {});
 }
 
-// Admin check — uses role field (preferred) with displayName fallback
-const isAdmin = (req) => req.user?.role === 'admin' || req.user?.role === 'developer' || req.user?.displayName === (process.env.ADMIN_USERNAME || 'admin');
+// Admin check — covers all admin-family roles (preferred) with displayName fallback
+// Spec: admin-console/design.md — backward compat: 'admin' and 'developer' are legacy role values
+const ADMIN_ROLE_SET = new Set(['admin', 'developer', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops']);
+const isAdmin = (req) => ADMIN_ROLE_SET.has(req.user?.role) || req.user?.displayName === (process.env.ADMIN_USERNAME || 'admin');
 
 // @route GET /api/admin/stats
 const getAdminStats = async (req, res) => {
@@ -59,7 +61,6 @@ const getAdminStats = async (req, res) => {
 
   try {
     const Booking = require('../models/Booking');
-    const Doctor = require('../models/Doctor');
     const Report = require('../models/Report');
 
     const now = new Date();
@@ -402,13 +403,17 @@ async function approveLayer1(req, res) {
     await doctor.save();
 
     AuditLog.create({
-      userId: req.user._id,
+      adminId: req.user._id,
       action: 'verify_doctor_identity',
       resource: 'doctor',
       resourceId: doctor._id.toString(),
+      affectedResourceType: 'doctor',
+      affectedResourceId: doctor._id.toString(),
+      notes: notes || '',
       ipAddress: req.ip,
       userAgent: req.headers['user-agent']?.slice(0, 200),
-      metadata: { doctorId: doctor._id, notes },
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
     }).catch(() => {});
 
     setImmediate(() => sendDoctorEmail(
@@ -455,13 +460,17 @@ async function approveLayer2(req, res) {
     await doctor.save();
 
     AuditLog.create({
-      userId: req.user._id,
+      adminId: req.user._id,
       action: 'verify_doctor_credentials',
       resource: 'doctor',
       resourceId: doctor._id.toString(),
+      affectedResourceType: 'doctor',
+      affectedResourceId: doctor._id.toString(),
+      notes: notes || '',
       ipAddress: req.ip,
       userAgent: req.headers['user-agent']?.slice(0, 200),
-      metadata: { doctorId: doctor._id, notes },
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
     }).catch(() => {});
 
     setImmediate(() => sendDoctorEmail(
@@ -514,13 +523,17 @@ async function approveDoctor(req, res) {
     await doctor.save();
 
     AuditLog.create({
-      userId: req.user._id,
+      adminId: req.user._id,
       action: 'approve_doctor',
       resource: 'doctor',
       resourceId: doctor._id.toString(),
+      affectedResourceType: 'doctor',
+      affectedResourceId: doctor._id.toString(),
+      notes: notes || '',
       ipAddress: req.ip,
       userAgent: req.headers['user-agent']?.slice(0, 200),
-      metadata: { doctorId: doctor._id, notes },
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
     }).catch(() => {});
 
     setImmediate(() => sendDoctorEmail(
@@ -573,13 +586,17 @@ async function rejectDoctor(req, res) {
     await doctor.save();
 
     AuditLog.create({
-      userId: req.user._id,
+      adminId: req.user._id,
       action: 'reject_doctor',
       resource: 'doctor',
       resourceId: doctor._id.toString(),
+      affectedResourceType: 'doctor',
+      affectedResourceId: doctor._id.toString(),
+      notes: reason,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent']?.slice(0, 200),
-      metadata: { doctorId: doctor._id, reason },
+      severity: 'warning',
+      environment: process.env.NODE_ENV || 'development',
     }).catch(() => {});
 
     setImmediate(() => sendDoctorEmail(
@@ -625,13 +642,17 @@ async function requestCorrection(req, res) {
     await doctor.save();
 
     AuditLog.create({
-      userId: req.user._id,
+      adminId: req.user._id,
       action: 'needs_correction_doctor',
       resource: 'doctor',
       resourceId: doctor._id.toString(),
+      affectedResourceType: 'doctor',
+      affectedResourceId: doctor._id.toString(),
+      notes: correctionRequest,
       ipAddress: req.ip,
       userAgent: req.headers['user-agent']?.slice(0, 200),
-      metadata: { doctorId: doctor._id, correctionRequest },
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
     }).catch(() => {});
 
     setImmediate(() => sendDoctorEmail(

@@ -28,9 +28,9 @@ const requireAdmin = (req, res, next) => {
 // Stats uses requireAdmin (no 2FA) so overview loads even before 2FA is set up
 router.get('/stats', protect, requireAdmin, getAdminStats);
 // Standard admin routes — require 2FA token in header
-router.get('/recent-activity', protect, require2FA, getRecentActivity);
-router.delete('/forum/:postId', protect, require2FA, deleteForumPost);
-router.get('/crisis-alerts', protect, require2FA, getCrisisAlerts);
+router.get('/recent-activity', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getRecentActivity);
+router.delete('/forum/:postId', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), deleteForumPost);
+router.get('/crisis-alerts', protect, require2FA, requireAdminRole(['support_admin', 'developer_ops', 'super_admin']), getCrisisAlerts);
 router.get('/doctors', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), getAdminDoctors);
 
 // ─── Signed URL for admin document review (spec: tasks.md 9.2) ───────────────
@@ -258,7 +258,7 @@ router.get('/bookings', protect, require2FA, requireAdminRole(['support_admin', 
 
 // ─── GET /api/admin/worker-status ────────────────────────────────────────────
 // Returns last-run timestamp and status for each background job (reads Redis heartbeats)
-router.get('/worker-status', protect, requireAdmin, async (req, res) => {
+router.get('/worker-status', protect, require2FA, requireAdminRole(['developer_ops', 'super_admin']), async (req, res) => {
   try {
     const { getJobStatuses } = require('../worker/jobRunner');
     const { JOB_NAMES } = require('../worker/scheduler');
