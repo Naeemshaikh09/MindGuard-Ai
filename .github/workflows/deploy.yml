@@ -2,9 +2,9 @@ name: MindGuard AI — Build & Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
   # ─── Frontend: Type check + build ──────────────────────────────────────────
@@ -99,6 +99,9 @@ jobs:
           console.log('.env.example contains all required keys');
           "
 
+      - name: Security audit (high severity only)
+        run: npm audit --audit-level=high --omit=dev || true
+
   # ─── Integration tests against Atlas (runs only when secret is available) ──
   integration:
     name: Integration Tests (Atlas)
@@ -150,5 +153,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build backend Docker image
+      - name: Build backend API Docker image
         run: docker build -t mindguard-api:ci ./mindguard-ai/backend
+
+      - name: Build worker Docker image
+        run: docker build -f ./mindguard-ai/backend/Dockerfile.worker -t mindguard-worker:ci ./mindguard-ai/backend
