@@ -94,7 +94,7 @@ const protect = async (req, res, next) => {
           secret: req.user.twoFactorSecret,
           encoding: 'base32',
           token: twoFAToken,
-          window: 1,
+          window: 4, // accept codes ±2 minutes to handle clock drift and slow page loads
         });
         if (!valid) {
           return res.status(401).json({ success: false, message: 'Invalid 2FA token.' });
@@ -188,7 +188,7 @@ async function requireAdminReauth(req, res, next) {
         secret: user.twoFactorSecret,
         encoding: 'base32',
         token: totpToken.replace(/\s/g, ''),
-        window: 1,
+        window: 4, // accept codes ±2 minutes
       });
       if (!valid) {
         return res.status(401).json({ success: false, message: 'Invalid 2FA token. Re-authentication failed.' });
