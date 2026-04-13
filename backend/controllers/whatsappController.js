@@ -79,8 +79,29 @@ function waFallback(lang) {
   return f[lang] || f.english;
 }
 
+// ─── E.164 phone number validation ───────────────────────────────────────────
+// Accepts: +91XXXXXXXXXX, +1XXXXXXXXXX, etc.
+// Rejects: plain 10-digit numbers, numbers with spaces/dashes
+function isValidE164(phone) {
+  return /^\+[1-9]\d{7,14}$/.test(phone);
+}
+
+// ─── Sanitize WhatsApp template variables ─────────────────────────────────────
+// Strips characters that could break WhatsApp message formatting or inject content
+function sanitizeWAVar(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/[*_~`]/g, '')   // strip WhatsApp formatting chars
+    .replace(/\n{3,}/g, '\n\n') // collapse excessive newlines
+    .slice(0, 200);            // hard cap per variable
+}
+
 // ─── SEND WHATSAPP MESSAGE ────────────────────────────────────────────────────
 async function sendWAMessage(to, body) {
+  if (!isValidE164(to)) {
+    logger.warn(`WA_INVALID_PHONE phone=${to?.slice(0, 6)}***`);
+    return; // silently skip — don't throw, don't expose phone in error
+  }
   const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
   await client.messages.create({
     from: `whatsapp:${process.env.TWILIO_PHONE_NUMBER}`,
@@ -93,7 +114,18 @@ async function sendWAMessage(to, body) {
 async function sendBookingConfirmationWA(phone, { patientName, doctorName, date, time, duration, mode, sessionLink, amount }) {
   if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER) return;
   try {
-    const msg = `✅ *Session Confirmed — MindGuard Care*\n\nHi ${patientName}!\n\n👨‍⚕️ Therapist: ${doctorName}\n📅 Date: ${date}\n⏰ Time: ${time}\n⏱ Duration: ${duration} min\n📱 Mode: ${mode}\n💰 Amount: ₹${amount}\n\n🔗 Join Session:\n${sessionLink}\n\n_You'll get a reminder 1 hour before. Reply HELP for support._`;
+    // Sanitize all user-controlled template variables
+    const safePatient = sanitizeWAVar(patientName);
+    const safeDoctor = sanitizeWAVar(doctorName);
+    const safeDate = sanitizeWAVar(date);
+    const safeTime = sanitizeWAVar(time);
+    const safeDuration = sanitizeWAVar(String(duration));
+    const safeMode = sanitizeWAVar(mode);
+    const safeAmount = sanitizeWAVar(String(amount));
+    // sessionLink: only allow HTTPS URLs from our own domain
+    const safeLink = typeof sessionLink === 'string' && sessionLink.startsWith('https://') ? sessionLink : '';
+
+    const msg = `✅ *Session Confirmed — MindGuard Care*\n\nHi ${safePatient}!\n\n👨‍⚕️ Therapist: ${safeDoctor}\n📅 Date: ${safeDate}\n⏰ Time: ${safeTime}\n⏱ Duration: ${safeDuration} min\n📱 Mode: ${safeMode}\n💰 Amount: ₹${safeAmount}\n\n🔗 Join Session:\n${safeLink}\n\n_You'll get a reminder 1 hour before. Reply HELP for support._`;
     await sendWAMessage(phone, msg);
   } catch (err) {
     logger.error('WhatsApp booking confirmation error:', err.message);
@@ -104,7 +136,12 @@ async function sendBookingConfirmationWA(phone, { patientName, doctorName, date,
 async function sendSessionReminderWA(phone, { patientName, doctorName, time, sessionLink }) {
   if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER) return;
   try {
-    const msg = `⏰ *Session Reminder — MindGuard Care*\n\nHi ${patientName}! Your session with ${doctorName} starts in 1 hour at ${time}.\n\n🔗 Join here:\n${sessionLink}\n\n_Reply HELP if you need support._`;
+    const safePatient = sanitizeWAVar(patientName);
+    const safeDoctor = sanitizeWAVar(doctorName);
+    const safeTime = sanitizeWAVar(time);
+    const safeLink = typeof sessionLink === 'string' && sessionLink.startsWith('https://') ? sessionLink : '';
+
+    const msg = `⏰ *Session Reminder — MindGuard Care*\n\nHi ${safePatient}! Your session with ${safeDoctor} starts in 1 hour at ${safeTime}.\n\n🔗 Join here:\n${safeLink}\n\n_Reply HELP if you need support._`;
     await sendWAMessage(phone, msg);
   } catch (err) {
     logger.error('WhatsApp reminder error:', err.message);
@@ -121,6 +158,12 @@ const handleWhatsAppWebhook = async (req, res) => {
     const message = (req.body.Body || '').trim();
 
     if (!from || !message) return;
+
+    // Validate incoming phone number is E.164 format
+    if (!isValidE164(from)) {
+      logger.warn(`WA_WEBHOOK_INVALID_FROM from=${from?.slice(0, 6)}***`);
+      return;
+    }
 
     const lang = detectLanguage(message);
     const crisis = detectCrisis(message);

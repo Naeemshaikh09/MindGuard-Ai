@@ -5,18 +5,21 @@ const Report = require('../models/Report');
 const AuditLog = require('../models/AuditLog');
 const { decrypt } = require('../utils/encrypt');
 
-// Helper: find doctor by userId
+// Helper: find doctor by userId — requires linkedDoctorId for security
+// Email fallback is intentionally removed: it could allow a user whose email
+// happens to match a doctor's email to access that doctor's earnings/patients.
 async function getDoctorForUser(req) {
-  const { doctorId } = req.query;
-  if (doctorId) return Doctor.findById(doctorId);
-
-  // Check if user has a linked doctor profile
   const User = require('../models/User');
-  const user = await User.findById(req.user._id).select('linkedDoctorId email role');
-  if (user?.linkedDoctorId) return Doctor.findById(user.linkedDoctorId);
+  const user = await User.findById(req.user._id).select('linkedDoctorId role');
 
-  // Fallback: find doctor by matching email to logged-in user
-  if (user?.email) return Doctor.findOne({ email: user.email.toLowerCase() });
+  // Admin can pass explicit doctorId via query param for admin operations
+  if (['admin', 'super_admin', 'developer_ops', 'developer'].includes(user?.role)) {
+    const { doctorId } = req.query;
+    if (doctorId) return Doctor.findById(doctorId);
+  }
+
+  // For doctor role: must have linkedDoctorId — no email fallback
+  if (user?.linkedDoctorId) return Doctor.findById(user.linkedDoctorId);
 
   return null;
 }

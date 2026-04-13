@@ -77,6 +77,42 @@ function sanitizeFilename(originalName) {
 async function processUpload(file, folder = 'doctor-documents') {
   const safeName = sanitizeFilename(file.originalname);
 
+  // ── Magic byte validation — verify actual file content matches declared MIME ──
+  // file.mimetype comes from the HTTP Content-Type header (client-controlled).
+  // file-type reads the actual file header bytes — cannot be spoofed.
+  try {
+    const { fileTypeFromBuffer } = await import('file-type');
+    const detected = await fileTypeFromBuffer(file.buffer);
+
+    if (!detected) {
+      // No magic bytes detected — could be a text file (plain text PDFs are rare but valid)
+      // Only block if the declared MIME is a binary format we expect to have magic bytes
+      const binaryMimes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+      if (binaryMimes.has(file.mimetype.toLowerCase())) {
+        logger.warn(`UPLOAD_MAGIC_BYTE_FAIL no_signature mime=${file.mimetype} filename=${file.originalname}`);
+        throw new Error('File content does not match declared type. Upload rejected.');
+      }
+    } else {
+      // Verify detected type matches declared MIME
+      const declaredMime = file.mimetype.toLowerCase();
+      const detectedMime = detected.mime.toLowerCase();
+
+      // Allow jpeg/jpg aliases
+      const normalize = (m) => m === 'image/jpg' ? 'image/jpeg' : m;
+      if (normalize(detectedMime) !== normalize(declaredMime)) {
+        logger.warn(`UPLOAD_MAGIC_BYTE_MISMATCH declared=${declaredMime} detected=${detectedMime} filename=${file.originalname}`);
+        throw new Error(`File content mismatch: declared ${declaredMime} but detected ${detectedMime}. Upload rejected.`);
+      }
+    }
+  } catch (err) {
+    // Re-throw validation errors; ignore import errors (file-type not available)
+    if (err.message.includes('mismatch') || err.message.includes('does not match')) {
+      throw err;
+    }
+    // file-type import failed — log warning and continue (don't block upload)
+    logger.warn('UPLOAD_MAGIC_BYTE_SKIP: file-type check unavailable: ' + err.message);
+  }
+
   // If Cloudinary is configured, upload there
   if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY) {
     try {

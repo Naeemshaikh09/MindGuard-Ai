@@ -375,6 +375,14 @@ async function getDoctorCompleteness(req, res) {
     const doctor = await Doctor.findById(req.params.id);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
+    // Ownership check — only the doctor themselves (or admin) can view completeness
+    // Prevents enumeration of which fields other doctors are missing
+    const isOwner = req.user?.linkedDoctorId?.toString() === doctor._id.toString();
+    const isAdmin = ['admin', 'super_admin', 'verification_admin', 'developer_ops', 'developer'].includes(req.user?.role);
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+
     const checks = [
       { field: 'name', label: 'Full name', done: !!doctor.name },
       { field: 'photo', label: 'Profile photo', done: !!doctor.photo },
