@@ -364,4 +364,110 @@ module.exports = {
   getEmotionDistribution,
   getAssessmentTrends,
   getWellnessTrend,
+  getAdminPlatformAnalytics,
 };
+
+// ─── GET /api/admin/analytics — platform-wide analytics (admin only) ─────────
+// Aggregates platform health metrics for the admin console overview.
+// Scoped to admin role — never returns individual user data.
+async function getAdminPlatformAnalytics(req, res) {
+  try {
+    const Booking = require('../models/Booking');
+    const Doctor = require('../models/Doctor');
+    const Subscription = require('../models/Subscription');
+
+    const now = new Date();
+    const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    const [
+      // User metrics
+      totalUsers,
+      newUsersToday,
+      newUsersLast7Days,
+      activeUsersLast7Days,
+      highRiskUsers,
+      // Engagement
+      totalChatMessages,
+      chatMessagesLast7Days,
+      totalJournalEntries,
+      totalMoodLogs,
+      moodLogsLast7Days,
+      // Assessments
+      totalAssessments,
+      assessmentsLast7Days,
+      // Bookings
+      totalBookings,
+      completedBookings,
+      bookingsLast7Days,
+      // Doctors
+      totalDoctors,
+      verifiedDoctors,
+      pendingDoctors,
+      // Subscriptions
+      paidSubscriptions,
+      // Crisis
+      crisisAlertsLast7Days,
+    ] = await Promise.all([
+      User.countDocuments({ role: 'patient' }),
+      User.countDocuments({ createdAt: { $gte: startOfToday } }),
+      User.countDocuments({ createdAt: { $gte: last7Days } }),
+      User.countDocuments({ lastActiveAt: { $gte: last7Days } }),
+      User.countDocuments({ currentRiskLevel: { $in: ['high', 'critical'] } }),
+      ChatMessage.countDocuments({ role: 'user' }),
+      ChatMessage.countDocuments({ role: 'user', createdAt: { $gte: last7Days } }),
+      JournalEntry.countDocuments(),
+      MoodLog.countDocuments(),
+      MoodLog.countDocuments({ createdAt: { $gte: last7Days } }),
+      Assessment.countDocuments(),
+      Assessment.countDocuments({ createdAt: { $gte: last7Days } }),
+      Booking.countDocuments(),
+      Booking.countDocuments({ status: 'completed' }),
+      Booking.countDocuments({ createdAt: { $gte: last7Days } }),
+      Doctor.countDocuments(),
+      Doctor.countDocuments({ isVerified: true }),
+      Doctor.countDocuments({ verificationStatus: 'pending' }),
+      Subscription.countDocuments({ plan: { $ne: 'free' }, status: 'active' }),
+      ChatMessage.countDocuments({ crisisFlag: true, createdAt: { $gte: last7Days } }),
+    ]);
+
+    // Daily signups for the last 7 days (for sparkline chart)
+    const dailySignups = await User.aggregate([
+      { $match: { createdAt: { $gte: last7Days } } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]);
+
+    // Risk distribution
+    const riskDistribution = await User.aggregate([
+      { $match: { role: 'patient' } },
+      { $group: { _id: '$currentRiskLevel', count: { $sum: 1 } } },
+    ]);
+
+    // Revenue last 30 days
+    const revenueAgg = await Booking.aggregate([
+      { $match: { status: 'completed', paymentStatus: 'paid', createdAt: { $gte: last30Days } } },
+      { $group: { _id: null, gross: { $sum: '$amount' }, count: { $sum: 1 } } },
+    ]);
+    const grossLast30Days = revenueAgg[0]?.gross || 0;
+
+    return res.json({
+      success: true,
+      data: {
+        users: { total: totalUsers, newToday: newUsersToday, newLast7Days: newUsersLast7Days, activeLast7Days: activeUsersLast7Days, highRisk: highRiskUsers },
+        engagement: { totalChats: totalChatMessages, chatsLast7Days: chatMessagesLast7Days, totalJournals: totalJournalEntries, totalMoodLogs, moodLogsLast7Days, totalAssessments, assessmentsLast7Days },
+        bookings: { total: totalBookings, completed: completedBookings, last7Days: bookingsLast7Days },
+        doctors: { total: totalDoctors, verified: verifiedDoctors, pending: pendingDoctors },
+        subscriptions: { paid: paidSubscriptions },
+        safety: { crisisAlertsLast7Days },
+        revenue: { grossLast30Days, commissionLast30Days: Math.round(grossLast30Days * 0.2) },
+        charts: { dailySignups, riskDistribution },
+        generatedAt: now.toISOString(),
+      },
+    });
+  } catch (err) {
+    logger.error('Admin platform analytics error: ' + err.message);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}

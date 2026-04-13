@@ -256,6 +256,14 @@ router.get('/bookings', protect, require2FA, requireAdminRole(['support_admin', 
   }
 });
 
+// ─── GET /api/admin/analytics ────────────────────────────────────────────────
+// Platform-wide analytics for admin console overview dashboard.
+// Returns aggregated metrics — never individual user data.
+router.get('/analytics', protect, require2FA, requireAdminRole(['support_admin', 'developer_ops', 'super_admin']), async (req, res) => {
+  const { getAdminPlatformAnalytics } = require('../controllers/analyticsController');
+  return getAdminPlatformAnalytics(req, res);
+});
+
 // ─── GET /api/admin/worker-status ────────────────────────────────────────────
 // Returns last-run timestamp, status, duration, and lock state for each background job.
 // Also returns global worker heartbeat age and summary counts.

@@ -217,12 +217,17 @@ userSchema.methods.updateStreak = function () {
 };
 
 // Performance indexes
-userSchema.index({ lastActiveAt: -1 });                          // admin: activeToday query
-userSchema.index({ currentRiskLevel: 1 });                       // admin: highRiskUsers query
-userSchema.index({ 'settings.notifications': 1 });               // cron: AI check-in, weekly report
-userSchema.index({ onboardingComplete: 1 });                     // cron: follow-up reminder
-userSchema.index({ role: 1 });                                   // admin check, doctor lookup
-userSchema.index({ linkedDoctorId: 1 }, { sparse: true });       // doctor auth lookup
-userSchema.index({ createdAt: -1 });                             // admin: weeklySignups aggregate
+userSchema.index({ lastActiveAt: -1 });
+userSchema.index({ currentRiskLevel: 1 });
+userSchema.index({ 'settings.notifications': 1 });
+userSchema.index({ onboardingComplete: 1 });
+userSchema.index({ role: 1 });
+userSchema.index({ linkedDoctorId: 1 }, { sparse: true });
+userSchema.index({ createdAt: -1 });
+// Uniqueness indexes — sparse so null values don't conflict
+// (multiple users can have no email/phone, but two users can't share the same one)
+userSchema.index({ email: 1 }, { unique: true, sparse: true });
+userSchema.index({ phone: 1 }, { unique: true, sparse: true });
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('User', userSchema);

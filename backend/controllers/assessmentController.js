@@ -131,6 +131,16 @@ const submitAssessment = async (req, res, next) => {
       });
     }
 
+    // Validate questionIndex is within the valid range for the assessment type
+    const maxIndex = type === 'PHQ9' ? 8 : 6; // 0-based: PHQ9 has 9 questions (0-8), GAD7 has 7 (0-6)
+    const outOfRange = answers.some(a => a.questionIndex < 0 || a.questionIndex > maxIndex);
+    if (outOfRange) {
+      return res.status(400).json({
+        success: false,
+        message: `questionIndex must be between 0 and ${maxIndex} for ${type}`,
+      });
+    }
+
     let result;
     if (type === 'PHQ9') {
       result = scorePHQ9(answers);

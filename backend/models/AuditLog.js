@@ -41,6 +41,11 @@ auditLogSchema.index({ affectedResourceType: 1, createdAt: -1 });
 auditLogSchema.index({ severity: 1, createdAt: -1 });
 auditLogSchema.index({ environment: 1, createdAt: -1 });
 
+// TTL index — auto-delete audit logs older than 90 days (7,776,000 seconds)
+// Spec: DPDP Act 2023 — retain for compliance period, then auto-purge
+// Override: set retainUntil field to a future date to keep specific logs longer
+auditLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7776000 });
+
 // Append-only enforcement — block updates and deletes at model level
 // Spec: admin-console/design.md — Property 12
 auditLogSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany', 'deleteOne', 'deleteMany', 'findOneAndDelete'], function () {

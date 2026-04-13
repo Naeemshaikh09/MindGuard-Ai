@@ -2,8 +2,23 @@ const logger = require('../utils/logger');
 const JournalEntry = require('../models/JournalEntry');
 const User = require('../models/User');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { decrypt } = require('../utils/encrypt');
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+
+// Decrypt a journal entry's content in-place (handles legacy plaintext gracefully)
+function decryptEntry(entry) {
+  if (!entry) return entry;
+  const obj = entry.toObject ? entry.toObject() : { ...entry };
+  if (obj.contentEncrypted && obj.content) {
+    obj.content = decrypt(obj.content) || '[content unavailable]';
+  }
+  return obj;
+}
+
+function decryptEntries(entries) {
+  return entries.map(decryptEntry);
+}
 
 async function analyzeJournalWithAI(content) {
   try {
@@ -74,43 +89,36 @@ const createEntry = async (req, res) => {
     const userId = req.user._id;
 
     if (!content || content.trim().length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Journal content is required',
-      });
+      return res.status(400).json({ success: false, message: 'Journal content is required' });
     }
 
+    // AI analysis runs on plaintext BEFORE encryption (pre-save hook encrypts)
     const aiAnalysis = await analyzeJournalWithAI(content);
 
     const entry = await JournalEntry.create({
       userId,
       title: title || `Journal - ${new Date().toLocaleDateString()}`,
-      content,
+      content, // pre-save hook will encrypt this
       mood: mood || 'neutral',
       aiAnalysis,
     });
 
     let newBadge = null;
     const journalCount = await JournalEntry.countDocuments({ userId });
-
     if (journalCount === 1 && !req.user.badges.includes('storyteller')) {
-      await User.findByIdAndUpdate(userId, {
-        $push: { badges: 'storyteller' },
-      });
+      await User.findByIdAndUpdate(userId, { $push: { badges: 'storyteller' } });
       newBadge = 'storyteller';
     }
 
+    // Return decrypted entry to client
     return res.status(201).json({
       success: true,
       message: 'Journal entry saved! 📝',
-      data: { entry, newBadge },
+      data: { entry: decryptEntry(entry), newBadge },
     });
   } catch (error) {
     logger.error('CREATE JOURNAL ERROR:', error);
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -120,21 +128,24 @@ const getAllEntries = async (req, res) => {
     const { search } = req.query;
     const filter = { userId: req.user._id };
 
+    // For encrypted entries, title-only search works via index.
+    // Content search requires in-memory filtering after decryption.
     if (search?.trim()) {
-      filter.$or = [
-        { title: { $regex: search.trim(), $options: 'i' } },
-        { content: { $regex: search.trim(), $options: 'i' } },
-      ];
+      filter.title = { $regex: search.trim(), $options: 'i' };
     }
 
-    const entries = await JournalEntry.find(filter)
-      .sort('-createdAt')
-      .limit(50);
+    const entries = await JournalEntry.find(filter).sort('-createdAt').limit(50);
+    const decrypted = decryptEntries(entries);
 
-    return res.json({
-      success: true,
-      data: { entries, totalCount: entries.length },
-    });
+    // If search includes content match, filter in-memory after decryption
+    const result = search?.trim()
+      ? decrypted.filter(e =>
+          e.title?.toLowerCase().includes(search.toLowerCase()) ||
+          e.content?.toLowerCase().includes(search.toLowerCase())
+        )
+      : decrypted;
+
+    return res.json({ success: true, data: { entries: result, totalCount: result.length } });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -143,28 +154,12 @@ const getAllEntries = async (req, res) => {
 // @route   GET /api/journal/:id
 const getEntry = async (req, res) => {
   try {
-    const entry = await JournalEntry.findOne({
-      _id: req.params.id,
-      userId: req.user._id,
-    });
-
-    if (!entry) {
-      return res.status(404).json({
-        success: false,
-        message: 'Journal entry not found',
-      });
-    }
-
-    return res.json({
-      success: true,
-      data: { entry },
-    });
+    const entry = await JournalEntry.findOne({ _id: req.params.id, userId: req.user._id });
+    if (!entry) return res.status(404).json({ success: false, message: 'Journal entry not found' });
+    return res.json({ success: true, data: { entry: decryptEntry(entry) } });
   } catch (error) {
     logger.error('GET JOURNAL ERROR:', error);
-    return res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -203,15 +198,19 @@ const searchEntries = async (req, res) => {
     if (!q || q.trim().length < 2) {
       return res.status(400).json({ success: false, message: 'Search query must be at least 2 characters' });
     }
-    const entries = await JournalEntry.find({
-      userId: req.user._id,
-      $or: [
-        { title: { $regex: q, $options: 'i' } },
-        { content: { $regex: q, $options: 'i' } },
-      ],
-    }).sort('-createdAt').limit(20);
+    // Fetch all user entries (limited to 100) and search after decryption
+    // This is necessary because content is encrypted and can't be regex-searched in DB
+    const entries = await JournalEntry.find({ userId: req.user._id })
+      .sort('-createdAt').limit(100).lean();
 
-    return res.json({ success: true, data: { entries, query: q, count: entries.length } });
+    const decrypted = decryptEntries(entries);
+    const lower = q.toLowerCase();
+    const matched = decrypted.filter(e =>
+      e.title?.toLowerCase().includes(lower) ||
+      e.content?.toLowerCase().includes(lower)
+    ).slice(0, 20);
+
+    return res.json({ success: true, data: { entries: matched, query: q, count: matched.length } });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
