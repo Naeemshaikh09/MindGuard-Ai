@@ -3,7 +3,7 @@
 // Spec: admin-console/requirements.md — Requirement 10
 import { useEffect, useState, useCallback } from "react";
 import api from "@/lib/api";
-import { Server, RefreshCw, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { Server, RefreshCw } from "lucide-react";
 import MetricTile from "../components/MetricTile";
 import SkeletonPanel from "../components/SkeletonPanel";
 import ErrorPanel from "../components/ErrorPanel";

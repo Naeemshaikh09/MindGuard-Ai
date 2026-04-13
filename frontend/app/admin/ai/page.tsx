@@ -33,9 +33,9 @@ export default function AIOperationsPage() {
       const overview = statsRes.data.data.overview;
       setStats({
         totalMessages24h: overview.totalChats,
-        crisisFlags24h: overview.crisisFlagsLast7Days,
+        crisisFlags24h: overview.crisisFlagsLast7Days,  // best available — 7d window
         crisisFlags7d: overview.crisisFlagsLast7Days,
-        crisisFlags30d: overview.crisisMessages,
+        crisisFlags30d: overview.crisisMessages,        // all-time total
         recentCrisisFlags: crisisRes.data.data.alerts || [],
       });
       setError("");
@@ -67,7 +67,7 @@ export default function AIOperationsPage() {
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricTile label="Total AI Messages" value={stats.totalMessages24h ?? 0} icon={<Bot className="h-4 w-4" />} colorClass="bg-violet-50 text-violet-600" />
-            <MetricTile label="Crisis Flags (24h)" value={stats.crisisFlags24h ?? 0} icon={<ShieldAlert className="h-4 w-4" />} colorClass="bg-red-50 text-red-600" />
+            <MetricTile label="Crisis Flags (7d)" value={stats.crisisFlags24h ?? 0} icon={<ShieldAlert className="h-4 w-4" />} colorClass="bg-red-50 text-red-600" />
             <MetricTile label="Crisis Flags (7d)" value={stats.crisisFlags7d ?? 0} colorClass="bg-orange-50 text-orange-600" />
             <MetricTile label="Crisis Flags (All Time)" value={stats.crisisFlags30d ?? 0} colorClass="bg-slate-50 text-slate-600" />
           </div>
