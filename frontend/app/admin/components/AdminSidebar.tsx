@@ -11,15 +11,15 @@ import {
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, roles: ["*"] },
-  { href: "/admin/doctors", label: "Doctor Verification", icon: Stethoscope, roles: ["super_admin", "verification_admin"] },
-  { href: "/admin/users", label: "User Management", icon: Users, roles: ["super_admin", "support_admin"] },
-  { href: "/admin/bookings", label: "Bookings & Sessions", icon: CalendarDays, roles: ["super_admin", "support_admin", "finance_admin"] },
-  { href: "/admin/moderation", label: "Moderation", icon: MessageSquareWarning, roles: ["super_admin", "moderation_admin"] },
+  { href: "/admin/doctors", label: "Doctor Verification", icon: Stethoscope, roles: ["super_admin", "verification_admin", "developer_ops"] },
+  { href: "/admin/users", label: "User Management", icon: Users, roles: ["super_admin", "support_admin", "developer_ops"] },
+  { href: "/admin/bookings", label: "Bookings & Sessions", icon: CalendarDays, roles: ["super_admin", "support_admin", "finance_admin", "developer_ops"] },
+  { href: "/admin/moderation", label: "Moderation", icon: MessageSquareWarning, roles: ["super_admin", "moderation_admin", "developer_ops"] },
   { href: "/admin/ai", label: "AI Operations", icon: Bot, roles: ["super_admin", "developer_ops"] },
   { href: "/admin/notifications", label: "Notifications", icon: Bell, roles: ["super_admin", "support_admin", "developer_ops"] },
-  { href: "/admin/finance", label: "Revenue & Finance", icon: DollarSign, roles: ["super_admin", "finance_admin"] },
+  { href: "/admin/finance", label: "Revenue & Finance", icon: DollarSign, roles: ["super_admin", "finance_admin", "developer_ops"] },
   { href: "/admin/system", label: "System Health", icon: Server, roles: ["super_admin", "developer_ops"] },
-  { href: "/admin/audit", label: "Audit Logs", icon: ScrollText, roles: ["super_admin"] },
+  { href: "/admin/audit", label: "Audit Logs", icon: ScrollText, roles: ["super_admin", "developer_ops"] },
 ];
 
 export default function AdminSidebar() {
