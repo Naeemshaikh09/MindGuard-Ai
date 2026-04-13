@@ -47,18 +47,30 @@ const applyCoupon = async (req, res) => {
   try {
     const { code } = req.body;
     if (!code) return res.status(400).json({ success: false, message: 'Coupon code required' });
-    const coupon = await Coupon.findOne({ code: code.toUpperCase().trim(), isActive: true });
-    if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
 
-    // Re-validate before applying
-    if (coupon.expiresAt && new Date() > coupon.expiresAt) {
-      return res.status(400).json({ success: false, message: 'This coupon has expired' });
-    }
-    if (coupon.usedCount >= coupon.maxUses) {
+    // Atomic check-and-increment — prevents TOCTOU race condition
+    // Only increments if usedCount < maxUses (condition evaluated atomically in MongoDB)
+    const coupon = await Coupon.findOneAndUpdate(
+      {
+        code: code.toUpperCase().trim(),
+        isActive: true,
+        $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+        $expr: { $lt: ['$usedCount', '$maxUses'] },
+      },
+      { $inc: { usedCount: 1 } },
+      { returnDocument: 'after' }
+    );
+
+    if (!coupon) {
+      // Distinguish between not found and limit reached for better UX
+      const exists = await Coupon.findOne({ code: code.toUpperCase().trim(), isActive: true });
+      if (!exists) return res.status(404).json({ success: false, message: 'Coupon not found' });
+      if (exists.expiresAt && new Date() > exists.expiresAt) {
+        return res.status(400).json({ success: false, message: 'This coupon has expired' });
+      }
       return res.status(400).json({ success: false, message: 'This coupon has reached its usage limit' });
     }
 
-    await Coupon.findByIdAndUpdate(coupon._id, { $inc: { usedCount: 1 } });
     return res.json({ success: true, message: 'Coupon applied!' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -68,7 +80,16 @@ const applyCoupon = async (req, res) => {
 // ─── Admin: POST /api/coupons/create ─────────────────────────────────────────
 const createCoupon = async (req, res) => {
   try {
-    const coupon = await Coupon.create(req.body);
+    // Admin-only check
+    const ADMIN_ROLES = new Set(['admin', 'super_admin', 'finance_admin', 'developer_ops', 'developer']);
+    if (!ADMIN_ROLES.has(req.user?.role) && req.user?.displayName !== process.env.ADMIN_USERNAME) {
+      return res.status(403).json({ success: false, message: 'Admin access required' });
+    }
+    const { code, discountType, discountValue, maxUses, expiresAt, description, minAmount, applicableTo } = req.body;
+    if (!code || !discountType || discountValue === undefined || !maxUses) {
+      return res.status(400).json({ success: false, message: 'code, discountType, discountValue, and maxUses are required' });
+    }
+    const coupon = await Coupon.create({ code: code.toUpperCase().trim(), discountType, discountValue, maxUses, expiresAt, description, minAmount, applicableTo });
     return res.status(201).json({ success: true, data: { coupon } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -78,6 +99,10 @@ const createCoupon = async (req, res) => {
 // ─── Admin: GET /api/coupons ──────────────────────────────────────────────────
 const getCoupons = async (req, res) => {
   try {
+    const ADMIN_ROLES = new Set(['admin', 'super_admin', 'finance_admin', 'developer_ops', 'developer']);
+    if (!ADMIN_ROLES.has(req.user?.role) && req.user?.displayName !== process.env.ADMIN_USERNAME) {
+      return res.status(403).json({ success: false, message: 'Admin access required' });
+    }
     const coupons = await Coupon.find().sort('-createdAt').limit(50);
     return res.json({ success: true, data: { coupons } });
   } catch (err) {
@@ -88,6 +113,10 @@ const getCoupons = async (req, res) => {
 // ─── Admin: PUT /api/coupons/:id ──────────────────────────────────────────────
 const updateCoupon = async (req, res) => {
   try {
+    const ADMIN_ROLES = new Set(['admin', 'super_admin', 'finance_admin', 'developer_ops', 'developer']);
+    if (!ADMIN_ROLES.has(req.user?.role) && req.user?.displayName !== process.env.ADMIN_USERNAME) {
+      return res.status(403).json({ success: false, message: 'Admin access required' });
+    }
     if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({ success: false, message: 'Invalid coupon ID' });
     }

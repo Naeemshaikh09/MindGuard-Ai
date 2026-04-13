@@ -23,8 +23,13 @@ const getMySub = async (req, res) => {
 const upgradePlan = async (req, res) => {
   try {
     const { plan, billingCycle = 'monthly', paymentMethod = 'mock' } = req.body;
-    if (!['plus', 'care'].includes(plan)) {
-      return res.status(400).json({ success: false, message: 'Invalid plan' });
+
+    // Validate plan is in the known config — prevents arbitrary plan injection
+    if (!Object.prototype.hasOwnProperty.call(PLAN_CONFIG, plan) || plan === 'free') {
+      return res.status(400).json({ success: false, message: 'Invalid plan. Choose: plus or care' });
+    }
+    if (!['monthly', 'annual'].includes(billingCycle)) {
+      return res.status(400).json({ success: false, message: 'Invalid billingCycle. Choose: monthly or annual' });
     }
 
     const config = PLAN_CONFIG[plan];

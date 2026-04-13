@@ -52,15 +52,28 @@ const completeDay = async (req, res) => {
     const { programId, dayNumber, notes } = req.body;
     const userId = req.user._id;
 
+    if (!programId || dayNumber === undefined) {
+      return res.status(400).json({ success: false, message: 'programId and dayNumber are required' });
+    }
+
     const progress = await UserProgramProgress.findOne({ userId, programId, status: 'active' });
     if (!progress) return res.status(404).json({ success: false, message: 'Active program not found' });
 
     const program = await RecoveryProgram.findById(programId);
     if (!program) return res.status(404).json({ success: false, message: 'Program not found' });
 
+    // Validate dayNumber is within program bounds
+    const dayNum = Number(dayNumber);
+    if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > program.durationDays) {
+      return res.status(400).json({
+        success: false,
+        message: `dayNumber must be between 1 and ${program.durationDays}`,
+      });
+    }
+
     // Mark day complete
-    if (!progress.completedDays.includes(dayNumber)) {
-      progress.completedDays.push(dayNumber);
+    if (!progress.completedDays.includes(dayNum)) {
+      progress.completedDays.push(dayNum);
     }
     if (notes) progress.notes = notes;
 
@@ -82,7 +95,7 @@ const completeDay = async (req, res) => {
 
     return res.json({
       success: true,
-      message: progress.status === 'completed' ? 'Program completed! 🎉' : `Day ${dayNumber} complete!`,
+      message: progress.status === 'completed' ? 'Program completed! 🎉' : `Day ${dayNum} complete!`,
       data: { progress },
     });
   } catch (err) {

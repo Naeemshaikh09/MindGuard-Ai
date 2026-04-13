@@ -15,6 +15,33 @@ const forumPostLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
+// Like: 10 per minute per user (toggle-based, but prevent rapid spam)
+const forumLikeLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  message: { success: false, message: 'Too many like actions. Please slow down.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
+// Comment: 5 per minute per user
+const forumCommentLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 5,
+  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  message: { success: false, message: 'Too many comments. Please slow down.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
+// Report: 3 per 15 minutes per user (prevent report spam)
+const forumReportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  message: { success: false, message: 'Too many reports. Please wait 15 minutes.' },
+  standardHeaders: true, legacyHeaders: false,
+});
+
 router.get('/ping', (req, res) => {
   res.json({ success: true, message: 'Forum route working' });
 });
@@ -22,9 +49,9 @@ router.get('/ping', (req, res) => {
 router.post('/create', protect, forumPostLimiter, forumController.createPost);
 router.get('/posts', protect, forumController.getPosts);
 router.get('/search', protect, forumController.searchPosts);
-router.post('/like/:postId', protect, forumController.likePost);
-router.post('/comment/:postId', protect, forumController.addComment);
-router.post('/report/:postId', protect, forumController.reportPost);
+router.post('/like/:postId', protect, forumLikeLimiter, forumController.likePost);
+router.post('/comment/:postId', protect, forumCommentLimiter, forumController.addComment);
+router.post('/report/:postId', protect, forumReportLimiter, forumController.reportPost);
 
 // v2 arch: author can see their own auto_hidden posts (under review)
 router.get('/my-posts', protect, async (req, res) => {

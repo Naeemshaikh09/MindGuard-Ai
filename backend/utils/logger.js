@@ -36,10 +36,24 @@ const logger = winston.createLogger({
   ],
 });
 
-// In production, also write to files
+// In production, also write to files with daily rotation
 if (process.env.NODE_ENV === 'production') {
-  logger.add(new winston.transports.File({ filename: 'logs/error.log', level: 'error' }));
-  logger.add(new winston.transports.File({ filename: 'logs/combined.log' }));
+  const DailyRotateFile = require('winston-daily-rotate-file');
+  logger.add(new DailyRotateFile({
+    filename: 'logs/error-%DATE%.log',
+    datePattern: 'YYYY-MM-DD',
+    level: 'error',
+    maxSize: '20m',
+    maxFiles: '14d', // keep 14 days of error logs
+    zippedArchive: true,
+  }));
+  logger.add(new DailyRotateFile({
+    filename: 'logs/combined-%DATE%.log',
+    datePattern: 'YYYY-MM-DD',
+    maxSize: '50m',
+    maxFiles: '7d', // keep 7 days of combined logs
+    zippedArchive: true,
+  }));
 }
 
 module.exports = logger;

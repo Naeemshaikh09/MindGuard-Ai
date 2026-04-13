@@ -77,5 +77,8 @@ chatMessageSchema.index({ userId: 1, sessionId: 1, createdAt: 1 });
 // performance-blueprint §6.1: {userId, createdAt, role} for AI check-in distinct query
 chatMessageSchema.index({ userId: 1, createdAt: -1, role: 1 });
 chatMessageSchema.index({ crisisFlag: 1, crisisLevel: 1, createdAt: -1 });
+// TTL index — auto-delete messages when retentionExpiresAt is reached (2 years)
+// expireAfterSeconds: 0 means delete exactly at the retentionExpiresAt timestamp
+chatMessageSchema.index({ retentionExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = mongoose.model('ChatMessage', chatMessageSchema);
