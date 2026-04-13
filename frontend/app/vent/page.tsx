@@ -105,6 +105,7 @@ export default function VentPage() {
                 <Textarea value={input} onChange={e => setInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder={t("vent.placeholder")} disabled={loading} rows={2}
+                  maxLength={2000}
                   className="flex-1 resize-none rounded-xl border-rose-200 bg-rose-50/50 text-sm focus:bg-white focus-visible:ring-rose-300" />
                 <Button onClick={handleSend} disabled={loading || !input.trim()} size="icon"
                   className="h-10 w-10 shrink-0 rounded-xl bg-rose-500 hover:bg-rose-600 border-0">

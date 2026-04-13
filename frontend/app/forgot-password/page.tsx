@@ -85,7 +85,7 @@ export default function ForgotPasswordPage() {
                 <>
                   <h1 className="mb-1 text-xl text-slate-900" style={{ fontWeight: 800 }}>Enter OTP</h1>
                   <p className="mb-4 text-sm text-slate-500">Check your email at <strong>{email}</strong></p>
-                  {devOTP && (
+                  {devOTP && process.env.NODE_ENV !== "production" && (
                     <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
                       <p className="text-xs text-amber-700" style={{ fontWeight: 600 }}>Dev Mode — Email not configured</p>
                       <p className="mt-1 text-lg text-amber-900 tracking-widest" style={{ fontWeight: 900 }}>{devOTP}</p>

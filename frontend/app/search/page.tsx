@@ -96,6 +96,7 @@ function SearchContent() {
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Search journals, forum posts, therapists..."
                 autoFocus
+                maxLength={100}
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none focus:border-primary shadow-sm transition-colors"
               />
             </form>

@@ -90,8 +90,9 @@ export default function OnboardingPage() {
     setCustomPhoto(null);
   };
 
-  // The avatar value sent to backend — either custom photo URL or dicebear URL
-  const avatarValue = customPhoto || selectedAvatar.src;
+  // The avatar value sent to backend — use dicebear URL (never send data: URIs to backend)
+  // Custom photo is only used for local preview; the actual avatar stored is the dicebear URL
+  const avatarValue = selectedAvatar.src;
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -303,6 +304,8 @@ export default function OnboardingPage() {
                       onChange={e => {
                         const file = e.target.files?.[0];
                         if (!file) return;
+                        // Validate it's actually an image by MIME type
+                        if (!file.type.startsWith("image/")) { setError("Only image files are allowed."); return; }
                         if (file.size > 3 * 1024 * 1024) { setError("Photo must be under 3MB"); return; }
                         const reader = new FileReader();
                         reader.onload = ev => setCustomPhoto(ev.target?.result as string);
@@ -338,6 +341,7 @@ export default function OnboardingPage() {
                 </label>
                 <Input value={displayName} onChange={e => setDisplayName(e.target.value)}
                   placeholder="e.g. calm_butterfly"
+                  maxLength={30}
                   className="h-12 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
               </div>
               <div>
