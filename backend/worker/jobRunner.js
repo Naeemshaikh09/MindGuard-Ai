@@ -39,6 +39,21 @@ async function writeHeartbeat(jobName, status, durationMs = null, error = null) 
   } catch { /* heartbeat failure must never affect job execution */ }
 }
 
+// Push admin alert when a job fails permanently (non-blocking)
+function alertJobFailure(jobName, errorMessage) {
+  try {
+    const { pushAdminAlert } = require('../utils/adminAlertStream');
+    pushAdminAlert({
+      type: 'worker_job_failed',
+      title: `Worker job failed: ${jobName}`,
+      message: errorMessage,
+      severity: 'error',
+      resourceType: 'worker_job',
+      resourceId: jobName,
+    });
+  } catch { /* adminAlertStream may not be available in all contexts */ }
+}
+
 /**
  * Acquires a Redis-backed distributed lock for a job.
  * Returns true if lock was acquired, false if another instance is already running.
@@ -107,6 +122,8 @@ async function runJob(jobName, fn, opts = {}) {
           const durationMs = Date.now() - startTime;
           logger.error('Job failed permanently', { job: jobName, attempt, durationMs, error: err.message });
           await writeHeartbeat(jobName, 'failed', durationMs, err.message);
+          // Push real-time alert to admin SSE stream
+          alertJobFailure(jobName, err.message);
         } else {
           logger.warn('Job failed, retrying', { job: jobName, attempt, error: err.message });
           await new Promise(r => setTimeout(r, retryDelayMs));

@@ -2,26 +2,78 @@
 // Detects and blocks: DDoS patterns, path traversal, suspicious user agents, scanner tools
 const logger = require('../utils/logger');
 
-// Track request counts per IP (in-memory, use Redis in production)
+// In-memory fallback counters (used when Redis is unavailable)
 const ipRequestCounts = new Map();
-const DDOS_WINDOW_MS = 60 * 1000; // 1 minute
-const DDOS_MAX_REQUESTS = 500; // 500 req/min per IP = DDoS threshold
+const ipRegistrationCounts = new Map();
+const DDOS_WINDOW_MS = 60 * 1000;
+const DDOS_MAX_REQUESTS = 500;
+const REG_WINDOW_MS = 60 * 60 * 1000;
+const REG_MAX_PER_IP = 5;
 
-// Suspicious patterns to block
+// Lazy-load Redis — WAF must not crash if Redis is unavailable
+let _redis = null;
+let _redisLoaded = false;
+function getRedis() {
+  if (!_redisLoaded) {
+    try { _redis = require('../utils/redisClient'); } catch { _redis = null; }
+    _redisLoaded = true;
+  }
+  return _redis;
+}
+
+// Redis-backed DDoS counter — falls back to in-memory Map
+async function checkDDoS(ip) {
+  try {
+    const redis = getRedis();
+    if (redis && process.env.REDIS_URL) {
+      const key = `waf:ddos:${ip}`;
+      const count = await redis.incr(key);
+      if (count === 1) await redis.expire(key, 60); // 1-minute window
+      return count;
+    }
+  } catch { /* fall through to in-memory */ }
+  // In-memory fallback
+  const now = Date.now();
+  const d = ipRequestCounts.get(ip) || { count: 0, windowStart: now };
+  if (now - d.windowStart > DDOS_WINDOW_MS) { d.count = 1; d.windowStart = now; }
+  else d.count++;
+  ipRequestCounts.set(ip, d);
+  return d.count;
+}
+
+// Redis-backed registration velocity counter
+async function checkRegistrationVelocity(ip) {
+  try {
+    const redis = getRedis();
+    if (redis && process.env.REDIS_URL) {
+      const key = `waf:reg:${ip}`;
+      const count = await redis.incr(key);
+      if (count === 1) await redis.expire(key, 3600); // 1-hour window
+      return count;
+    }
+  } catch { /* fall through */ }
+  const now = Date.now();
+  const d = ipRegistrationCounts.get(ip) || { count: 0, windowStart: now };
+  if (now - d.windowStart > REG_WINDOW_MS) { d.count = 1; d.windowStart = now; }
+  else d.count++;
+  ipRegistrationCounts.set(ip, d);
+  return d.count;
+}
+
 const BLOCKED_PATHS = [
-  /\.\.\//,           // path traversal
-  /\/etc\/passwd/,    // Linux file access
-  /\/proc\//,         // Linux proc
-  /\.env$/,           // env file access
-  /wp-admin/,         // WordPress scanner
-  /phpMyAdmin/i,      // phpMyAdmin scanner
-  /\.php$/,           // PHP file access (not a PHP app)
-  /\/admin\/config/,  // config access
-  /eval\(/i,          // eval injection
-  /base64_decode/i,   // base64 injection
-  /UNION.*SELECT/i,   // SQL injection
-  /\bSELECT\b.*\bFROM\b/i, // SQL injection
-  /<script/i,         // XSS in URL
+  /\.\.\//,
+  /\/etc\/passwd/,
+  /\/proc\//,
+  /\.env$/,
+  /wp-admin/,
+  /phpMyAdmin/i,
+  /\.php$/,
+  /\/admin\/config/,
+  /eval\(/i,
+  /base64_decode/i,
+  /UNION.*SELECT/i,
+  /\bSELECT\b.*\bFROM\b/i,
+  /<script/i,
 ];
 
 const BLOCKED_USER_AGENTS = [
@@ -30,98 +82,78 @@ const BLOCKED_USER_AGENTS = [
   /nmap/i,
   /masscan/i,
   /zgrab/i,
-  /python-requests\/[0-1]\./i, // old Python scrapers
-  /curl\/[0-6]\./i,            // old curl versions used by scanners
-  /Go-http-client\/1\.0/i,     // Go scanner
+  /python-requests\/[0-1]\./i,
+  /curl\/[0-6]\./i,
+  /Go-http-client\/1\.0/i,
 ];
 
-// Track registration counts per IP (v2 arch: account velocity check)
-const ipRegistrationCounts = new Map();
-const REG_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const REG_MAX_PER_IP = 5; // v2 spec: 5 per hour per IP (authRoutes also has 5/hr limiter)
-
 // Track payment failure counts per booking — DEPRECATED: now handled via Redis in paymentController.js
-// Kept as empty Map for backward compatibility only; no longer written to
 const paymentFailureCounts = new Map();
 
 function wafMiddleware(req, res, next) {
-  const ip = req.ip || req.connection.remoteAddress || 'unknown';
+  const ip = req.ip || req.connection?.remoteAddress || 'unknown';
   const path = req.path;
   const ua = req.headers['user-agent'] || '';
 
-  // ── Account velocity check — block if >3 registrations from same IP in 1hr ──
+  // ── Account velocity check ──────────────────────────────────────────────────
   if (req.method === 'POST' && path === '/api/auth/register') {
-    const now = Date.now();
-    const regData = ipRegistrationCounts.get(ip) || { count: 0, windowStart: now };
-    if (now - regData.windowStart > REG_WINDOW_MS) {
-      regData.count = 1; regData.windowStart = now;
-    } else {
-      regData.count++;
+    checkRegistrationVelocity(ip).then(count => {
+      if (count > REG_MAX_PER_IP) {
+        logger.warn(`WAF_ACCOUNT_VELOCITY ip=${ip} count=${count}`);
+        return res.status(429).json({ success: false, message: 'Too many accounts created from this IP. Please try again later.' });
+      }
+      continueWaf();
+    }).catch(() => continueWaf());
+    return;
+  }
+
+  continueWaf();
+
+  function continueWaf() {
+    // ── DDoS detection ────────────────────────────────────────────────────────
+    checkDDoS(ip).then(count => {
+      if (count > DDOS_MAX_REQUESTS) {
+        logger.warn(`WAF_DDOS ip=${ip} count=${count} path=${path}`);
+        return res.status(429).json({ success: false, message: 'Too many requests' });
+      }
+      runStaticChecks();
+    }).catch(() => runStaticChecks());
+  }
+
+  function runStaticChecks() {
+    // ── Path traversal & injection ──────────────────────────────────────────
+    const fullUrl = req.originalUrl || path;
+    for (const pattern of BLOCKED_PATHS) {
+      if (pattern.test(fullUrl)) {
+        logger.warn(`WAF_BLOCKED_PATH ip=${ip} path=${fullUrl}`);
+        return res.status(400).json({ success: false, message: 'Invalid request' });
+      }
     }
-    ipRegistrationCounts.set(ip, regData);
-    if (regData.count > REG_MAX_PER_IP) {
-      logger.warn(`WAF_ACCOUNT_VELOCITY ip=${ip} count=${regData.count}`);
-      return res.status(429).json({ success: false, message: 'Too many accounts created from this IP. Please try again later.' });
+    // ── Blocked user agents ─────────────────────────────────────────────────
+    for (const pattern of BLOCKED_USER_AGENTS) {
+      if (pattern.test(ua)) {
+        logger.warn(`WAF_BLOCKED_UA ip=${ip} ua="${ua.slice(0, 80)}"`);
+        return res.status(403).json({ success: false, message: 'Forbidden' });
+      }
     }
-  }
-
-  // ── DDoS detection ──────────────────────────────────────────────────────────
-  const now = Date.now();
-  const ipData = ipRequestCounts.get(ip) || { count: 0, windowStart: now };
-
-  if (now - ipData.windowStart > DDOS_WINDOW_MS) {
-    ipData.count = 1;
-    ipData.windowStart = now;
-  } else {
-    ipData.count++;
-  }
-  ipRequestCounts.set(ip, ipData);
-
-  if (ipData.count > DDOS_MAX_REQUESTS) {
-    logger.warn(`WAF_DDOS ip=${ip} count=${ipData.count} path=${path}`);
-    return res.status(429).json({ success: false, message: 'Too many requests' });
-  }
-
-  // ── Path traversal & injection detection ────────────────────────────────────
-  const fullUrl = req.originalUrl || path;
-  for (const pattern of BLOCKED_PATHS) {
-    if (pattern.test(fullUrl)) {
-      logger.warn(`WAF_BLOCKED_PATH ip=${ip} path=${fullUrl} pattern=${pattern}`);
+    // ── No user agent in production ─────────────────────────────────────────
+    if (process.env.NODE_ENV === 'production' && !ua && req.path.startsWith('/api/')) {
+      logger.warn(`WAF_NO_UA ip=${ip} path=${path}`);
       return res.status(400).json({ success: false, message: 'Invalid request' });
     }
+    next();
   }
-
-  // ── Blocked user agents (scanners, bots) ────────────────────────────────────
-  for (const pattern of BLOCKED_USER_AGENTS) {
-    if (pattern.test(ua)) {
-      logger.warn(`WAF_BLOCKED_UA ip=${ip} ua="${ua.slice(0, 80)}"`);
-      return res.status(403).json({ success: false, message: 'Forbidden' });
-    }
-  }
-
-  // ── Block requests with no user agent in production ─────────────────────────
-  if (process.env.NODE_ENV === 'production' && !ua && req.path.startsWith('/api/')) {
-    logger.warn(`WAF_NO_UA ip=${ip} path=${path}`);
-    return res.status(400).json({ success: false, message: 'Invalid request' });
-  }
-
-  next();
 }
 
-// Cleanup old IP entries every 5 minutes to prevent memory leak
+// Cleanup in-memory fallback maps every 5 minutes
 setInterval(() => {
   const now = Date.now();
   for (const [ip, data] of ipRequestCounts.entries()) {
-    if (now - data.windowStart > DDOS_WINDOW_MS * 2) {
-      ipRequestCounts.delete(ip);
-    }
+    if (now - data.windowStart > DDOS_WINDOW_MS * 2) ipRequestCounts.delete(ip);
   }
   for (const [ip, data] of ipRegistrationCounts.entries()) {
-    if (now - data.windowStart > REG_WINDOW_MS * 2) {
-      ipRegistrationCounts.delete(ip);
-    }
+    if (now - data.windowStart > REG_WINDOW_MS * 2) ipRegistrationCounts.delete(ip);
   }
-  // Cleanup stale payment failure entries — no-op, Map is deprecated (Redis handles this now)
   paymentFailureCounts.clear();
 }, 5 * 60 * 1000);
 

@@ -13,7 +13,7 @@ function getRazorpay() {
 // ─── POST /api/payments/create-order ─────────────────────────────────────────
 const createOrder = async (req, res) => {
   try {
-    const { bookingId, couponCode, discountAmount: clientDiscount = 0 } = req.body;
+    const { bookingId, couponCode } = req.body;
     const booking = await Booking.findOne({ _id: bookingId, userId: req.user._id });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     if (booking.paymentStatus === 'paid') return res.json({ success: true, message: 'Already paid', alreadyPaid: true });
@@ -116,9 +116,15 @@ const verifyPayment = async (req, res) => {
 
     const booking = await Booking.findOne({ _id: bookingId, userId: req.user._id });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (booking.paymentStatus === 'paid') return res.json({ success: true, message: 'Already paid' });
 
     if (!isMock && process.env.RAZORPAY_KEY_SECRET) {
-      // Verify signature
+      // Validate that the order ID matches what we created — prevents cross-booking payment injection
+      if (booking.razorpayOrderId && booking.razorpayOrderId !== razorpay_order_id) {
+        return res.status(400).json({ success: false, message: 'Order ID mismatch. Payment verification failed.' });
+      }
+
+      // Verify HMAC signature
       const body = `${razorpay_order_id}|${razorpay_payment_id}`;
       const expectedSig = crypto
         .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
@@ -130,13 +136,22 @@ const verifyPayment = async (req, res) => {
       }
     }
 
-    // Mark booking as paid and promote draft → upcoming
-    await Booking.findByIdAndUpdate(bookingId, {
-      paymentStatus: 'paid',
-      paymentMethod: isMock ? (method || 'mock') : 'razorpay',
-      paymentId: razorpay_payment_id || `mock_${Date.now()}`,
-      $set: { status: booking.status === 'draft' ? 'upcoming' : booking.status },
-    });
+    // Atomic update — use $set with condition to prevent race condition double-payment
+    const updated = await Booking.findOneAndUpdate(
+      { _id: bookingId, userId: req.user._id, paymentStatus: { $ne: 'paid' } },
+      {
+        paymentStatus: 'paid',
+        paymentMethod: isMock ? (method || 'mock') : 'razorpay',
+        paymentId: razorpay_payment_id || `mock_${Date.now()}`,
+        $set: { status: booking.status === 'draft' ? 'upcoming' : booking.status },
+      },
+      { returnDocument: 'after' }
+    );
+
+    if (!updated) {
+      // Another request already processed this payment
+      return res.json({ success: true, message: 'Payment already processed.' });
+    }
 
     // Update doctor payout ledger
     const Doctor = require('../models/Doctor');

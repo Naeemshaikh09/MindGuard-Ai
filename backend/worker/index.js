@@ -113,6 +113,26 @@ async function startWorker() {
 async function shutdown(signal) {
   logger.info(`Worker received ${signal}, shutting down gracefully...`);
   if (heartbeatTimer) clearInterval(heartbeatTimer);
+
+  // Drain BullMQ queues — wait for in-flight jobs to complete (max 10s)
+  try {
+    const { getEmailQueue, getReportQueue } = require('./queues/index');
+    const emailQ = getEmailQueue();
+    const reportQ = getReportQueue();
+    const drainPromises = [];
+    if (emailQ) drainPromises.push(emailQ.close());
+    if (reportQ) drainPromises.push(reportQ.close());
+    if (drainPromises.length) {
+      await Promise.race([
+        Promise.all(drainPromises),
+        new Promise(r => setTimeout(r, 10000)), // 10s max drain
+      ]);
+      logger.info('BullMQ queues drained');
+    }
+  } catch (err) {
+    logger.warn('Queue drain error: ' + err.message);
+  }
+
   await disconnectDB();
   process.exit(0);
 }

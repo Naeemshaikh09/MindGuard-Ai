@@ -128,14 +128,49 @@ async function sendSessionSummaryEmail(toEmail, { patientName, doctorName, date,
 function storeOTP(key, otp) {
   // Store in Redis with 10-minute TTL (async, fire-and-forget)
   redis.set(`otp:${key.toLowerCase()}`, otp, 'EX', OTP_TTL).catch(() => {});
+  // Reset failed attempt counter when a new OTP is issued
+  redis.del(`otp:fail:${key.toLowerCase()}`).catch(() => {});
 }
 
 async function verifyOTP(key, otp) {
-  const stored = await redis.get(`otp:${key.toLowerCase()}`);
+  const normKey = key.toLowerCase();
+  const stored = await redis.get(`otp:${normKey}`);
   if (!stored) return { valid: false, reason: 'OTP not found or expired' };
-  if (stored !== otp) return { valid: false, reason: 'Invalid OTP. Please check and try again.' };
-  await redis.del(`otp:${key.toLowerCase()}`).catch(() => {});
+
+  // Brute-force protection — lock after 5 failed attempts
+  const failKey = `otp:fail:${normKey}`;
+  const fails = parseInt(await redis.get(failKey) || '0', 10);
+  if (fails >= 5) {
+    return { valid: false, reason: 'Too many incorrect attempts. Request a new OTP.' };
+  }
+
+  if (stored !== otp) {
+    // Increment failure counter (TTL matches OTP TTL so it auto-expires)
+    await redis.incr(failKey).catch(() => {});
+    await redis.expire(failKey, OTP_TTL).catch(() => {});
+    const remaining = 5 - (fails + 1);
+    return { valid: false, reason: `Invalid OTP. ${remaining} attempt(s) remaining.` };
+  }
+
+  // Valid — delete both OTP and failure counter
+  await redis.del(`otp:${normKey}`).catch(() => {});
+  await redis.del(failKey).catch(() => {});
   return { valid: true };
+}
+
+// Rate-limit OTP send requests — max 3 per identifier per 15 minutes
+async function checkOTPRateLimit(identifier) {
+  const key = `otp:rate:${identifier.toLowerCase()}`;
+  try {
+    const count = await redis.incr(key);
+    if (count === 1) await redis.expire(key, 15 * 60); // 15-minute window
+    if (count > 3) {
+      const ttl = await redis.ttl(key);
+      const minutesLeft = Math.ceil(ttl / 60);
+      return { allowed: false, minutesLeft };
+    }
+  } catch { /* Redis unavailable — allow */ }
+  return { allowed: true };
 }
 
 async function sendPhoneOTPEmail(toEmail, displayName, otp) {
@@ -161,4 +196,4 @@ async function sendPhoneOTPEmail(toEmail, displayName, otp) {
   return { devMode: false };
 }
 
-module.exports = { generateOTP, sendOTPEmail, sendPhoneOTPEmail, sendBookingConfirmationEmail, sendSessionSummaryEmail, storeOTP, verifyOTP, isEmailConfigured };
+module.exports = { generateOTP, sendOTPEmail, sendPhoneOTPEmail, sendBookingConfirmationEmail, sendSessionSummaryEmail, storeOTP, verifyOTP, isEmailConfigured, checkOTPRateLimit };
