@@ -8,7 +8,6 @@ const AuditLog = require('../models/AuditLog');
 const DoctorVerificationEvent = require('../models/DoctorVerificationEvent');
 const UserAdminNote = require('../models/UserAdminNote');
 const { logAdminAction } = require('../middleware/securityLogger');
-const { maskEmail, maskPhone } = require('../utils/maskPII');
 
 // ─── Email helper (non-blocking) ─────────────────────────────────────────────
 async function sendDoctorEmail(to, subject, html) {
@@ -62,7 +61,6 @@ const getAdminStats = async (req, res) => {
     const Booking = require('../models/Booking');
     const Doctor = require('../models/Doctor');
     const Report = require('../models/Report');
-    const SessionSummary = require('../models/SessionSummary');
 
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -96,7 +94,7 @@ const getAdminStats = async (req, res) => {
       Doctor.countDocuments({ verificationStatus: 'rejected' }),
       Booking.countDocuments({ status: 'cancelled' }),
       Booking.countDocuments({ status: 'no_show' }),
-      SessionSummary.countDocuments().catch(() => 0),
+      Report.countDocuments().catch(() => 0),
       ChatMessage.countDocuments({ crisisFlag: true, createdAt: { $gte: sevenDaysAgo } }),
     ]);
 
@@ -782,12 +780,15 @@ async function resetUserPassword(req, res) {
     const user = await User.findById(req.params.id).select('email displayName');
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-    // Trigger password reset email via existing email service
-    const { sendPasswordResetEmail } = require('../utils/emailService');
-    if (typeof sendPasswordResetEmail === 'function') {
-      const crypto = require('crypto');
-      const token = crypto.randomBytes(32).toString('hex');
-      await sendPasswordResetEmail(user.email, token).catch(() => {});
+    // Use sendOTPEmail as a password reset trigger (generates a reset OTP)
+    // The user will receive an OTP to verify before resetting their password
+    if (user.email) {
+      const { generateOTP, storeOTP, sendOTPEmail, isEmailConfigured } = require('../utils/emailService');
+      if (isEmailConfigured()) {
+        const otp = generateOTP();
+        await storeOTP(user.email, otp).catch(() => {});
+        await sendOTPEmail(user.email, otp, 'Password Reset').catch(() => {});
+      }
     }
 
     AuditLog.create({

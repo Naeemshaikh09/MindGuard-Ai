@@ -108,8 +108,8 @@ router.post('/doctors/:id/approve', protect, require2FA, requireAdminRole(['veri
 router.post('/doctors/:id/reject', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, rejectDoctor);
 router.post('/doctors/:id/request-correction', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), requireAdminReauth, requestCorrection);
 
-// v2 arch: forum moderation queue
-router.get('/forum/moderation-queue', protect, require2FA, async (req, res) => {
+// v2 arch: forum moderation queue (legacy endpoint — kept for backward compat with old admin UI)
+router.get('/forum/moderation-queue', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), async (req, res) => {
   try {
     const ForumPost = require('../models/ForumPost');
     const { status = 'auto_hidden', page = 1 } = req.query;
@@ -126,8 +126,8 @@ router.get('/forum/moderation-queue', protect, require2FA, async (req, res) => {
   }
 });
 
-// v2 arch: admin approve/remove forum post from moderation queue
-router.put('/forum/:postId/moderate', protect, require2FA, async (req, res) => {
+// v2 arch: admin approve/remove forum post from moderation queue (legacy — kept for backward compat)
+router.put('/forum/:postId/moderate', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), async (req, res) => {
   try {
     const ForumPost = require('../models/ForumPost');
     const { action, reason = '' } = req.body; // action: 'approve' | 'remove' | 'escalate'
@@ -160,11 +160,8 @@ router.put('/forum/:postId/moderate', protect, require2FA, async (req, res) => {
 });
 
 // v2 arch: force logout a user (increments tokenVersion — invalidates all their sessions)
-router.put('/users/:id/force-logout', protect, require2FA, requireAdminReauth, async (req, res) => {
+router.put('/users/:id/force-logout', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
   try {
-    const { isAdmin } = require('../controllers/adminController');
-    if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
-
     const User = require('../models/User');
     await User.findByIdAndUpdate(req.params.id, { $inc: { tokenVersion: 1 } });
 
@@ -178,7 +175,7 @@ router.put('/users/:id/force-logout', protect, require2FA, requireAdminReauth, a
 });
 
 // v2 arch: crisis spike detection — count crisis flags in last 1 hour
-router.get('/crisis-spike', protect, require2FA, async (req, res) => {
+router.get('/crisis-spike', protect, require2FA, requireAdminRole(['support_admin', 'developer_ops', 'super_admin']), async (req, res) => {
   try {
     const ChatMessage = require('../models/ChatMessage');
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
@@ -212,10 +209,8 @@ router.get('/bookings/stats', protect, requireAdmin, async (req, res) => {
 
 // ─── GET /api/admin/bookings ──────────────────────────────────────────────────
 // Booking overview — status filter, search by user/doctor name, pagination
-router.get('/bookings', protect, require2FA, async (req, res) => {
+router.get('/bookings', protect, require2FA, requireAdminRole(['support_admin', 'finance_admin', 'super_admin']), async (req, res) => {
   try {
-    if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
-
     const Booking = require('../models/Booking');
     const User = require('../models/User');
     const Doctor = require('../models/Doctor');
@@ -376,6 +371,18 @@ router.get('/alerts/stream', async (req, res) => {
 
 // ─── Booking Admin Actions ────────────────────────────────────────────────────
 // Spec: admin-console/requirements.md — Requirement 5
+// IMPORTANT: specific routes (in-progress, stats) MUST come BEFORE /:id parameterized routes
+router.get('/bookings/in-progress', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), async (req, res) => {
+  try {
+    const Booking = require('../models/Booking');
+    const bookings = await Booking.find({ status: 'in_progress' })
+      .populate('userId', 'displayName').populate('doctorId', 'name').lean();
+    return res.json({ success: true, data: { bookings } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 router.get('/bookings/:id', protect, require2FA, requireAdminRole(['support_admin', 'finance_admin', 'super_admin']), async (req, res) => {
   try {
     const Booking = require('../models/Booking');
@@ -431,17 +438,6 @@ router.post('/bookings/:id/resend-confirmation', protect, require2FA, requireAdm
     const { createNotification } = require('../controllers/notificationController');
     createNotification(booking.userId._id, 'booking_confirmed', 'Booking Confirmed', `Your session on ${booking.date} at ${booking.time} is confirmed.`, `/bookings/${booking._id}`).catch(() => {});
     return res.json({ success: true, message: 'Confirmation resent.' });
-  } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-router.get('/bookings/in-progress', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), async (req, res) => {
-  try {
-    const Booking = require('../models/Booking');
-    const bookings = await Booking.find({ status: 'in_progress' })
-      .populate('userId', 'displayName').populate('doctorId', 'name').lean();
-    return res.json({ success: true, data: { bookings } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
