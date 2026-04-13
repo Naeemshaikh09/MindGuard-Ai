@@ -149,6 +149,7 @@ export default function MessagesPage() {
                 <textarea value={input} onChange={e => setInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                   placeholder="Type a message..." rows={1}
+                  maxLength={5000}
                   className="flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-primary focus:bg-white transition-colors" />
                 <Button onClick={handleSend} disabled={sending || !input.trim()} size="icon"
                   className="h-9 w-9 shrink-0 rounded-xl gradient-brand border-0 hover:opacity-90">

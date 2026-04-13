@@ -235,7 +235,7 @@ export default function DoctorProfilePage() {
           {/* Header */}
           <div className="mb-6 flex items-center gap-4">
             <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-slate-100 overflow-hidden">
-              {doctor?.photo ? (
+              {doctor?.photo && (doctor.photo.startsWith("http://") || doctor.photo.startsWith("https://")) ? (
                 <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" />
               ) : (
                 <span className="text-2xl text-slate-400" style={{ fontWeight: 800 }}>{doctor?.name?.charAt(0) || "D"}</span>
@@ -317,6 +317,7 @@ export default function DoctorProfilePage() {
                     <div>
                       <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Professional Bio</label>
                       <textarea value={form.bio} onChange={e => setForm(f => ({ ...f, bio: e.target.value }))} rows={4}
+                        maxLength={1000}
                         placeholder="Describe your background, expertise, and approach..."
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary resize-none" />
                     </div>
@@ -328,6 +329,7 @@ export default function DoctorProfilePage() {
                     <div>
                       <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>What patients can expect</label>
                       <textarea value={form.sessionExpectations} onChange={e => setForm(f => ({ ...f, sessionExpectations: e.target.value }))} rows={2}
+                        maxLength={500}
                         placeholder="Describe your session structure..."
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary resize-none" />
                     </div>

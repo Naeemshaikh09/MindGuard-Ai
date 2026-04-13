@@ -151,10 +151,11 @@ function SessionRoomContent() {
     setEnded(true);
   };
 
-  // Daily.co room URL for native iframe embed (no SDK needed)
+  // Validate roomId — only allow alphanumeric, hyphens, underscores (Daily.co room name format)
+  const safeRoomId = roomId?.replace(/[^a-zA-Z0-9_-]/g, "") || "";
   const dailyDomain = process.env.NEXT_PUBLIC_DAILY_DOMAIN;
-  const iframeUrl = dailyDomain
-    ? `https://${dailyDomain}.daily.co/${roomId}`
+  const iframeUrl = dailyDomain && safeRoomId
+    ? `https://${dailyDomain}.daily.co/${safeRoomId}`
     : null;
 
   if (ended) return (
@@ -289,6 +290,7 @@ function SessionRoomContent() {
                 <input value={chatInput} onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter") sendMessage(); }}
                   placeholder="Type a message..."
+                  maxLength={1000}
                   className="flex-1 rounded-lg bg-slate-700 border border-slate-600 px-3 py-2 text-xs text-slate-200 outline-none focus:border-primary placeholder:text-slate-500" />
                 <button onClick={sendMessage}
                   className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white hover:opacity-90">
@@ -320,6 +322,7 @@ function SessionRoomContent() {
                       value={notes[field]}
                       onChange={e => setNotes(n => ({ ...n, [field]: e.target.value }))}
                       rows={3}
+                      maxLength={2000}
                       placeholder={
                         field === "subjective" ? "Patient's reported feelings..."
                         : field === "objective" ? "Observable behaviors, affect..."
