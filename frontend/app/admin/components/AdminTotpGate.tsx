@@ -11,14 +11,14 @@ interface Props {
 }
 
 export default function AdminTotpGate({ children }: Props) {
-  const [verified, setVerified] = useState(false);
+  // Start as null (unknown) to avoid flash of gate or content
+  const [verified, setVerified] = useState<boolean | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // If a TOTP token is already stored for this session, skip the prompt
     const existing = getTotpToken();
-    if (existing) setVerified(true);
+    setVerified(!!existing);
   }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -31,6 +31,15 @@ export default function AdminTotpGate({ children }: Props) {
     setTotpToken(trimmed);
     setVerified(true);
   };
+
+  // Still checking — show nothing to prevent premature API calls
+  if (verified === null) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-500 border-t-transparent" />
+      </div>
+    );
+  }
 
   if (verified) return <>{children}</>;
 
@@ -70,8 +79,8 @@ export default function AdminTotpGate({ children }: Props) {
         </form>
 
         <p className="mt-4 text-center text-[10px] text-slate-400">
-          Don't have an authenticator app set up?<br />
-          Run <span className="font-mono bg-slate-100 px-1 rounded">node utils/enableAdmin2FA.js</span> in the backend.
+          Get the code from Google Authenticator.<br />
+          Run <span className="font-mono bg-slate-100 px-1 rounded">node utils/enableAdmin2FA.js</span> if not set up.
         </p>
       </div>
     </div>
