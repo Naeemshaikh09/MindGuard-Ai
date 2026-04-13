@@ -116,6 +116,7 @@ function ReviewModal({ doctorId, doctorName, onClose }: { doctorId: string; doct
           ))}
         </div>
         <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3}
+          maxLength={500}
           placeholder="Share your experience (optional)..."
           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-primary resize-none mb-4" />
         <div className="flex gap-3">

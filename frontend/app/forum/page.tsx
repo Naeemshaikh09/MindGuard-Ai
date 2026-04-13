@@ -64,7 +64,7 @@ function CommentSection({ post, onCommentAdded }: { post: Post; onCommentAdded: 
               {post.comments.map((c, i) => (
                 <div key={c._id || i} className="flex items-start gap-2 rounded-xl bg-slate-50 p-3">
                   <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-xs overflow-hidden">
-                    {c.authorAvatar && (c.authorAvatar.startsWith("http") || c.authorAvatar.startsWith("data:")) ? (
+                    {c.authorAvatar && (c.authorAvatar.startsWith("http://") || c.authorAvatar.startsWith("https://")) ? (
                       <img src={c.authorAvatar} alt="" className="h-full w-full object-cover" />
                     ) : (
                       c.authorAvatar || "🦋"
@@ -84,6 +84,7 @@ function CommentSection({ post, onCommentAdded }: { post: Post; onCommentAdded: 
             <input value={commentText} onChange={e => setCommentText(e.target.value)}
               onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleComment(); } }}
               placeholder="Add a supportive comment..."
+              maxLength={500}
               className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-primary transition-colors" />
             <button onClick={handleComment} disabled={submitting || !commentText.trim()}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary text-white hover:opacity-90 disabled:opacity-40 transition-opacity">
@@ -278,7 +279,7 @@ export default function ForumPage() {
                     <div key={post._id} className="card p-5">
                       <div className="mb-3 flex items-center gap-2.5">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-base overflow-hidden">
-                          {post.authorAvatar && (post.authorAvatar.startsWith("http") || post.authorAvatar.startsWith("data:")) ? (
+                          {post.authorAvatar && (post.authorAvatar.startsWith("http://") || post.authorAvatar.startsWith("https://")) ? (
                             <img src={post.authorAvatar} alt="" className="h-full w-full object-cover" />
                           ) : (
                             post.authorAvatar || "🦋"
