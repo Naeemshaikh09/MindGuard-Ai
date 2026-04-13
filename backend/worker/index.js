@@ -19,6 +19,8 @@ if (process.env.WORKER_ENABLED === 'false') {
 const { connectDB, disconnectDB } = require('../config/db');
 const { ensureIndexes } = require('../utils/ensureIndexes');
 const { startScheduler } = require('./scheduler');
+const { startEmailWorker } = require('./queues/emailProcessor');
+const { startReportWorker } = require('./queues/reportProcessor');
 
 // Global worker heartbeat — written every 5 minutes so monitors can detect a dead worker
 const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000;
@@ -48,6 +50,24 @@ async function startWorker() {
   ));
 
   startScheduler();
+
+  // Start BullMQ queue workers (gracefully skipped if Redis not configured)
+  let bullConnection = null;
+  if (process.env.REDIS_URL) {
+    try {
+      const { Redis } = require('ioredis');
+      bullConnection = new Redis(process.env.REDIS_URL, {
+        maxRetriesPerRequest: null,
+        enableReadyCheck: false,
+      });
+      startEmailWorker(bullConnection);
+      startReportWorker(bullConnection);
+    } catch (err) {
+      logger.warn('BullMQ workers not started: ' + err.message);
+    }
+  } else {
+    logger.warn('REDIS_URL not set — BullMQ workers disabled. PDF generation will run synchronously in API process.');
+  }
 
   // Write initial heartbeat immediately, then every 5 minutes
   await writeWorkerHeartbeat();
