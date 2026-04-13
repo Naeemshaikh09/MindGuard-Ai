@@ -3,6 +3,7 @@
 import AdminAuthGuard from "./components/AdminAuthGuard";
 import AdminSidebar from "./components/AdminSidebar";
 import AdminNotificationTray from "./components/AdminNotificationTray";
+import EnvBadge from "./components/EnvBadge";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,18 +14,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {/* Top bar with env badge + notification tray */}
           <div className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
             <div className="flex items-center gap-2">
-              {process.env.NODE_ENV !== "production" && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest ${
-                    process.env.NODE_ENV === "development"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-blue-100 text-blue-800"
-                  }`}
-                  data-testid="admin-env-badge"
-                >
-                  {process.env.NODE_ENV}
-                </span>
-              )}
+              <EnvBadge />
               <span className="text-xs text-slate-500" style={{ fontWeight: 600 }}>Admin Console</span>
             </div>
             <AdminNotificationTray />
