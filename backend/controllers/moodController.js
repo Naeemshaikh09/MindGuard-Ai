@@ -9,21 +9,36 @@ const logMood = async (req, res) => {
     const { mood, moodScore, note, activities, sleepHours, energyLevel } = body;
     const userId = req.user._id;
 
-    if (!mood || !moodScore) {
-      return res.status(400).json({
-        success: false,
-        message: 'Mood and mood score are required',
-      });
+    if (!mood || moodScore === undefined || moodScore === null) {
+      return res.status(400).json({ success: false, message: 'Mood and mood score are required' });
+    }
+
+    // Validate moodScore is a number in range 1-10
+    const score = Number(moodScore);
+    if (!Number.isFinite(score) || score < 1 || score > 10) {
+      return res.status(400).json({ success: false, message: 'moodScore must be a number between 1 and 10' });
+    }
+
+    // Validate sleepHours if provided
+    const sleep = sleepHours !== undefined ? Number(sleepHours) : 7;
+    if (!Number.isFinite(sleep) || sleep < 0 || sleep > 24) {
+      return res.status(400).json({ success: false, message: 'sleepHours must be between 0 and 24' });
+    }
+
+    // Validate energyLevel if provided
+    const energy = energyLevel !== undefined ? Number(energyLevel) : 5;
+    if (!Number.isFinite(energy) || energy < 1 || energy > 10) {
+      return res.status(400).json({ success: false, message: 'energyLevel must be between 1 and 10' });
     }
 
     const moodLog = await MoodLog.create({
       userId,
       mood,
-      moodScore,
+      moodScore: score,
       note: note || '',
       activities: activities || [],
-      sleepHours: sleepHours || 7,
-      energyLevel: energyLevel || 5,
+      sleepHours: sleep,
+      energyLevel: energy,
     });
 
     const user = await User.findById(userId);
@@ -243,6 +258,27 @@ async function deleteMoodLog(req, res) {
 async function updateMoodLog(req, res) {
   try {
     const { mood, moodScore, note, sleepHours, energyLevel } = req.body;
+
+    // Validate ranges if provided
+    if (moodScore !== undefined) {
+      const score = Number(moodScore);
+      if (!Number.isFinite(score) || score < 1 || score > 10) {
+        return res.status(400).json({ success: false, message: 'moodScore must be between 1 and 10' });
+      }
+    }
+    if (sleepHours !== undefined) {
+      const sleep = Number(sleepHours);
+      if (!Number.isFinite(sleep) || sleep < 0 || sleep > 24) {
+        return res.status(400).json({ success: false, message: 'sleepHours must be between 0 and 24' });
+      }
+    }
+    if (energyLevel !== undefined) {
+      const energy = Number(energyLevel);
+      if (!Number.isFinite(energy) || energy < 1 || energy > 10) {
+        return res.status(400).json({ success: false, message: 'energyLevel must be between 1 and 10' });
+      }
+    }
+
     const log = await MoodLog.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
       { mood, moodScore, note, sleepHours, energyLevel },

@@ -27,6 +27,9 @@ api.interceptors.request.use((config) => {
 // Auto-refresh on 401
 let isRefreshing = false;
 let failedQueue: { resolve: (v: string) => void; reject: (e: unknown) => void }[] = [];
+// Guard: prevent infinite refresh loop if the refresh endpoint itself returns 401
+let refreshAttempts = 0;
+const MAX_REFRESH_ATTEMPTS = 2;
 
 function processQueue(error: unknown, token: string | null) {
   failedQueue.forEach(p => error ? p.reject(error) : p.resolve(token!));
@@ -38,6 +41,8 @@ api.interceptors.response.use(
     // v2 arch: capture traceId from response headers for error reporting
     const traceId = res.headers['x-request-id'];
     if (traceId) lastTraceId = traceId;
+    // Reset refresh attempt counter on any successful response
+    refreshAttempts = 0;
     return res;
   },
   async (error) => {
@@ -45,7 +50,8 @@ api.interceptors.response.use(
     if (error?.response?.status !== 401 || original._retry) return Promise.reject(error);
 
     const refreshToken = getRefreshToken();
-    if (!refreshToken) {
+    if (!refreshToken || refreshAttempts >= MAX_REFRESH_ATTEMPTS) {
+      refreshAttempts = 0;
       clearStorage();
       if (typeof window !== "undefined") window.location.href = "/login";
       return Promise.reject(error);
@@ -62,18 +68,21 @@ api.interceptors.response.use(
 
     original._retry = true;
     isRefreshing = true;
+    refreshAttempts++;
 
     try {
       const res = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
       const { token, refreshToken: newRefresh } = res.data.data;
       setToken(token);
       setRefreshToken(newRefresh);
+      refreshAttempts = 0;
       api.defaults.headers.common.Authorization = `Bearer ${token}`;
       processQueue(null, token);
       original.headers.Authorization = `Bearer ${token}`;
       return api(original);
     } catch (err) {
       processQueue(err, null);
+      refreshAttempts = 0;
       clearStorage();
       if (typeof window !== "undefined") window.location.href = "/login";
       return Promise.reject(err);

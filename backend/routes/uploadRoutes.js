@@ -109,7 +109,12 @@ router.post(
   async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
-      const folder = req.body.folder || 'uploads';
+
+      // Allowlist folders — prevent arbitrary path injection
+      const ALLOWED_FOLDERS = new Set(['uploads', 'profile-photos', 'doctor-documents', 'reports']);
+      const requestedFolder = req.body.folder || 'uploads';
+      const folder = ALLOWED_FOLDERS.has(requestedFolder) ? requestedFolder : 'uploads';
+
       const result = await processUpload(req.file, folder);
       return res.json({ success: true, data: { url: result.url || '', provider: result.provider, name: result.safeName } });
     } catch (err) {

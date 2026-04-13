@@ -87,7 +87,10 @@ function LoginForm() {
     try {
       const res = await api.post("/auth/send-otp", { phone: phone.trim() });
       setOtpSent(true);
-      if (res.data.devOTP) setDevOTP(res.data.devOTP);
+      // Only show devOTP in development — never in production
+      if (res.data.devOTP && process.env.NODE_ENV !== "production") {
+        setDevOTP(res.data.devOTP);
+      }
     } catch (err: any) { setError(err?.response?.data?.message || "Failed to send OTP."); }
     finally { setOtpLoading(false); }
   };
