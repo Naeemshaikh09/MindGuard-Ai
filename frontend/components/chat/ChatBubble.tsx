@@ -67,7 +67,7 @@ const ChatBubble = memo(function ChatBubble({
   const userAvatar = getUserAvatar();
   const isAvatarUrl =
     userAvatar &&
-    (userAvatar.startsWith("http") || userAvatar.startsWith("data:"));
+    (userAvatar.startsWith("http://") || userAvatar.startsWith("https://"));
 
   return (
     <div className={`flex items-end gap-2.5 ${isUser ? "justify-end" : "justify-start"}`}>

@@ -129,12 +129,23 @@ async function syncOfflineMoodLogs() {
     const logs = await getAllFromDB(db, 'offline-moods');
     for (const log of logs) {
       try {
-        await fetch('/api/mood/log', {
+        // Skip logs with tokens older than 14 minutes (15-min JWT expiry)
+        // The service worker cannot refresh tokens — stale tokens will 401
+        const tokenAge = Date.now() - (log.tokenIssuedAt || 0);
+        if (tokenAge > 14 * 60 * 1000) {
+          // Delete stale log — user will need to re-log when online
+          await deleteFromDB(db, 'offline-moods', log.id);
+          continue;
+        }
+        const res = await fetch('/api/mood/log', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${log.token}` },
           body: JSON.stringify(log.data),
         });
-        await deleteFromDB(db, 'offline-moods', log.id);
+        // Only delete on success — keep for retry on network errors
+        if (res.ok || res.status === 400) {
+          await deleteFromDB(db, 'offline-moods', log.id);
+        }
       } catch { /* retry next sync */ }
     }
   } catch { /* IndexedDB not available */ }

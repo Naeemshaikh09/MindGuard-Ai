@@ -44,6 +44,7 @@ const forumPostSchema = new mongoose.Schema(
         content: {
           type: String,
           trim: true,
+          maxlength: 500,
         },
         createdAt: { type: Date, default: Date.now },
       },
@@ -67,5 +68,7 @@ const forumPostSchema = new mongoose.Schema(
 );
 
 forumPostSchema.index({ createdAt: -1, category: 1 });
+forumPostSchema.index({ moderationStatus: 1, createdAt: -1 }); // moderation queue queries
+forumPostSchema.index({ userId: 1, createdAt: -1 });            // my-posts endpoint
 
 module.exports = mongoose.model('ForumPost', forumPostSchema);

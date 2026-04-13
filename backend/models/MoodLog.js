@@ -66,5 +66,7 @@ const moodLogSchema = new mongoose.Schema(
 
 moodLogSchema.index({ userId: 1, createdAt: -1 });
 moodLogSchema.index({ userId: 1, mood: 1, createdAt: -1 });
+// TTL index — auto-delete mood logs when retentionExpiresAt is reached (3 years)
+moodLogSchema.index({ retentionExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 module.exports = mongoose.model('MoodLog', moodLogSchema);

@@ -33,4 +33,8 @@ subscriptionSchema.statics.PLAN_CONFIG = {
   care:  { amount: 999, aiChatsLimit: -1,  sessionsIncluded: 1, label: 'Care' },
 };
 
+// Indexes for expiry cron and subscription lookup
+subscriptionSchema.index({ status: 1, endDate: 1 });           // expiry cron query
+subscriptionSchema.index({ plan: 1, status: 1, endDate: 1 });  // downgrade cron query
+
 module.exports = mongoose.model('Subscription', subscriptionSchema);
