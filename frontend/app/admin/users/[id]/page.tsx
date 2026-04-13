@@ -88,7 +88,7 @@ export default function UserAdminProfilePage() {
     load();
   };
 
-  const handleUnsuspend = async () => {
+  const handleUnsuspend = async (_reason: string) => {
     await api.post(`/admin/users/${id}/unsuspend`);
     toast.success("User unsuspended.");
     setDialog(null);

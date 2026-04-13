@@ -156,6 +156,11 @@ export default function DoctorVerificationDetailPage() {
   useEffect(() => { if (id) load(); }, [id]);
 
   const updateLayer = async (layer: string, status: string, notes: string) => {
+    // Validate notes are required for reject and needs_correction
+    if ((status === "rejected" || status === "needs_correction") && !notes.trim()) {
+      toast.error(`Please provide a reason before ${status === "rejected" ? "rejecting" : "requesting correction"}.`);
+      return;
+    }
     const key = `${layer}_${status}`;
     setSaving(key);
     try {

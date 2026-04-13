@@ -77,6 +77,8 @@ function deriveSeverity(req) {
 }
 
 const autoAuditLog = (req, res, next) => {
+  // Express 5 (^5.2.1): res.on('finish') fires when response is fully sent.
+  // 'finish' is a Node.js http.ServerResponse event — works in both Express 4 and 5.
   res.on('finish', async () => {
     try {
       if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && res.statusCode < 400) {
