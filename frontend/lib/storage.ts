@@ -2,6 +2,7 @@ export const TOKEN_KEY = "mindguard_token";
 export const REFRESH_TOKEN_KEY = "mindguard_refresh_token";
 export const USER_KEY = "mindguard_user";
 export const ONBOARDING_STEP_KEY = "onboarding_step";
+export const TOTP_KEY = "mindguard_totp"; // admin 2FA token (session-scoped)
 
 export function setToken(token: string) {
   if (typeof window !== "undefined") localStorage.setItem(TOKEN_KEY, token);
@@ -43,5 +44,20 @@ export function clearStorage() {
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(ONBOARDING_STEP_KEY);
+    localStorage.removeItem(TOTP_KEY);
   }
+}
+
+// 2FA TOTP token — stored per session for admin API calls
+export function setTotpToken(token: string) {
+  if (typeof window !== "undefined") sessionStorage.setItem(TOTP_KEY, token);
+}
+
+export function getTotpToken() {
+  if (typeof window !== "undefined") return sessionStorage.getItem(TOTP_KEY);
+  return null;
+}
+
+export function clearTotpToken() {
+  if (typeof window !== "undefined") sessionStorage.removeItem(TOTP_KEY);
 }

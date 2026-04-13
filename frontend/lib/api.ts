@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getToken, setToken, getRefreshToken, setRefreshToken, clearStorage } from "./storage";
+import { getToken, setToken, getRefreshToken, setRefreshToken, clearStorage, getTotpToken } from "./storage";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -12,10 +12,15 @@ export const api = axios.create({
 let lastTraceId: string | null = null;
 export const getLastTraceId = () => lastTraceId;
 
-// Attach access token to every request
+// Attach access token + 2FA token to every request
 api.interceptors.request.use((config) => {
   const token = getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+
+  // Attach TOTP token for admin routes (backend requires X-2FA-Token on all admin endpoints)
+  const totpToken = getTotpToken();
+  if (totpToken) config.headers["X-2FA-Token"] = totpToken;
+
   return config;
 });
 
