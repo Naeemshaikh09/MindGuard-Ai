@@ -421,7 +421,6 @@ const downloadInvoicePDF = async (req, res) => {
 
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
 
-    const { generateInvoicePDF } = require('../utils/pdfGenerator');
     const invoice = {
       invoiceId: booking.invoiceId,
       date: booking.createdAt,
@@ -439,10 +438,51 @@ const downloadInvoicePDF = async (req, res) => {
       paymentMethod: booking.paymentMethod,
     };
 
+    // Try async queue first; fall back to sync if BullMQ/Redis not available
+    const { enqueueReport, getReportResult } = require('../utils/reportQueue');
+    const enqueued = await enqueueReport('invoice', req.params.id, req.user._id.toString());
+
+    if (enqueued.async) {
+      // Return 202 with jobId — client polls /api/bookings/report-status/:jobId
+      return res.status(202).json({
+        success: true,
+        message: 'Invoice generation started. Poll the status endpoint.',
+        data: { jobId: enqueued.jobId, pollUrl: `/api/bookings/report-status/${enqueued.jobId}` },
+      });
+    }
+
+    // Sync fallback — generate inline
+    const { generateInvoicePDF } = require('../utils/pdfGenerator');
     const pdfBuffer = await generateInvoicePDF(invoice);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="invoice-${booking.invoiceId}.pdf"`);
     return res.send(pdfBuffer);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/bookings/report-status/:jobId ───────────────────────────────────
+// Poll endpoint — returns PDF when ready, or status while processing
+const getReportStatus = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const { getReportResult, getReportJobStatus } = require('../utils/reportQueue');
+
+    // Check if result is ready in Redis
+    const buffer = await getReportResult(jobId);
+    if (buffer) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="report-${jobId}.pdf"`);
+      return res.send(buffer);
+    }
+
+    // Not ready yet — return current job state
+    const state = await getReportJobStatus(jobId);
+    if (state === 'failed') {
+      return res.status(500).json({ success: false, message: 'Report generation failed. Please try again.' });
+    }
+    return res.status(202).json({ success: true, data: { status: state, jobId } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -464,4 +504,4 @@ const checkSlotAvailability = async (req, res) => {
   }
 };
 
-module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF, checkSlotAvailability };
+module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF, getReportStatus, checkSlotAvailability };

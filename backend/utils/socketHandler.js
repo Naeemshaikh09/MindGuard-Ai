@@ -21,6 +21,27 @@ const initSocket = (server) => {
     },
   });
 
+  // Redis adapter — required for multi-instance deployments (horizontal scaling)
+  // Conditionally applied: only when REDIS_URL is configured.
+  // Without this, Socket.io events cannot be broadcast across multiple API instances.
+  if (process.env.REDIS_URL) {
+    try {
+      const { createAdapter } = require('@socket.io/redis-adapter');
+      const { Redis } = require('ioredis');
+      const pubClient = new Redis(process.env.REDIS_URL);
+      const subClient = pubClient.duplicate();
+      io.adapter(createAdapter(pubClient, subClient));
+      // Log once on startup — not per connection
+      pubClient.once('connect', () => {
+        const logger = require('./logger');
+        logger.info('Socket.io Redis adapter connected — multi-instance broadcasting enabled');
+      });
+    } catch (err) {
+      const logger = require('./logger');
+      logger.warn('Socket.io Redis adapter failed to initialise: ' + err.message + ' — falling back to in-memory adapter (single-instance only)');
+    }
+  }
+
   io.on('connection', (socket) => {
     // ── Global presence ──────────────────────────────────────────────────────
     socket.on('user_online', (userData) => {

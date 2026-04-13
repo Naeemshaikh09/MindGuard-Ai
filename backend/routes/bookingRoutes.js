@@ -5,7 +5,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const {
   createBooking, processPayment, getMyBookings, getBookingById,
   cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF,
-  checkSlotAvailability,
+  getReportStatus, checkSlotAvailability,
 } = require('../controllers/bookingController');
 
 // Booking creation: max 5 per user per hour
@@ -21,6 +21,8 @@ router.post('/create', protect, bookingLimiter, createBooking);
 router.post('/:id/pay', protect, processPayment);
 router.get('/my', protect, getMyBookings);
 router.get('/check-slot', protect, checkSlotAvailability);
+// MUST be before /:id routes — report-status/:jobId would otherwise match /:id
+router.get('/report-status/:jobId', protect, getReportStatus);
 router.get('/:id/invoice/download', protect, downloadInvoicePDF);
 router.get('/:id/invoice', protect, getInvoice);
 router.get('/:id', protect, getBookingById);

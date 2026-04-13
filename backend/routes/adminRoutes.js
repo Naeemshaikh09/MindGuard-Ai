@@ -257,13 +257,51 @@ router.get('/bookings', protect, require2FA, requireAdminRole(['support_admin', 
 });
 
 // ─── GET /api/admin/worker-status ────────────────────────────────────────────
-// Returns last-run timestamp and status for each background job (reads Redis heartbeats)
+// Returns last-run timestamp, status, duration, and lock state for each background job.
+// Also returns global worker heartbeat age and summary counts.
 router.get('/worker-status', protect, require2FA, requireAdminRole(['developer_ops', 'super_admin']), async (req, res) => {
   try {
     const { getJobStatuses } = require('../worker/jobRunner');
     const { JOB_NAMES } = require('../worker/scheduler');
     const statuses = await getJobStatuses(JOB_NAMES);
-    return res.json({ success: true, data: { jobs: statuses, workerEnabled: process.env.WORKER_ENABLED !== 'false' } });
+
+    // Global worker heartbeat — written every 5 min by worker/index.js
+    let workerHeartbeat = null;
+    let workerHeartbeatAgeSeconds = null;
+    let workerAlive = false;
+    try {
+      const redis = require('../utils/redisClient');
+      const hb = await redis.get('worker:heartbeat');
+      if (hb) {
+        workerHeartbeat = hb;
+        workerHeartbeatAgeSeconds = Math.floor((Date.now() - new Date(hb).getTime()) / 1000);
+        workerAlive = workerHeartbeatAgeSeconds < 15 * 60; // alive if heartbeat < 15 min old
+      }
+    } catch { /* Redis unavailable */ }
+
+    // Summary counts across all jobs
+    const jobList = Object.values(statuses);
+    const summary = {
+      total: jobList.length,
+      ok: jobList.filter(j => j.status === 'ok').length,
+      failed: jobList.filter(j => j.status === 'failed').length,
+      never_run: jobList.filter(j => j.status === 'never_run').length,
+      skipped_overlap: jobList.filter(j => j.status === 'skipped_overlap').length,
+    };
+
+    return res.json({
+      success: true,
+      data: {
+        worker: {
+          enabled: process.env.WORKER_ENABLED !== 'false',
+          alive: workerAlive,
+          lastHeartbeat: workerHeartbeat,
+          heartbeatAgeSeconds: workerHeartbeatAgeSeconds,
+        },
+        summary,
+        jobs: statuses,
+      },
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

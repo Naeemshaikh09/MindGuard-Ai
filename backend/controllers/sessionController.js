@@ -412,7 +412,6 @@ const downloadSessionReport = async (req, res) => {
 
     const isPatient = booking.userId.toString() === userId.toString();
     if (!isPatient && req.user.role !== 'admin') {
-      // Check if requesting user is the assigned doctor
       const Doctor = require('../models/Doctor');
       const doctorProfile = await Doctor.findOne({ _id: booking.doctorId });
       const isDoctorOwner = doctorProfile && req.user.linkedDoctorId &&
@@ -422,14 +421,11 @@ const downloadSessionReport = async (req, res) => {
       }
     }
 
-    const summary = await SessionSummary.findOne({ bookingId })
-      .populate('doctorId', 'name category');
-    if (!summary) return res.status(404).json({ success: false, message: 'Summary not found' });
+    // Confirm summary exists before enqueuing
+    const summary = await require('../models/SessionSummary').findOne({ bookingId }).select('_id');
+    if (!summary) return res.status(404).json({ success: false, message: 'Summary not found. It may still be generating.' });
 
-    const { generateSessionReportPDF } = require('../utils/pdfGenerator');
-    const pdfBuffer = await generateSessionReportPDF(summary, booking);
-
-    // v2 arch: log sensitive report download to AuditLog
+    // Audit log
     const AuditLog = require('../models/AuditLog');
     AuditLog.create({
       userId,
@@ -439,6 +435,23 @@ const downloadSessionReport = async (req, res) => {
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     }).catch(() => {});
+
+    // Try async queue first; fall back to sync if BullMQ/Redis not available
+    const { enqueueReport, getReportResult } = require('../utils/reportQueue');
+    const enqueued = await enqueueReport('session_report', bookingId, userId.toString());
+
+    if (enqueued.async) {
+      return res.status(202).json({
+        success: true,
+        message: 'Report generation started. Poll the status endpoint.',
+        data: { jobId: enqueued.jobId, pollUrl: `/api/bookings/report-status/${enqueued.jobId}` },
+      });
+    }
+
+    // Sync fallback
+    const fullSummary = await require('../models/SessionSummary').findOne({ bookingId }).populate('doctorId', 'name category');
+    const { generateSessionReportPDF } = require('../utils/pdfGenerator');
+    const pdfBuffer = await generateSessionReportPDF(fullSummary, booking);
 
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="session-report-${bookingId}.pdf"`);
