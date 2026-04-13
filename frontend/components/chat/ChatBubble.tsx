@@ -35,8 +35,16 @@ function getUserAvatar(): string | null {
   return _cachedAvatar;
 }
 
+// Max characters to render per bubble — prevents layout explosion from very long AI responses
+const MAX_RENDER_LENGTH = 4000;
+
 function renderContent(text: string) {
-  return text.split("\n").map((line, i, arr) => {
+  // Cap content length — truncate with indicator if over limit
+  const safe = text.length > MAX_RENDER_LENGTH
+    ? text.slice(0, MAX_RENDER_LENGTH) + "…"
+    : text;
+
+  return safe.split("\n").map((line, i, arr) => {
     const parts = line.split(/(\*\*[^*]+\*\*)/g).map((part, j) =>
       part.startsWith("**") && part.endsWith("**") ? (
         <strong key={j} className="font-semibold">

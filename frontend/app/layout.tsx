@@ -53,9 +53,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="MindGuard AI" />
         <link rel="apple-touch-icon" href="/icon-192.svg" />
-        {/* Early redirect — synchronous, before React hydrates. Served as a static file to avoid dangerouslySetInnerHTML. */}
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script src="/auth-redirect.js" />
       </head>
       <body style={{ fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
         <LanguageProvider>
