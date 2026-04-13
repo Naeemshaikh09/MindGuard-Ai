@@ -73,6 +73,11 @@ const protect = async (req, res, next) => {
       // Update lastActiveAt async (non-blocking)
       User.findByIdAndUpdate(req.user._id, { lastActiveAt: new Date() }).catch(() => {});
 
+      // Skip 2FA in development for developer role (local testing convenience)
+      if (process.env.NODE_ENV === 'development' && (req.user.role === 'developer' || req.user.role === 'admin')) {
+        return next();
+      }
+
       // Enforce 2FA for admin accounts
       if (!req.user.twoFactorEnabled) {
         return res.status(403).json({
