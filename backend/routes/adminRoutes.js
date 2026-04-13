@@ -612,9 +612,10 @@ router.get('/finance/payouts', protect, require2FA, requireAdminRole(['finance_a
   }
 });
 
-router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), async (req, res) => {
+router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
   try {
     const Doctor = require('../models/Doctor');
+    const AuditLog = require('../models/AuditLog');
     const { maskBankAccount } = require('../utils/maskPII');
     const doctor = await Doctor.findById(req.params.doctorId);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
@@ -625,12 +626,27 @@ router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAd
     // Mask bank account — never expose full number (spec Property 10)
     const maskedAccount = maskBankAccount(doctor.bankDetails?.accountNumber || '');
 
-    doctor.payoutLedger.completedPayout += amount;
+    doctor.payoutLedger.completedPayout = (doctor.payoutLedger.completedPayout || 0) + amount;
     doctor.payoutLedger.pendingPayout = 0;
     doctor.payoutLedger.lastPayoutDate = new Date();
     doctor.payoutLedger.lastPayoutAmount = amount;
     doctor.payoutStatus = 'paid';
     await doctor.save();
+
+    // Audit trail — required for finance compliance
+    AuditLog.create({
+      adminId: req.user._id,
+      action: 'payout_processed',
+      resource: 'doctor',
+      resourceId: doctor._id.toString(),
+      affectedResourceType: 'doctor',
+      affectedResourceId: doctor._id.toString(),
+      notes: `Payout of ₹${amount} processed. Account: ${maskedAccount}`,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
 
     return res.json({ success: true, message: `Payout of ₹${amount} processed.`, data: { amount, maskedAccount } });
   } catch (err) {

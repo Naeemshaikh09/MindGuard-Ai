@@ -1,15 +1,50 @@
 const socketIo = require('socket.io');
+const jwt = require('jsonwebtoken');
 
 let io;
 const activeUsers = new Map();
-// Room message history (last 50 per room)
+// Room message history (last 50 per room) — keyed by room name
 const roomHistory = new Map();
+// Per-socket message rate limiting — max 10 messages per 5 seconds
+const msgRateLimits = new Map();
+const MSG_RATE_MAX = 10;
+const MSG_RATE_WINDOW_MS = 5000;
 
 const CRISIS_WORDS = ['suicide','kill myself','want to die','self harm','hurt myself','marna chahta','aatmhatya'];
 
 function isCrisis(text) {
   const lower = text.toLowerCase();
   return CRISIS_WORDS.some(w => lower.includes(w));
+}
+
+// Escape HTML to prevent XSS in room messages
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
+// Validate JWT from socket handshake — returns decoded payload or null
+function validateSocketToken(token) {
+  if (!token) return null;
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
+
+// Per-socket message rate limiter — returns true if allowed
+function checkMsgRate(socketId) {
+  const now = Date.now();
+  const d = msgRateLimits.get(socketId) || { count: 0, windowStart: now };
+  if (now - d.windowStart > MSG_RATE_WINDOW_MS) { d.count = 1; d.windowStart = now; }
+  else d.count++;
+  msgRateLimits.set(socketId, d);
+  return d.count <= MSG_RATE_MAX;
 }
 
 const initSocket = (server) => {
@@ -22,8 +57,6 @@ const initSocket = (server) => {
   });
 
   // Redis adapter — required for multi-instance deployments (horizontal scaling)
-  // Conditionally applied: only when REDIS_URL is configured.
-  // Without this, Socket.io events cannot be broadcast across multiple API instances.
   if (process.env.REDIS_URL) {
     try {
       const { createAdapter } = require('@socket.io/redis-adapter');
@@ -31,66 +64,107 @@ const initSocket = (server) => {
       const pubClient = new Redis(process.env.REDIS_URL);
       const subClient = pubClient.duplicate();
       io.adapter(createAdapter(pubClient, subClient));
-      // Log once on startup — not per connection
       pubClient.once('connect', () => {
         const logger = require('./logger');
         logger.info('Socket.io Redis adapter connected — multi-instance broadcasting enabled');
       });
     } catch (err) {
       const logger = require('./logger');
-      logger.warn('Socket.io Redis adapter failed to initialise: ' + err.message + ' — falling back to in-memory adapter (single-instance only)');
+      logger.warn('Socket.io Redis adapter failed: ' + err.message + ' — falling back to in-memory adapter');
     }
   }
+
+  // ── Connection-level JWT authentication ──────────────────────────────────
+  // Token passed as handshake auth: socket = io(url, { auth: { token } })
+  // or as query param: io(url, { query: { token } }) for EventSource compatibility
+  io.use((socket, next) => {
+    const token = socket.handshake.auth?.token || socket.handshake.query?.token;
+    const decoded = validateSocketToken(token);
+    if (!decoded) {
+      // Allow unauthenticated connections for public peer-support rooms
+      // but mark socket as anonymous — room join will be restricted
+      socket.data.userId = null;
+      socket.data.authenticated = false;
+      return next();
+    }
+    socket.data.userId = decoded.id;
+    socket.data.tokenVersion = decoded.tokenVersion;
+    socket.data.authenticated = true;
+    next();
+  });
 
   io.on('connection', (socket) => {
     // ── Global presence ──────────────────────────────────────────────────────
     socket.on('user_online', (userData) => {
-      if (userData?.userId) {
-        activeUsers.set(socket.id, { userId: userData.userId, name: userData.name, onlineAt: new Date() });
-        // Join personal room for targeted notifications
-        socket.join(`user_${userData.userId}`);
+      // Only trust userId from verified JWT, not from client payload
+      const userId = socket.data.authenticated ? socket.data.userId : null;
+      if (userId) {
+        activeUsers.set(socket.id, { userId, name: userData?.name, onlineAt: new Date() });
+        socket.join(`user_${userId}`);
         io.emit('active_users_count', activeUsers.size);
-        io.emit('user_status_change', { userId: userData.userId, status: 'online' });
+        io.emit('user_status_change', { userId, status: 'online' });
       }
     });
 
     socket.on('typing', (data) => {
+      if (!socket.data.authenticated) return; // unauthenticated users can't trigger typing
       socket.broadcast.emit('user_typing', data);
     });
 
     // ── Peer Support Rooms ────────────────────────────────────────────────────
-    socket.on('join_room', ({ room, userId, name, avatar }) => {
-      socket.join(room);
-      socket.data.room = room;
-      socket.data.userId = userId;
-      socket.data.name = name || 'Anonymous';
-      socket.data.avatar = avatar || '🦋';
+    socket.on('join_room', ({ room, name, avatar }) => {
+      if (!room || typeof room !== 'string') return;
 
-      // Send history
-      const history = roomHistory.get(room) || [];
+      // Prevent joining personal notification rooms (user_<id>) via join_room
+      // Those are reserved for server-push notifications only
+      if (room.startsWith('user_') || room.startsWith('booking_')) {
+        socket.emit('error', { message: 'Cannot join reserved room' });
+        return;
+      }
+
+      // Sanitise room name — alphanumeric + hyphens only
+      const safeRoom = room.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+      if (!safeRoom) return;
+
+      socket.join(safeRoom);
+      socket.data.room = safeRoom;
+      // Use authenticated userId if available, otherwise anonymous
+      socket.data.userId = socket.data.userId || `anon_${socket.id.slice(0, 8)}`;
+      socket.data.name = escapeHtml((name || 'Anonymous').slice(0, 30));
+      socket.data.avatar = escapeHtml((avatar || '🦋').slice(0, 4));
+
+      const history = roomHistory.get(safeRoom) || [];
       socket.emit('room_history', history);
 
-      // Broadcast user count
-      const count = io.sockets.adapter.rooms.get(room)?.size || 0;
-      io.to(room).emit('room_users', count);
+      const count = io.sockets.adapter.rooms.get(safeRoom)?.size || 0;
+      io.to(safeRoom).emit('room_users', count);
 
-      // Welcome message
-      const welcomeMsg = {
+      io.to(safeRoom).emit('room_message', {
         id: `sys_${Date.now()}`,
         user: 'system',
         name: 'MindGuard',
         avatar: '🧠',
-        text: `${name || 'Someone'} joined the room. Welcome! 💙`,
+        text: `${socket.data.name} joined the room. Welcome! 💙`,
         time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      };
-      io.to(room).emit('room_message', welcomeMsg);
+      });
     });
 
-    socket.on('room_message', ({ room, text, userId, name, avatar }) => {
+    socket.on('room_message', ({ room, text }) => {
       if (!text?.trim() || !room) return;
 
-      // Crisis detection — send private alert
-      if (isCrisis(text)) {
+      // Rate limiting — prevent message flooding
+      if (!checkMsgRate(socket.id)) {
+        socket.emit('error', { message: 'Sending too fast. Please slow down.' });
+        return;
+      }
+
+      const safeRoom = room.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+      if (!safeRoom || !socket.rooms.has(safeRoom)) return; // must be in the room
+
+      // Escape user content before broadcasting
+      const safeText = escapeHtml(text.trim()).slice(0, 500);
+
+      if (isCrisis(safeText)) {
         socket.emit('room_message', {
           id: `crisis_${Date.now()}`,
           user: 'system',
@@ -103,36 +177,47 @@ const initSocket = (server) => {
 
       const msg = {
         id: `${socket.id}_${Date.now()}`,
-        user: userId,
-        name: name || 'Anonymous',
-        avatar: avatar || '🦋',
-        text: text.trim().slice(0, 500), // max 500 chars
+        user: socket.data.userId,
+        name: socket.data.name || 'Anonymous',
+        avatar: socket.data.avatar || '🦋',
+        text: safeText,
         time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
       };
 
-      // Store in history (last 50)
-      if (!roomHistory.has(room)) roomHistory.set(room, []);
-      const history = roomHistory.get(room);
+      if (!roomHistory.has(safeRoom)) roomHistory.set(safeRoom, []);
+      const history = roomHistory.get(safeRoom);
       history.push(msg);
       if (history.length > 50) history.shift();
 
-      io.to(room).emit('room_message', msg);
+      io.to(safeRoom).emit('room_message', msg);
     });
 
     socket.on('leave_room', ({ room }) => {
-      socket.leave(room);
-      const count = io.sockets.adapter.rooms.get(room)?.size || 0;
-      io.to(room).emit('room_users', count);
+      const safeRoom = room?.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+      if (!safeRoom) return;
+      socket.leave(safeRoom);
+      const count = io.sockets.adapter.rooms.get(safeRoom)?.size || 0;
+      io.to(safeRoom).emit('room_users', count);
     });
 
-    // ── Booking Direct Messages (real-time) ──────────────────────────────────
-    socket.on('join_booking_room', ({ room, userId }) => {
+    // ── Booking Direct Messages — authenticated only ──────────────────────────
+    socket.on('join_booking_room', ({ room }) => {
+      if (!socket.data.authenticated) {
+        socket.emit('error', { message: 'Authentication required to join booking rooms' });
+        return;
+      }
+      if (!room || typeof room !== 'string') return;
+      // Booking rooms are prefixed booking_<bookingId> — validate format
+      if (!/^booking_[a-fA-F0-9]{24}$/.test(room)) {
+        socket.emit('error', { message: 'Invalid booking room format' });
+        return;
+      }
       socket.join(room);
       socket.data.bookingRoom = room;
     });
 
     socket.on('leave_booking_room', ({ room }) => {
-      socket.leave(room);
+      if (room) socket.leave(room);
     });
 
     // ── Disconnect ────────────────────────────────────────────────────────────
@@ -143,11 +228,11 @@ const initSocket = (server) => {
         activeUsers.delete(socket.id);
         io.emit('active_users_count', activeUsers.size);
       }
-      // Update room count if was in a room
       if (socket.data.room) {
         const count = io.sockets.adapter.rooms.get(socket.data.room)?.size || 0;
         io.to(socket.data.room).emit('room_users', count);
       }
+      msgRateLimits.delete(socket.id);
     });
   });
 

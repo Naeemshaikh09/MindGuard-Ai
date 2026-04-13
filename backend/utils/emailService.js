@@ -93,14 +93,33 @@ async function sendBookingConfirmationEmail(toEmail, { patientName, doctorName, 
   });
 }
 
+// Escape HTML to prevent XSS in email templates — user-controlled content must always go through this
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
 async function sendSessionSummaryEmail(toEmail, { patientName, doctorName, date, summary, recommendations, followUpInterval, bookingId }) {
   if (!isEmailConfigured() || !toEmail) return;
   const transporter = createTransporter();
-  const recList = recommendations?.map(r => `<li style="color:#475569;font-size:13px;margin-bottom:6px;">${r}</li>`).join('') || '';
+  // Escape all user-controlled fields — summary and recommendations come from AI but
+  // may contain user-provided content (session notes, doctor input) — must be escaped
+  const safeSummary = escapeHtml(summary);
+  const safePatientName = escapeHtml(patientName);
+  const safeDoctorName = escapeHtml(doctorName);
+  const safeDate = escapeHtml(date);
+  const safeFollowUp = escapeHtml(followUpInterval || '2 weeks');
+  const recList = recommendations?.map(r =>
+    `<li style="color:#475569;font-size:13px;margin-bottom:6px;">${escapeHtml(r)}</li>`
+  ).join('') || '';
   await transporter.sendMail({
     from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
     to: toEmail,
-    subject: `Your Session Summary — ${date}`,
+    subject: `Your Session Summary — ${safeDate}`,
     html: `
       <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:0;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
         <div style="background:linear-gradient(135deg,#6c63ff,#8b5cf6);padding:28px 32px;">
@@ -108,13 +127,13 @@ async function sendSessionSummaryEmail(toEmail, { patientName, doctorName, date,
           <p style="color:rgba(255,255,255,0.85);margin:4px 0 0;font-size:13px;">MindGuard Care</p>
         </div>
         <div style="padding:28px 32px;">
-          <p style="color:#1e293b;font-size:15px;">Hi <strong>${patientName}</strong>, here's your session summary from ${date} with ${doctorName}.</p>
+          <p style="color:#1e293b;font-size:15px;">Hi <strong>${safePatientName}</strong>, here's your session summary from ${safeDate} with ${safeDoctorName}.</p>
           <div style="background:#f8fafc;border-radius:12px;padding:16px;margin:16px 0;">
             <p style="color:#1e293b;font-size:13px;font-weight:700;margin:0 0 8px;">Session Overview</p>
-            <p style="color:#475569;font-size:13px;margin:0;line-height:1.6;">${summary}</p>
+            <p style="color:#475569;font-size:13px;margin:0;line-height:1.6;">${safeSummary}</p>
           </div>
           ${recList ? `<div style="margin:16px 0;"><p style="color:#1e293b;font-size:13px;font-weight:700;margin:0 0 8px;">Recommendations</p><ul style="margin:0;padding-left:20px;">${recList}</ul></div>` : ''}
-          <p style="color:#64748b;font-size:13px;">Recommended follow-up: <strong>${followUpInterval || '2 weeks'}</strong></p>
+          <p style="color:#64748b;font-size:13px;">Recommended follow-up: <strong>${safeFollowUp}</strong></p>
           <a href="${process.env.FRONTEND_URL || 'http://localhost:3000'}/bookings/${bookingId}/summary" style="display:block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;text-align:center;padding:14px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;margin-top:20px;">View Full Summary →</a>
         </div>
         <div style="background:#f8fafc;padding:16px 32px;border-top:1px solid #e2e8f0;">

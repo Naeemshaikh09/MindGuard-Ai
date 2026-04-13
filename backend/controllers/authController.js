@@ -422,8 +422,9 @@ const verifyOTPAndReset = async (req, res) => {
     }
 
     const user = await User.findOne({ displayName: displayName.trim().toLowerCase() });
+    // Return same message whether user not found or OTP invalid — prevents account enumeration
     if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
+      return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
 
     // Validate OTP from Redis (keyed by userId — consistent with requestPasswordReset)
