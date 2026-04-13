@@ -85,7 +85,7 @@ export default function DoctorProfilePage() {
               <div className="card p-6">
                 <div className="flex items-start gap-5">
                   <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
-                    {doctor.photo ? (
+                    {doctor.photo && (doctor.photo.startsWith("http://") || doctor.photo.startsWith("https://")) ? (
                       <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = "none"; }} />
                     ) : (
                       <span className="text-3xl text-slate-400" style={{ fontWeight: 800 }}>{doctor.name.charAt(0)}</span>

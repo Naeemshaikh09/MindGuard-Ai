@@ -192,7 +192,7 @@ export default function Navbar() {
               <Link href={user?.role === "doctor" ? "/doctor-profile" : "/profile"}>
                 <Button variant="ghost" size="sm" className="h-8 gap-1.5 rounded-lg px-3 text-xs font-600 hidden sm:flex items-center" style={{ fontWeight: 600 }}>
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 overflow-hidden text-sm">
-                    {user?.avatar && (user.avatar.startsWith("http") || user.avatar.startsWith("data:")) ? (
+                    {user?.avatar && (user.avatar.startsWith("http://") || user.avatar.startsWith("https://")) ? (
                       <img src={user.avatar} alt="" className="h-full w-full object-cover" />
                     ) : (
                       user?.avatar || "🦋"

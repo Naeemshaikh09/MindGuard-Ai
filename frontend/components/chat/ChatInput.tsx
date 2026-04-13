@@ -84,6 +84,7 @@ export default function ChatInput({ onSend, disabled = false, isSending = false 
         onKeyDown={handleKeyDown}
         disabled={disabled}
         rows={1}
+        maxLength={2000}
         className="flex-1 resize-none overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-relaxed transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
         aria-label="Chat message input"
         aria-multiline="true"

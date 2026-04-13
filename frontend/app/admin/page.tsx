@@ -3,6 +3,7 @@
 // Spec: admin-console/requirements.md — Requirement 2
 // Spec: admin-console/design.md — Overview dashboard page
 import { useEffect, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import api from "@/lib/api";
 import {
   Users, MessageSquare, AlertTriangle, BookOpen,
@@ -14,6 +15,7 @@ import MetricTile from "./components/MetricTile";
 import SkeletonPanel from "./components/SkeletonPanel";
 import ErrorPanel from "./components/ErrorPanel";
 import RoleGuard from "./components/RoleGuard";
+import { getStoredUser } from "@/lib/storage";
 
 type OverviewStats = {
   totalUsers: number;
@@ -38,13 +40,28 @@ type OverviewStats = {
 
 const REFRESH_INTERVAL = 60_000; // 60 seconds per spec 2.8
 
+const ADMIN_ROLES = new Set([
+  "admin", "super_admin", "verification_admin", "support_admin",
+  "moderation_admin", "finance_admin", "developer_ops", "developer",
+]);
+
 export default function AdminOverviewPage() {
+  const router = useRouter();
   const [stats, setStats] = useState<OverviewStats | null>(null);
   const [weeklySignups, setWeeklySignups] = useState<{ _id: string; count: number }[]>([]);
   const [riskDist, setRiskDist] = useState<{ _id: string; count: number }[]>([]);
   const [bookingStats, setBookingStats] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Client-side role guard — middleware handles the redirect but this prevents
+  // a brief flash of admin data if the cookie is present but the role is wrong
+  useEffect(() => {
+    const user = getStoredUser();
+    if (user && !ADMIN_ROLES.has(user.role)) {
+      router.replace("/dashboard");
+    }
+  }, [router]);
 
   const loadStats = useCallback(async () => {
     try {

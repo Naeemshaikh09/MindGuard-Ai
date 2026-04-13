@@ -122,8 +122,7 @@ const ChatBubble = memo(function ChatBubble({
       {isUser && (
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl overflow-hidden bg-gradient-to-br from-primary to-indigo-600 shadow-sm">
           {isAvatarUrl ? (
-            <img src={userAvatar!} alt="you" className="h-full w-full object-cover" />
-          ) : userAvatar ? (
+            <img src={userAvatar!} alt="you" className="h-full w-full object-cover" />          ) : userAvatar ? (
             <span className="text-sm">{userAvatar}</span>
           ) : (
             <span className="text-[10px] font-black text-white">You</span>

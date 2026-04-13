@@ -33,8 +33,11 @@ function decrypt(ciphertext) {
     const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
     decipher.setAuthTag(tag);
     return decipher.update(data) + decipher.final('utf8');
-  } catch {
-    return ''; // decryption failed — return empty rather than crash
+  } catch (err) {
+    // Log decryption failures — helps diagnose key rotation or data corruption issues
+    const logger = require('./logger');
+    logger.error('decrypt() failed: ' + err.message);
+    return ''; // return empty rather than crash — caller must handle empty string
   }
 }
 

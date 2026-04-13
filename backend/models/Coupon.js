@@ -14,4 +14,7 @@ const couponSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 // code unique index is created by unique:true in schema definition
+// Compound index for coupon lookup in paymentController (isActive + expiresAt)
+couponSchema.index({ isActive: 1, expiresAt: 1 });
+couponSchema.index({ code: 1, isActive: 1 }); // fast lookup by code
 module.exports = mongoose.model('Coupon', couponSchema);
