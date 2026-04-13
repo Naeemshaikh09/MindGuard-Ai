@@ -255,11 +255,16 @@ function requireAdminRole(allowedRoles) {
       return next();
     }
 
+    // developer_ops bypasses all role checks (developer is normalized to developer_ops above)
+    if (role === 'developer_ops') {
+      req.adminRole = role;
+      return next();
+    }
+
     if (!allowedRoles.includes(role)) {
       return res.status(403).json({
         success: false,
         message: 'Access restricted. You do not have permission for this section.',
-        // Never reveal what the restricted data contains (spec: admin-console/design.md)
       });
     }
 
