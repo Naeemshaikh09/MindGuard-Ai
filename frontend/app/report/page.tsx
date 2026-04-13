@@ -122,6 +122,7 @@ function ReportContent() {
                   Additional details <span className="text-slate-400 normal-case">(optional)</span>
                 </label>
                 <textarea value={description} onChange={e => setDescription(e.target.value)} rows={4}
+                  maxLength={1000}
                   placeholder="Describe what happened..."
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-primary focus:bg-white resize-none transition-colors" />
               </div>

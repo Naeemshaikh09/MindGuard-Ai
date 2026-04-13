@@ -141,6 +141,7 @@ function DoctorsContent() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input value={search} onChange={e => setSearch(e.target.value)}
                 placeholder="Search by name or specialization..."
+                maxLength={100}
                 className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-4 text-sm outline-none focus:border-primary transition-colors" />
             </div>
             <button onClick={() => setShowFilters(f => !f)}
@@ -249,7 +250,7 @@ function DoctorsContent() {
                   <div className="flex items-start gap-3 p-5 pb-4">
                     <div className="relative shrink-0">
                       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden">
-                        {doc.photo ? (
+                        {doc.photo && (doc.photo.startsWith("http://") || doc.photo.startsWith("https://")) ? (
                           <img src={doc.photo} alt={doc.name} className="h-full w-full object-cover"
                             onError={e => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
                         ) : (

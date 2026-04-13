@@ -132,7 +132,8 @@ export default function ProgressPage() {
                       a.href = url;
                       a.download = `mindguard-data-${Date.now()}.json`;
                       a.click();
-                      URL.revokeObjectURL(url);
+                      // Defer revocation — immediate revoke can cancel the download on some browsers
+                      setTimeout(() => URL.revokeObjectURL(url), 10000);
                     } catch (e: any) {
                       const msg = e?.response?.data?.message || "Export failed. Try again later.";
                       setExportError(msg);
