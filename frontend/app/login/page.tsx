@@ -57,8 +57,9 @@ function LoginForm() {
           const res = await api.post("/auth/google", { credential: response.credential });
           const { token, refreshToken, user } = res.data.data;
           setToken(token); if (refreshToken) setRefreshToken(refreshToken); setStoredUser(user);
+          const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
           if (user?.role === "doctor") router.push("/doctor-dashboard");
-          else if (user?.role === "developer") router.push("/developer");
+          else if (ADMIN_ROLES.has(user?.role)) router.push("/admin");
           else router.push(searchParams.get("redirect") || "/dashboard");
         } catch (err: any) { setError(err?.response?.data?.message || "Google sign-in failed."); }
         finally { setGoogleLoading(false); }
@@ -72,8 +73,9 @@ function LoginForm() {
     try {
       const res = await loginUser({ displayName: identifier, password });
       const role = res.data?.user?.role;
+      const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
       if (role === "doctor") router.push("/doctor-dashboard");
-      else if (role === "developer") router.push("/developer");
+      else if (ADMIN_ROLES.has(role)) router.push("/admin");
       else router.push(searchParams.get("redirect") || "/dashboard");
     } catch (err: any) { setError(err?.response?.data?.message || "Invalid credentials."); }
     finally { setLoading(false); }
