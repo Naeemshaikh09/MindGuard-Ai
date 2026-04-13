@@ -60,7 +60,7 @@ export default function AdminBookingsPage() {
     }
   }, [statusFilter, search]);
 
-  useEffect(() => { load(1); }, []);
+  useEffect(() => { load(1); }, [load]);
 
   const handleCancel = async (reason: string) => {
     if (!dialog) return;

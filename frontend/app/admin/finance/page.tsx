@@ -1,7 +1,7 @@
 "use client";
 // Revenue & Finance
 // Spec: admin-console/requirements.md — Requirement 9
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import api from "@/lib/api";
 import { toast } from "@/lib/toast";
 import { DollarSign, RefreshCw } from "lucide-react";
@@ -24,7 +24,7 @@ export default function FinancePage() {
   const [error, setError] = useState("");
   const [payoutDialog, setPayoutDialog] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const [revRes, payRes, couRes] = await Promise.all([
@@ -41,15 +41,19 @@ export default function FinancePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { load(); const i = setInterval(load, REFRESH); return () => clearInterval(i); }, []);
+  useEffect(() => { load(); const i = setInterval(load, REFRESH); return () => clearInterval(i); }, [load]);
 
   const processPayout = async (doctorId: string, reason: string) => {
-    await api.post(`/admin/finance/payouts/${doctorId}/process`, { reason });
-    toast.success("Payout processed.");
-    setPayoutDialog(null);
-    load();
+    try {
+      await api.post(`/admin/finance/payouts/${doctorId}/process`, { reason });
+      toast.success("Payout processed.");
+      setPayoutDialog(null);
+      load();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Failed to process payout.");
+    }
   };
 
   const deactivateCoupon = async (id: string) => {

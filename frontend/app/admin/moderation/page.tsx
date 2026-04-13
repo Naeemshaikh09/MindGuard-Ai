@@ -58,7 +58,7 @@ export default function ModerationQueuePage() {
 
   useEffect(() => {
     load(1);
-    const interval = setInterval(() => load(page), REFRESH_INTERVAL);
+    const interval = setInterval(() => load(1), REFRESH_INTERVAL);
     return () => clearInterval(interval);
   }, [load]);
 

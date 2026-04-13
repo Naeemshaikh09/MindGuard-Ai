@@ -50,7 +50,7 @@ export default function DoctorVerificationQueuePage() {
     }
   }, [page, status]);
 
-  useEffect(() => { load(1, status); }, [status]);
+  useEffect(() => { load(1, status); }, [status, load]);
 
   const handleBulkAssign = async () => {
     if (selected.size === 0) return;
