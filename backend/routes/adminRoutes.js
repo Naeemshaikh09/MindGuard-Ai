@@ -574,7 +574,7 @@ router.get('/finance/payouts', protect, require2FA, requireAdminRole(['finance_a
   }
 });
 
-router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
+router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), async (req, res) => {
   try {
     const Doctor = require('../models/Doctor');
     const { maskBankAccount } = require('../utils/maskPII');
@@ -600,7 +600,7 @@ router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAd
   }
 });
 
-router.post('/finance/refunds/:bookingId', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), requireAdminReauth, async (req, res) => {
+router.post('/finance/refunds/:bookingId', protect, require2FA, requireAdminRole(['finance_admin', 'super_admin']), async (req, res) => {
   try {
     const Booking = require('../models/Booking');
     const { reason = '' } = req.body;
@@ -638,7 +638,7 @@ router.put('/finance/coupons/:id/deactivate', protect, require2FA, requireAdminR
 
 // ─── System Health Routes ─────────────────────────────────────────────────────
 // Spec: admin-console/requirements.md — Requirement 10
-router.get('/system/health', protect, requireAdmin, async (req, res) => {
+router.get('/system/health', protect, require2FA, requireAdminRole(['developer_ops', 'super_admin']), async (req, res) => {
   try {
     const mongoose = require('mongoose');
     const components = {};
@@ -669,7 +669,7 @@ router.get('/system/health', protect, requireAdmin, async (req, res) => {
   }
 });
 
-router.get('/system/version', protect, requireAdmin, (req, res) => {
+router.get('/system/version', protect, require2FA, requireAdminRole(['developer_ops', 'super_admin']), (req, res) => {
   const pkg = require('../package.json');
   return res.json({
     success: true,

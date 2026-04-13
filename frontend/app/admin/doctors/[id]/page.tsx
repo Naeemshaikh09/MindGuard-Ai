@@ -139,11 +139,11 @@ export default function DoctorVerificationDetailPage() {
     setLoading(true);
     try {
       const res = await api.get(`/admin/doctors/${id}/verification`);
-      setDoctor(res.data.data.doctor);
-      // Load verification event history
-      const histRes = await api.get(`/admin/doctors/${id}/verification`).catch(() => null);
-      if (histRes?.data?.data?.doctor?.verificationHistory) {
-        setHistory(histRes.data.data.doctor.verificationHistory);
+      const doctor = res.data.data.doctor;
+      setDoctor(doctor);
+      // Use embedded verificationHistory from the doctor document
+      if (doctor?.verificationHistory?.length) {
+        setHistory(doctor.verificationHistory);
       }
       setError("");
     } catch (e: any) {
