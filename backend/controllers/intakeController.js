@@ -13,9 +13,23 @@ const submitIntake = async (req, res) => {
     const booking = await Booking.findOne({ _id: bookingId, userId: req.user._id });
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
 
+    // Allowlist only safe patient-submitted fields — prevents mass assignment
+    const {
+      primaryConcern, therapyGoals, currentMedications, previousDiagnoses,
+      previousTherapy, previousTherapyDetails, sleepPattern, exerciseFrequency,
+      substanceUse, emergencyContactName, emergencyContactPhone,
+      consentToRecord, additionalNotes,
+    } = req.body;
+
     const form = await IntakeForm.findOneAndUpdate(
       { bookingId },
-      { ...req.body, bookingId, userId: req.user._id, doctorId: booking.doctorId },
+      {
+        primaryConcern, therapyGoals, currentMedications, previousDiagnoses,
+        previousTherapy, previousTherapyDetails, sleepPattern, exerciseFrequency,
+        substanceUse, emergencyContactName, emergencyContactPhone,
+        consentToRecord, additionalNotes,
+        bookingId, userId: req.user._id, doctorId: booking.doctorId,
+      },
       { upsert: true, returnDocument: 'after' }
     );
 

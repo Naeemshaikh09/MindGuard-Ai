@@ -75,7 +75,7 @@ const completeDay = async (req, res) => {
     if (!progress.completedDays.includes(dayNum)) {
       progress.completedDays.push(dayNum);
     }
-    if (notes) progress.notes = notes;
+    if (notes) progress.notes = String(notes).slice(0, 2000);
 
     // Advance to next day
     const nextDay = Math.max(...progress.completedDays) + 1;

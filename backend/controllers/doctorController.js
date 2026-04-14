@@ -166,11 +166,12 @@ const registerDoctor = async (req, res) => {
         if (isEmailConfigured()) {
           const nodemailer = require('nodemailer');
           const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+          const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
           await transporter.sendMail({
             from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
             to: process.env.ALERT_EMAIL,
-            subject: `New Doctor Registration — Dr. ${doctor.name}`,
-            html: `<p>A new doctor has registered and is pending verification.</p><p><strong>Name:</strong> Dr. ${doctor.name}</p><p><strong>Category:</strong> ${doctor.category}</p><p><strong>Email:</strong> ${doctor.email}</p><p><strong>Registration No:</strong> ${doctor.registrationNumber}</p><p><a href="${process.env.FRONTEND_URL}/admin">Review in Admin Panel →</a></p>`,
+            subject: `New Doctor Registration — Dr. ${esc(doctor.name)}`,
+            html: `<p>A new doctor has registered and is pending verification.</p><p><strong>Name:</strong> Dr. ${esc(doctor.name)}</p><p><strong>Category:</strong> ${esc(doctor.category)}</p><p><strong>Email:</strong> ${esc(doctor.email)}</p><p><strong>Registration No:</strong> ${esc(doctor.registrationNumber)}</p><p><a href="${process.env.FRONTEND_URL}/admin">Review in Admin Panel →</a></p>`,
           }).catch(() => {});
         }
       } catch { /* non-blocking */ }
@@ -329,12 +330,13 @@ const verifyDoctor = async (req, res) => {
         if (isEmailConfigured()) {
           const nodemailer = require('nodemailer');
           const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+          const safeName = String(doctor.name || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
           await transporter.sendMail({
             from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
             to: doctor.email,
             subject: '🎉 Your MindGuard Care profile is approved!',
             html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
-              <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${doctor.name}! 🧠</h2>
+              <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${safeName}! 🧠</h2>
               <p style="color:#475569;">Your profile has been verified and is now live on our platform.</p>
               <a href="${process.env.FRONTEND_URL}/doctor-login" style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">Login to Your Dashboard →</a>
               <p style="color:#94a3b8;font-size:12px;margin-top:24px;">MindGuard Care · DPDP Act 2023 Compliant</p>
