@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, X, ChevronDown, LogOut, Settings, LayoutDashboard, Bell, Search } from "lucide-react";
+import { Menu, X, ChevronDown, LogOut, Settings, LayoutDashboard, Bell, Search, Shield, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PageContainer from "./PageContainer";
 import { logoutUser } from "@/lib/auth";
@@ -72,26 +72,34 @@ export default function Navbar() {
   const isActive = (href: string) => pathname === href;
 
   return (
-    <header className={`sticky top-0 z-50 transition-all duration-200 ${
+    <header className={`sticky top-0 z-50 transition-all duration-300 ${
       scrolled
-        ? "bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-sm"
-        : "bg-white/80 backdrop-blur-md border-b border-transparent"
+        ? "bg-white/98 backdrop-blur-2xl border-b border-slate-200/60 shadow-sm"
+        : "bg-white/90 backdrop-blur-xl border-b border-slate-100/40"
     }`}>
-      <PageContainer className="flex h-16 items-center justify-between gap-4">
+      <PageContainer className="flex h-[72px] items-center justify-between gap-6">
 
-        {/* Logo */}
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 group">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl gradient-brand shadow-brand">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        {/* Logo - Enhanced with trust badge */}
+        <Link href="/" className="flex shrink-0 items-center gap-3 group">
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl gradient-brand shadow-brand group-hover:shadow-lg transition-all duration-300">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
               <path d="M8 12s1.5-2 4-2 4 2 4 2"/>
               <path d="M9 9h.01M15 9h.01"/>
             </svg>
+            {/* Trust indicator */}
+            <div className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 border-2 border-white">
+              <Shield className="h-2.5 w-2.5 text-white" />
+            </div>
           </div>
-          <div>
-            <span className="text-sm font-800 tracking-tight text-slate-900 group-hover:text-primary transition-colors" style={{ fontWeight: 800 }}>
-              MindGuard <span className="gradient-text">AI</span>
-            </span>
+          <div className="hidden sm:block">
+            <div className="flex items-center gap-1.5">
+              <span className="text-base font-900 tracking-tight text-slate-900 group-hover:text-primary transition-colors" style={{ fontWeight: 900 }}>
+                MindGuard
+              </span>
+              <span className="gradient-text text-base font-900" style={{ fontWeight: 900 }}>AI</span>
+            </div>
+            <p className="text-[10px] text-slate-400 -mt-0.5" style={{ fontWeight: 500 }}>DPDP Compliant</p>
           </div>
         </Link>
 
