@@ -137,33 +137,101 @@ const requireRole = (...roles) => (req, res, next) => {
   next();
 };
 
-// Middleware: require verified doctor (approved + 2FA configured)
+// Middleware: require verified doctor (approved + 2FA configured + registration not expired)
+// Enhanced version with audit logging and registration expiry checks
 const requireVerifiedDoctor = async (req, res, next) => {
   try {
+    // Skip if not a doctor (allows other roles to pass through)
     if (!req.user || req.user.role !== 'doctor') return next();
 
     const Doctor = require('../models/Doctor');
-    const doctor = await Doctor.findById(req.user.linkedDoctorId)
-      .select('verificationStatus isVerified twoFactorEnabled');
+    const AuditLog = require('../models/AuditLog');
+    const logger = require('../utils/logger');
+    
+    // Find doctor profile linked to user account
+    const doctor = await Doctor.findOne({ userId: req.user._id })
+      .select('verificationStatus isVerified twoFactorEnabled registrationExpiryDate name email');
 
-    if (!doctor || doctor.verificationStatus !== 'approved' || !doctor.isVerified) {
-      return res.status(403).json({
+    if (!doctor) {
+      logger.warn(`Doctor profile not found for user: ${req.user._id}`);
+      return res.status(404).json({
         success: false,
-        message: 'Doctor account not yet verified. Access restricted.',
-        verificationStatus: doctor?.verificationStatus || 'unknown',
+        message: 'Doctor profile not found. Please complete your registration.',
       });
     }
 
+    // Check verification status
+    if (!doctor.isVerified || doctor.verificationStatus !== 'approved') {
+      // Log unauthorized access attempt
+      await AuditLog.create({
+        userId: req.user._id,
+        action: 'UNVERIFIED_DOCTOR_ACCESS_ATTEMPT',
+        resource: 'patient_data',
+        resourceId: doctor._id,
+        metadata: {
+          verificationStatus: doctor.verificationStatus,
+          isVerified: doctor.isVerified,
+          route: req.originalUrl,
+        },
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent']?.slice(0, 200),
+      }).catch(() => {}); // Non-blocking
+
+      logger.warn(`Unverified doctor attempted patient data access: ${doctor._id} (status: ${doctor.verificationStatus})`);
+
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is pending verification. Please complete the verification process to access patient data.',
+        verificationStatus: doctor.verificationStatus,
+        needsVerification: true,
+      });
+    }
+
+    // Check registration expiry
+    if (doctor.registrationExpiryDate && doctor.registrationExpiryDate < new Date()) {
+      // Log expired registration access attempt
+      await AuditLog.create({
+        userId: req.user._id,
+        action: 'EXPIRED_REGISTRATION_ACCESS_ATTEMPT',
+        resource: 'patient_data',
+        resourceId: doctor._id,
+        metadata: {
+          registrationExpiryDate: doctor.registrationExpiryDate,
+          route: req.originalUrl,
+        },
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent']?.slice(0, 200),
+      }).catch(() => {}); // Non-blocking
+
+      logger.warn(`Doctor with expired registration attempted access: ${doctor._id} (expired: ${doctor.registrationExpiryDate})`);
+
+      return res.status(403).json({
+        success: false,
+        message: 'Your registration has expired. Please renew your registration to continue accessing patient data.',
+        registrationExpired: true,
+        registrationExpiryDate: doctor.registrationExpiryDate,
+      });
+    }
+
+    // Check 2FA requirement
     if (!doctor.twoFactorEnabled) {
       return res.status(403).json({
         success: false,
         message: '2FA is required for verified doctors. Please configure TOTP in your settings.',
+        requires2FA: true,
       });
     }
 
+    // Attach doctor to request for downstream use
+    req.doctor = doctor;
     next();
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    const logger = require('../utils/logger');
+    logger.error('requireVerifiedDoctor middleware error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error during verification check',
+    });
   }
 };
 
