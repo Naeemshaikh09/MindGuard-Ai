@@ -327,6 +327,135 @@ describe('6.6 Data Security', () => {
   });
 });
 
+// ─── 6.7 File Upload Abuse ───────────────────────────────────────────────────
+describe('6.7 File Upload Abuse', () => {
+  test('upload without auth token returns 401', async () => {
+    const res = await request(BASE_URL).post('/api/upload/profile-photo')
+      .attach('file', Buffer.from('fake image data'), 'test.jpg');
+    expect([401, 429]).toContain(res.status);
+  });
+
+  test('upload with disallowed MIME type rejected', async () => {
+    if (!user1Token) { console.warn('Skipping: user1Token not set'); return; }
+    // Try to upload an HTML file (disallowed MIME type)
+    const res = await request(BASE_URL).post('/api/upload/profile-photo')
+      .set('Authorization', `Bearer ${user1Token}`)
+      .attach('file', Buffer.from('<html><body>test</body></html>'), { filename: 'test.html', contentType: 'text/html' });
+    // Should be rejected with 400, 415, or 422
+    expect([400, 415, 422, 429]).toContain(res.status);
+    if (res.status !== 429) {
+      expect(res.body.success).toBe(false);
+    }
+  });
+
+  test('upload with JavaScript MIME type rejected', async () => {
+    if (!user1Token) { console.warn('Skipping: user1Token not set'); return; }
+    const res = await request(BASE_URL).post('/api/upload/profile-photo')
+      .set('Authorization', `Bearer ${user1Token}`)
+      .attach('file', Buffer.from('alert(1)'), { filename: 'malware.js', contentType: 'application/javascript' });
+    expect([400, 415, 422, 429]).toContain(res.status);
+    if (res.status !== 429) {
+      expect(res.body.success).toBe(false);
+    }
+  });
+
+  test('oversized file upload rejected', async () => {
+    if (!user1Token) { console.warn('Skipping: user1Token not set'); return; }
+    // Create a buffer larger than 5MB (5 * 1024 * 1024 bytes)
+    const largeBuffer = Buffer.alloc(6 * 1024 * 1024, 'a');
+    const res = await request(BASE_URL).post('/api/upload/profile-photo')
+      .set('Authorization', `Bearer ${user1Token}`)
+      .attach('file', largeBuffer, { filename: 'large.jpg', contentType: 'image/jpeg' });
+    // Should be rejected with 413 (Payload Too Large) or 400
+    expect([400, 413, 429]).toContain(res.status);
+    if (res.status !== 429) {
+      expect(res.body.success).toBe(false);
+    }
+  });
+
+  test('double extension file rejected', async () => {
+    if (!user1Token) { console.warn('Skipping: user1Token not set'); return; }
+    const res = await request(BASE_URL).post('/api/upload/profile-photo')
+      .set('Authorization', `Bearer ${user1Token}`)
+      .attach('file', Buffer.from('fake data'), { filename: 'malware.exe.jpg', contentType: 'image/jpeg' });
+    // The fileUpload middleware should detect double extension and reject
+    expect([400, 422, 429]).toContain(res.status);
+    if (res.status !== 429) {
+      expect(res.body.success).toBe(false);
+    }
+  });
+});
+
+// ─── 6.8 Sensitive Field Exposure (Extended) ─────────────────────────────────
+describe('6.8 Sensitive Field Exposure — Extended Checks', () => {
+  test('GET /api/auth/me never returns password, tokenVersion, twoFactorSecret', async () => {
+    if (!user1Token) { console.warn('Skipping: user1Token not set'); return; }
+    const res = await request(BASE_URL).get('/api/auth/me')
+      .set('Authorization', `Bearer ${user1Token}`);
+    expect([200, 429]).toContain(res.status);
+    if (res.status === 200) {
+      const user = res.body.data && res.body.data.user;
+      expect(user.password).toBeUndefined();
+      expect(user.tokenVersion).toBeUndefined();
+      expect(user.twoFactorSecret).toBeUndefined();
+    }
+  });
+
+  test('GET /api/doctors never returns sensitive fields', async () => {
+    const res = await request(BASE_URL).get('/api/doctors');
+    expect(res.status).toBe(200);
+    const doctors = (res.body.data && res.body.data.doctors) || [];
+    doctors.forEach(function(doc) {
+      // Core sensitive fields
+      expect(doc.password).toBeUndefined();
+      expect(doc.bankDetails).toBeUndefined();
+      expect(doc.twoFactorSecret).toBeUndefined();
+      // New sensitive fields from v2 architecture
+      expect(doc.tokenVersion).toBeUndefined();
+      expect(doc.verificationHistory).toBeUndefined();
+      expect(doc.bankDetailsEncrypted).toBeUndefined();
+      expect(doc.digilockerVerified).toBeUndefined();
+    });
+  });
+
+  test('GET /api/admin/users (if accessible) never returns passwords', async () => {
+    if (!user1Token) { console.warn('Skipping: user1Token not set'); return; }
+    const res = await request(BASE_URL).get('/api/admin/users')
+      .set('Authorization', `Bearer ${user1Token}`);
+    // Will return 403 for non-admin, but if 200, check the response
+    if (res.status === 200) {
+      const users = (res.body.data && res.body.data.users) || [];
+      users.forEach(function(u) {
+        expect(u.password).toBeUndefined();
+        expect(u.twoFactorSecret).toBeUndefined();
+      });
+    }
+    // Non-admin should get 403, not 500
+    if (res.status !== 200 && res.status !== 429) {
+      expect([401, 403]).toContain(res.status);
+    }
+  });
+
+  test('recursive field check — no forbidden fields in nested objects', async () => {
+    if (!user1Token) { console.warn('Skipping: user1Token not set'); return; }
+    const res = await request(BASE_URL).get('/api/auth/me')
+      .set('Authorization', `Bearer ${user1Token}`);
+    if (res.status === 200) {
+      const forbiddenFields = ['password', 'tokenVersion', 'twoFactorSecret', 'bankDetails', 'bankDetailsEncrypted'];
+      const checkObject = (obj, path = '') => {
+        if (!obj || typeof obj !== 'object') return;
+        Object.keys(obj).forEach(key => {
+          expect(forbiddenFields).not.toContain(key);
+          if (typeof obj[key] === 'object' && obj[key] !== null) {
+            checkObject(obj[key], `${path}.${key}`);
+          }
+        });
+      };
+      checkObject(res.body);
+    }
+  });
+});
+
 // ─── Cleanup ──────────────────────────────────────────────────────────────────
 afterAll(async () => {
   if (user1Token) await request(BASE_URL).delete('/api/auth/account').set('Authorization', `Bearer ${user1Token}`);
