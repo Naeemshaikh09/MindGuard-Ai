@@ -11,8 +11,11 @@ import Link from "next/link";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, Calendar, Clock,
   Video, Phone, MessageSquare, CreditCard, User, Edit2,
+  Shield, Lock, Star, Award, AlertTriangle, Info
 } from "lucide-react";
-import Stepper from "@/components/common/Stepper";
+import Stepper from "@/components/shared/Stepper";
+import TrustBar from "@/components/shared/TrustBar";
+import CrisisBanner from "@/components/shared/CrisisBanner";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Doctor = {
@@ -23,6 +26,9 @@ type Doctor = {
   sessionFees: { thirtyMin: number; fortyFiveMin: number; sixtyMin: number };
   sessionModes: string[];
   languages: string[];
+  rating: number;
+  reviewCount: number;
+  isVerified: boolean;
 };
 
 type BookingResult = {
@@ -37,26 +43,32 @@ type BookingResult = {
   doctor: { name: string };
 };
 
-// 5 steps per design spec section 9
-type Step = "slot" | "details" | "review" | "payment" | "confirm";
-const STEP_LABELS = ["Date & Time", "Details", "Review", "Payment", "Confirmed"];
-
-const DURATIONS = [
-  { value: 30, label: "30 min", key: "thirtyMin" as const },
-  { value: 45, label: "45 min", key: "fortyFiveMin" as const },
-  { value: 60, label: "60 min", key: "sixtyMin" as const },
+// Enhanced 5-step flow per design spec
+type Step = "session" | "datetime" | "details" | "payment" | "confirm";
+const STEP_CONFIG = [
+  { id: "session", label: "Session Type", description: "Choose duration & mode" },
+  { id: "datetime", label: "Date & Time", description: "Pick your slot" },
+  { id: "details", label: "Details", description: "Reason & preferences" },
+  { id: "payment", label: "Payment", description: "Secure checkout" },
+  { id: "confirm", label: "Confirmed", description: "Booking complete" },
 ];
 
-const MODE_ICON: Record<string, React.ReactNode> = {
-  video: <Video className="h-4 w-4" />,
-  audio: <Phone className="h-4 w-4" />,
-  chat: <MessageSquare className="h-4 w-4" />,
+const DURATIONS = [
+  { value: 30, label: "30 minutes", key: "thirtyMin" as const, desc: "Quick consultation", popular: false },
+  { value: 45, label: "45 minutes", key: "fortyFiveMin" as const, desc: "Standard session", popular: false },
+  { value: 60, label: "60 minutes", key: "sixtyMin" as const, desc: "Deep dive session", popular: true },
+];
+
+const MODE_CONFIG = {
+  video: { icon: Video, label: "Video Call", desc: "Face-to-face online session", color: "text-blue-600", bg: "bg-blue-50" },
+  audio: { icon: Phone, label: "Audio Call", desc: "Voice-only session", color: "text-green-600", bg: "bg-green-50" },
+  chat: { icon: MessageSquare, label: "Text Chat", desc: "Written conversation", color: "text-purple-600", bg: "bg-purple-50" },
 };
 
 const PAYMENT_METHODS = [
-  { id: "upi",        label: "UPI",         icon: "📱", desc: "Google Pay, PhonePe, Paytm", apps: ["GPay","PhonePe","Paytm","BHIM"] },
-  { id: "card",       label: "Card",        icon: "💳", desc: "Credit / Debit card" },
-  { id: "netbanking", label: "Net Banking", icon: "🏦", desc: "All major banks" },
+  { id: "upi", label: "UPI", icon: "📱", desc: "Google Pay, PhonePe, Paytm", apps: ["GPay","PhonePe","Paytm","BHIM"], popular: true },
+  { id: "card", label: "Debit/Credit Card", icon: "💳", desc: "Visa, Mastercard, RuPay", popular: false },
+  { id: "netbanking", label: "Net Banking", icon: "🏦", desc: "All major banks", popular: false },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -89,21 +101,155 @@ function getFeeKey(duration: number): keyof Doctor["sessionFees"] {
   if (duration === 60) return "sixtyMin";
   return "thirtyMin";
 }
-// ─── Desktop Persistent Summary Sidebar ──────────────────────────────────────
+
+// ─── Enhanced Persistent Summary Sidebar ─────────────────────────────────────
 function BookingSummaryPanel({
   doctor, selectedDate, selectedTime, duration, mode,
-  fee, tax, total, couponDiscount, couponCode, step,
+  fee, tax, total, couponDiscount, couponCode, step, onEdit,
 }: {
   doctor: Doctor | null; selectedDate: string; selectedTime: string;
   duration: number; mode: string; fee: number; tax: number; total: number;
-  couponDiscount: number; couponCode: string; step: Step;
+  couponDiscount: number; couponCode: string; step: Step; onEdit: (step: Step) => void;
 }) {
-  if (!doctor || step === "confirm") return null;
+  if (!doctor) return null;
+
+  const modeConfig = MODE_CONFIG[mode as keyof typeof MODE_CONFIG];
+  const ModeIcon = modeConfig?.icon || Calendar;
 
   return (
-    <div className="hidden lg:block w-72 shrink-0">
-      <div className="sticky top-20 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-        <p className="text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 700 }}>
+    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-lg sticky top-8">
+      <div className="space-y-6">
+        {/* Doctor Info */}
+        <div className="flex items-center gap-4 pb-4 border-b border-slate-200">
+          <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-slate-100">
+            {doctor.photo ? (
+              <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" />
+            ) : (
+              <div className="h-full w-full flex items-center justify-center text-slate-400 text-lg" style={{ fontWeight: 800 }}>
+                {doctor.name.charAt(0)}
+              </div>
+            )}
+            {doctor.isVerified && (
+              <div className="absolute -bottom-1 -right-1 h-6 w-6 bg-emerald-500 rounded-full flex items-center justify-center border-2 border-white">
+                <CheckCircle2 className="h-3 w-3 text-white" />
+              </div>
+            )}
+          </div>
+          <div>
+            <h3 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>Dr. {doctor.name}</h3>
+            <p className="text-sm text-slate-600">{doctor.category}</p>
+            <div className="flex items-center gap-1 mt-1">
+              <Star className="h-3 w-3 text-amber-400 fill-current" />
+              <span className="text-xs text-slate-600" style={{ fontWeight: 600 }}>{doctor.rating} ({doctor.reviewCount})</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Booking Details */}
+        <div className="space-y-4">
+          <h4 className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Booking Summary</h4>
+          
+          {/* Session Type */}
+          {duration > 0 && (
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-slate-500" />
+                <span className="text-sm text-slate-700" style={{ fontWeight: 600 }}>{duration} minutes</span>
+              </div>
+              {step !== "session" && (
+                <button onClick={() => onEdit("session")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>
+                  Edit
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Mode */}
+          {mode && modeConfig && (
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+              <div className="flex items-center gap-2">
+                <ModeIcon className="h-4 w-4 text-slate-500" />
+                <span className="text-sm text-slate-700" style={{ fontWeight: 600 }}>{modeConfig.label}</span>
+              </div>
+              {step !== "session" && (
+                <button onClick={() => onEdit("session")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>
+                  Edit
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Date & Time */}
+          {selectedDate && selectedTime && (
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-slate-500" />
+                <div>
+                  <p className="text-sm text-slate-700" style={{ fontWeight: 600 }}>
+                    {new Date(selectedDate).toLocaleDateString('en-IN', { 
+                      weekday: 'short', month: 'short', day: 'numeric' 
+                    })}
+                  </p>
+                  <p className="text-xs text-slate-500">{selectedTime}</p>
+                </div>
+              </div>
+              {step !== "datetime" && step !== "session" && (
+                <button onClick={() => onEdit("datetime")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>
+                  Edit
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Pricing Breakdown */}
+        {fee > 0 && (
+          <div className="space-y-3 pt-4 border-t border-slate-200">
+            <h4 className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Price Breakdown</h4>
+            
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-600">Session fee</span>
+                <span className="text-slate-900" style={{ fontWeight: 600 }}>₹{fee}</span>
+              </div>
+              
+              {couponDiscount > 0 && (
+                <div className="flex justify-between text-green-600">
+                  <span>Discount ({couponCode})</span>
+                  <span style={{ fontWeight: 600 }}>-₹{couponDiscount}</span>
+                </div>
+              )}
+              
+              <div className="flex justify-between">
+                <span className="text-slate-600">Platform fee</span>
+                <span className="text-slate-900" style={{ fontWeight: 600 }}>₹{tax}</span>
+              </div>
+              
+              <div className="flex justify-between pt-2 border-t border-slate-200">
+                <span className="text-slate-900" style={{ fontWeight: 700 }}>Total</span>
+                <span className="text-lg text-slate-900" style={{ fontWeight: 800 }}>₹{total}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Trust Indicators */}
+        <div className="pt-4 border-t border-slate-200">
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="p-3 bg-blue-50 rounded-xl">
+              <Shield className="h-5 w-5 text-blue-500 mx-auto mb-1" />
+              <p className="text-xs text-blue-700" style={{ fontWeight: 600 }}>Secure Payment</p>
+            </div>
+            <div className="p-3 bg-green-50 rounded-xl">
+              <Lock className="h-5 w-5 text-green-500 mx-auto mb-1" />
+              <p className="text-xs text-green-700" style={{ fontWeight: 600 }}>Encrypted</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
           Booking Summary
         </p>
 

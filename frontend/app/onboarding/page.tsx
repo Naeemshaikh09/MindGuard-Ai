@@ -156,82 +156,155 @@ export default function OnboardingPage() {
 
   return (
     <main className="min-h-screen bg-white flex">
-      {/* Left panel */}
+      {/* Enhanced Left panel with better visual design */}
       <div className="hidden lg:flex lg:w-[45%] flex-col justify-between bg-gradient-to-br from-[#6c63ff] via-[#7c3aed] to-[#4f46e5] p-12 relative overflow-hidden">
+        {/* Enhanced background pattern */}
         <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-20 left-20 h-64 w-64 rounded-full bg-white blur-3xl" />
-          <div className="absolute bottom-20 right-10 h-48 w-48 rounded-full bg-white blur-2xl" />
+          <div className="absolute top-20 left-20 h-64 w-64 rounded-full bg-white blur-3xl animate-pulse" style={{ animationDuration: '4s' }} />
+          <div className="absolute bottom-20 right-10 h-48 w-48 rounded-full bg-white blur-2xl animate-pulse" style={{ animationDuration: '6s', animationDelay: '2s' }} />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-32 w-32 rounded-full bg-white blur-xl animate-pulse" style={{ animationDuration: '8s', animationDelay: '1s' }} />
         </div>
-        <div className="relative">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20">
-              <span className="text-lg">🧠</span>
+        
+        {/* Floating elements */}
+        <div className="absolute top-32 right-20 w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center animate-float">
+          <span className="text-2xl">🌟</span>
+        </div>
+        <div className="absolute bottom-32 left-20 w-12 h-12 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center animate-float" style={{ animationDelay: '2s' }}>
+          <span className="text-lg">💙</span>
+        </div>
+        
+        <div className="relative z-10">
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 group-hover:bg-white/30 transition-all duration-300">
+              <span className="text-2xl">🧠</span>
             </div>
-            <span className="text-base text-white" style={{ fontWeight: 800 }}>MindGuard AI</span>
+            <div>
+              <span className="text-xl text-white block" style={{ fontWeight: 900 }}>MindGuard AI</span>
+              <span className="text-sm text-white/70">Mental Wellness Platform</span>
+            </div>
           </Link>
         </div>
-        <div className="relative space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs text-white/90">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Join 10,000+ users on their wellness journey
+        
+        <div className="relative z-10 space-y-8">
+          <div className="inline-flex items-center gap-3 rounded-2xl bg-white/15 px-5 py-3 text-sm text-white/90 backdrop-blur-sm border border-white/20">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" style={{ animationDelay: '0.5s' }} />
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" style={{ animationDelay: '1s' }} />
+            </div>
+            <span style={{ fontWeight: 600 }}>Join 10,000+ users on their wellness journey</span>
           </div>
-          <h2 className="text-3xl text-white leading-snug" style={{ fontWeight: 800 }}>
-            Start your mental<br />wellness journey today.
-          </h2>
-          <div className="space-y-3">
+          
+          <div>
+            <h2 className="text-4xl text-white leading-tight mb-4" style={{ fontWeight: 900 }}>
+              Start your mental<br />
+              <span className="bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">
+                wellness journey
+              </span>
+            </h2>
+            <p className="text-lg text-white/80 leading-relaxed" style={{ fontWeight: 500 }}>
+              Join thousands who found healing, support, and hope with MindGuard.
+            </p>
+          </div>
+          
+          <div className="space-y-4">
             {[
-              "Free forever — no credit card needed",
-              "AI support in Hindi, Marathi & English",
-              "100% anonymous & DPDP compliant",
-              "Verified therapists across India",
-            ].map(item => (
-              <div key={item} className="flex items-center gap-2.5 text-sm text-white/80">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                {item}
+              { icon: "🆓", text: "Free forever — no credit card needed", desc: "Always free to start" },
+              { icon: "🤖", text: "AI support in Hindi, Marathi & English", desc: "24/7 multilingual assistance" },
+              { icon: "🔒", text: "100% anonymous & DPDP compliant", desc: "Your privacy protected" },
+              { icon: "🩺", text: "Verified therapists across India", desc: "RCI-registered professionals" },
+            ].map((item, index) => (
+              <div 
+                key={item.text} 
+                className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 hover:bg-white/10 transition-all duration-300"
+                style={{ animationDelay: `${index * 0.1}s` }}
+              >
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-sm shrink-0">
+                  <span className="text-lg">{item.icon}</span>
+                </div>
+                <div>
+                  <p className="text-sm text-white" style={{ fontWeight: 600 }}>{item.text}</p>
+                  <p className="text-xs text-white/60 mt-1">{item.desc}</p>
+                </div>
               </div>
             ))}
           </div>
-          {/* Avatar preview */}
-          <div className="flex items-center gap-3 rounded-2xl bg-white/10 p-4 backdrop-blur-sm">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20 overflow-hidden">
-              {customPhoto ? (
-                <img src={customPhoto} alt="avatar" className="h-full w-full object-cover" />
-              ) : (
-                <img src={selectedAvatar.src} alt={selectedAvatar.label} className="h-full w-full" />
-              )}
-            </div>
-            <div>
-              <p className="text-sm text-white" style={{ fontWeight: 700 }}>{customPhoto ? "Custom Photo" : selectedAvatar.label}</p>
-              <p className="text-xs text-white/60">Your anonymous identity</p>
+          
+          {/* Enhanced Avatar preview */}
+          <div className="relative overflow-hidden rounded-3xl bg-white/10 p-6 backdrop-blur-sm border border-white/20">
+            <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-2xl" />
+            <div className="relative flex items-center gap-4">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/20 overflow-hidden ring-2 ring-white/30">
+                {customPhoto ? (
+                  <img src={customPhoto} alt="avatar" className="h-full w-full object-cover" />
+                ) : (
+                  <img src={selectedAvatar.src} alt={selectedAvatar.label} className="h-full w-full" />
+                )}
+              </div>
+              <div>
+                <p className="text-base text-white mb-1" style={{ fontWeight: 700 }}>
+                  {customPhoto ? "Custom Photo" : selectedAvatar.label}
+                </p>
+                <p className="text-sm text-white/70">Your anonymous identity</p>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="text-xs text-white/60">Step {step} of 3</span>
+                  <div className="flex gap-1">
+                    {[1,2,3].map(i => (
+                      <div key={i} className={`h-1.5 w-6 rounded-full transition-all ${i <= step ? 'bg-white/60' : 'bg-white/20'}`} />
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <p className="relative text-xs text-white/40">© 2026 MindGuard AI · DPDP Act 2023 Compliant</p>
+        
+        <div className="relative z-10 flex items-center justify-between">
+          <p className="text-xs text-white/40">© 2026 MindGuard AI · DPDP Act 2023 Compliant</p>
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded-lg bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center">
+              <span className="text-xs">🇮🇳</span>
+            </div>
+            <span className="text-xs text-white/60">Made in India</span>
+          </div>
+        </div>
       </div>
 
-      {/* Right panel */}
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[420px]">
-          {/* Mobile logo */}
-          <div className="mb-6 flex items-center gap-2 lg:hidden">
-            <span className="text-2xl">🧠</span>
-            <span className="text-base text-slate-900" style={{ fontWeight: 800 }}>MindGuard AI</span>
+      {/* Enhanced Right panel with better form design */}
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 bg-gradient-to-br from-slate-50 via-white to-purple-50/20">
+        <div className="w-full max-w-[440px]">
+          {/* Enhanced Mobile logo */}
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10 border border-primary/20">
+              <span className="text-2xl">🧠</span>
+            </div>
+            <div>
+              <span className="text-xl text-slate-900 block" style={{ fontWeight: 900 }}>MindGuard AI</span>
+              <span className="text-sm text-slate-500">Mental Wellness Platform</span>
+            </div>
           </div>
 
-          {/* Header */}
-          <div className="mb-6">
-            <h1 className="text-[26px] text-slate-900 tracking-tight" style={{ fontWeight: 800 }}>Create account</h1>
-            <p className="mt-1 text-sm text-slate-500">
+          {/* Enhanced Header */}
+          <div className="mb-8 text-center">
+            <h1 className="text-3xl text-slate-900 tracking-tight mb-2" style={{ fontWeight: 900 }}>
+              Create Your Account
+            </h1>
+            <p className="text-base text-slate-600 mb-4">
+              Join thousands on their wellness journey
+            </p>
+            <p className="text-sm text-slate-500">
               Already have an account?{" "}
-              <Link href="/login" className="text-primary hover:underline" style={{ fontWeight: 600 }}>Sign in</Link>
+              <Link href="/login" className="text-primary hover:underline font-semibold">
+                Sign in here
+              </Link>
             </p>
           </div>
 
-          {/* Google */}
+          {/* Enhanced Google signup */}
           {clientId && step === 1 && (
             <>
               <button onClick={handleGoogleSignup} disabled={googleLoading}
-                className="flex w-full items-center justify-center gap-3 h-12 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 transition-all shadow-xs disabled:opacity-60 mb-4"
+                className="group flex w-full items-center justify-center gap-3 h-14 rounded-2xl border-2 border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100 transition-all shadow-sm disabled:opacity-60 mb-6"
                 style={{ fontWeight: 600 }}>
                 <svg className="h-5 w-5" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -239,86 +312,124 @@ export default function OnboardingPage() {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
                 </svg>
-                {googleLoading ? "Signing up..." : "Continue with Google"}
+                <span>{googleLoading ? "Signing up..." : "Continue with Google"}</span>
+                {!googleLoading && (
+                  <div className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+                    <ArrowRight className="w-4 h-4" />
+                  </div>
+                )}
               </button>
-              <div className="flex items-center gap-3 mb-5">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs text-slate-400">or register with email</span>
-                <div className="h-px flex-1 bg-slate-200" />
+              <div className="flex items-center gap-4 mb-6">
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
+                <span className="text-sm text-slate-400 bg-white px-3" style={{ fontWeight: 500 }}>or register with email</span>
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
               </div>
             </>
           )}
 
-          {/* Progress — use shared Stepper component */}
-          <div className="mb-6">
+          {/* Enhanced Progress with better visual design */}
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm text-slate-600" style={{ fontWeight: 600 }}>
+                Step {step} of 3
+              </span>
+              <span className="text-sm text-slate-500">
+                {step === 1 ? "Choose Avatar" : step === 2 ? "Your Details" : "Set Password"}
+              </span>
+            </div>
             <Stepper steps={STEPS} currentStep={step} variant="bar" data-testid="onboarding-step-indicator" />
           </div>
 
-          {/* STEP 1: Avatar */}
+          {/* STEP 1: Enhanced Avatar Selection */}
           {step === 1 && (
-            <div className="space-y-5">
-              {/* Gender selector */}
+            <div className="space-y-6">
+              {/* Enhanced Gender selector */}
               <div>
-                <p className="text-sm text-slate-700 mb-2" style={{ fontWeight: 700 }}>Select your gender</p>
-                <div className="flex gap-2">
+                <p className="text-base text-slate-900 mb-4" style={{ fontWeight: 700 }}>
+                  Choose your identity
+                </p>
+                <div className="grid grid-cols-3 gap-3">
                   {(["male", "female", "neutral"] as const).map(g => (
                     <button key={g} type="button" onClick={() => handleGenderChange(g)}
-                      className={`flex-1 rounded-xl border-2 py-2.5 text-xs capitalize transition-all ${
+                      className={`group flex flex-col items-center gap-3 rounded-2xl border-2 py-4 px-3 text-sm transition-all duration-300 ${
                         gender === g
-                          ? "border-primary bg-primary/5 text-primary"
-                          : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
-                      }`} style={{ fontWeight: gender === g ? 700 : 500 }}>
-                      {g === "male" ? "👨 Male" : g === "female" ? "👩 Female" : "🧑 Neutral"}
+                          ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 text-primary scale-105 shadow-lg"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-primary hover:bg-primary/5 hover:text-primary hover:scale-105"
+                      }`} style={{ fontWeight: gender === g ? 700 : 600 }}>
+                      <div className={`flex h-12 w-12 items-center justify-center rounded-2xl transition-all duration-300 ${
+                        gender === g ? 'bg-primary/10 scale-110' : 'bg-slate-100 group-hover:bg-primary/10'
+                      }`}>
+                        <span className="text-2xl">
+                          {g === "male" ? "👨" : g === "female" ? "👩" : "🧑"}
+                        </span>
+                      </div>
+                      <span className="capitalize">
+                        {g === "male" ? "Male" : g === "female" ? "Female" : "Neutral"}
+                      </span>
+                      {gender === g && (
+                        <CheckCircle2 className="h-5 w-5 text-primary" />
+                      )}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Avatar grid */}
+              {/* Enhanced Avatar grid */}
               <div>
-                <p className="text-sm text-slate-700 mb-2" style={{ fontWeight: 700 }}>Choose your avatar</p>
-                <div className="grid grid-cols-3 gap-2.5">
+                <p className="text-base text-slate-900 mb-4" style={{ fontWeight: 700 }}>
+                  Pick your avatar
+                </p>
+                <div className="grid grid-cols-3 gap-3">
                   {currentAvatars.map(a => (
                     <button key={a.id} type="button" onClick={() => { setAvatarId(a.id); setCustomPhoto(null); }}
-                      className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 p-2.5 transition-all ${
+                      className={`group flex flex-col items-center gap-2 rounded-2xl border-2 p-3 transition-all duration-300 ${
                         avatarId === a.id && !customPhoto
-                          ? "border-primary bg-primary/5 shadow-sm scale-[1.02]"
-                          : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                          ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 shadow-lg scale-105"
+                          : "border-slate-200 bg-white hover:border-primary hover:bg-primary/5 hover:scale-105"
                       }`}>
-                      <div className="h-16 w-16 rounded-xl overflow-hidden bg-slate-100">
+                      <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-slate-100 ring-2 ring-white shadow-sm">
                         <img src={a.src} alt={a.label} className="h-full w-full" loading="lazy" />
+                        {avatarId === a.id && !customPhoto && (
+                          <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                            <CheckCircle2 className="h-6 w-6 text-primary" />
+                          </div>
+                        )}
                       </div>
-                      <span className="text-[10px] text-slate-500 text-center leading-tight" style={{ fontWeight: 500 }}>
+                      <span className="text-xs text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
                         {a.label}
                       </span>
                     </button>
                   ))}
 
-                  {/* Upload custom photo */}
-                  <label className={`flex flex-col items-center gap-1.5 rounded-2xl border-2 p-2.5 cursor-pointer transition-all ${
+                  {/* Enhanced Upload custom photo */}
+                  <label className={`group flex flex-col items-center gap-2 rounded-2xl border-2 p-3 cursor-pointer transition-all duration-300 ${
                     customPhoto
-                      ? "border-primary bg-primary/5 shadow-sm scale-[1.02]"
-                      : "border-dashed border-slate-300 bg-slate-50 hover:border-primary/40 hover:bg-primary/5"
+                      ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 shadow-lg scale-105"
+                      : "border-dashed border-slate-300 bg-slate-50 hover:border-primary hover:bg-primary/5 hover:scale-105"
                   }`}>
                     <input type="file" accept="image/*" className="hidden"
                       onChange={e => {
                         const file = e.target.files?.[0];
                         if (!file) return;
-                        // Validate it's actually an image by MIME type
                         if (!file.type.startsWith("image/")) { setError("Only image files are allowed."); return; }
                         if (file.size > 3 * 1024 * 1024) { setError("Photo must be under 3MB"); return; }
                         const reader = new FileReader();
                         reader.onload = ev => setCustomPhoto(ev.target?.result as string);
                         reader.readAsDataURL(file);
                       }} />
-                    <div className="h-16 w-16 rounded-xl overflow-hidden bg-slate-200 flex items-center justify-center">
+                    <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-slate-200 flex items-center justify-center ring-2 ring-white shadow-sm">
                       {customPhoto ? (
-                        <img src={customPhoto} alt="custom" className="h-full w-full object-cover" />
+                        <>
+                          <img src={customPhoto} alt="custom" className="h-full w-full object-cover" />
+                          <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                            <CheckCircle2 className="h-6 w-6 text-primary" />
+                          </div>
+                        </>
                       ) : (
                         <span className="text-2xl">📷</span>
                       )}
                     </div>
-                    <span className="text-[10px] text-slate-500 text-center leading-tight" style={{ fontWeight: 500 }}>
+                    <span className="text-xs text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
                       {customPhoto ? "Your Photo" : "Upload Photo"}
                     </span>
                   </label>
@@ -326,8 +437,9 @@ export default function OnboardingPage() {
               </div>
 
               <Button onClick={() => goTo(2)} data-testid="begin-journey-btn"
-                className="w-full h-12 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
-                Continue <ArrowRight className="h-4 w-4" />
+                className="w-full h-14 rounded-2xl text-base gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3 group" style={{ fontWeight: 700 }}>
+                Continue Your Journey
+                <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
               </Button>
             </div>
           )}
