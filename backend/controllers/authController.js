@@ -834,7 +834,8 @@ async function logout(req, res) {
 // ─── POST /api/auth/refresh ───────────────────────────────────────────────────
 async function refreshToken(req, res) {
   try {
-    const { refreshToken: token } = req.body;
+    // Accept refresh token from HttpOnly cookie first, then body (backward compat)
+    const token = req.cookies?.mg_refresh || req.body?.refreshToken;
     if (!token) return res.status(400).json({ success: false, message: 'Refresh token required' });
 
     const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh';

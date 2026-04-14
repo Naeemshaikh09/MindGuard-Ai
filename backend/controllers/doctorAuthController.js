@@ -20,6 +20,26 @@ async function storeRefreshToken(userId, refreshToken) {
   await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
 }
 
+// Set HttpOnly cookies for doctor auth — mirrors authController.setAuthCookies
+function setDoctorAuthCookies(res, token, refreshToken) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const cookieOpts = { httpOnly: true, secure: isProd, sameSite: 'strict', path: '/' };
+  res.cookie('mg_token', token, { ...cookieOpts, maxAge: 60 * 60 * 1000 }); // 1h for doctors
+  if (refreshToken) {
+    res.cookie('mg_refresh', refreshToken, { ...cookieOpts, maxAge: 30 * 24 * 60 * 60 * 1000 });
+  }
+  res.cookie('mindguard_auth', '1', {
+    httpOnly: false, secure: isProd, sameSite: 'strict', path: '/', maxAge: 60 * 60 * 1000,
+  });
+}
+
+function clearDoctorAuthCookies(res) {
+  const opts = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' };
+  res.clearCookie('mg_token', opts);
+  res.clearCookie('mg_refresh', opts);
+  res.clearCookie('mindguard_auth', { ...opts, httpOnly: false });
+}
+
 // ─── POST /api/doctor-auth/register ──────────────────────────────────────────
 // Links a doctor registration to a User account for login
 const doctorRegisterAuth = async (req, res) => {
@@ -50,6 +70,7 @@ const doctorRegisterAuth = async (req, res) => {
     const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
+    setDoctorAuthCookies(res, token, refreshToken);
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
     return res.status(201).json({
@@ -165,6 +186,7 @@ const doctorLogin = async (req, res) => {
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
+    setDoctorAuthCookies(res, token, refreshToken);
     return res.json({
       success: true,
       message: `Welcome back, Dr. ${doctor.name}!`,
@@ -211,6 +233,7 @@ const setupPassword = async (req, res) => {
     const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
     await storeRefreshToken(user._id, refreshToken);
+    setDoctorAuthCookies(res, token, refreshToken);
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
     return res.json({

@@ -6,7 +6,7 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/a
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
-  withCredentials: true, // send HttpOnly cookies on every request
+  withCredentials: true, // send HttpOnly cookies (mg_token, mg_refresh) on every request
 });
 
 // v2 arch: store last traceId for error reporting
@@ -14,6 +14,8 @@ let lastTraceId: string | null = null;
 export const getLastTraceId = () => lastTraceId;
 
 // Attach access token + 2FA token to every request
+// Note: mg_token HttpOnly cookie is sent automatically by the browser via withCredentials.
+// The Authorization header is kept as a fallback for service workers and non-browser clients.
 api.interceptors.request.use((config) => {
   const token = getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -50,8 +52,7 @@ api.interceptors.response.use(
     const original = error.config;
     if (error?.response?.status !== 401 || original._retry) return Promise.reject(error);
 
-    const refreshToken = getRefreshToken();
-    if (!refreshToken || refreshAttempts >= MAX_REFRESH_ATTEMPTS) {
+    if (refreshAttempts >= MAX_REFRESH_ATTEMPTS) {
       refreshAttempts = 0;
       clearStorage();
       if (typeof window !== "undefined") window.location.href = "/login";
@@ -72,10 +73,17 @@ api.interceptors.response.use(
     refreshAttempts++;
 
     try {
-      const res = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
+      // The mg_refresh HttpOnly cookie is sent automatically via withCredentials.
+      // Also send the localStorage refresh token as fallback for non-browser clients.
+      const refreshToken = getRefreshToken();
+      const res = await axios.post(
+        `${API_BASE_URL}/auth/refresh`,
+        { refreshToken: refreshToken || undefined },
+        { withCredentials: true }
+      );
       const { token, refreshToken: newRefresh } = res.data.data;
       setToken(token);
-      setRefreshToken(newRefresh);
+      if (newRefresh) setRefreshToken(newRefresh);
       refreshAttempts = 0;
       api.defaults.headers.common.Authorization = `Bearer ${token}`;
       processQueue(null, token);
