@@ -131,7 +131,7 @@ export default function CarePathPage() {
                   </div>
 
                   {/* Next step CTA */}
-                  <Link href={rec.nextStepUrl}>
+                  <Link href={rec.nextStepUrl.startsWith("/") ? rec.nextStepUrl : "/doctors"}>
                     <Button className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
                       {rec.nextStep} <ArrowRight className="h-4 w-4" />
                     </Button>

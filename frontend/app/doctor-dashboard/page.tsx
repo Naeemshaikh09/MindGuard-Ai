@@ -125,6 +125,7 @@ function NotesModal({ bookingId, onClose }: { bookingId: string; onClose: () => 
                 {f === "subjective" ? "S — Subjective" : f === "objective" ? "O — Objective" : f === "assessment" ? "A — Assessment" : "P — Plan"}
               </label>
               <textarea rows={2} value={notes[f]} onChange={e => setNotes(n => ({ ...n, [f]: e.target.value }))}
+                maxLength={2000}
                 placeholder={f === "subjective" ? "Patient's reported feelings..." : f === "objective" ? "Observable behaviors..." : f === "assessment" ? "Clinical impression..." : "Treatment plan..."}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none focus:border-primary resize-none" />
             </div>
@@ -420,7 +421,7 @@ export default function DoctorDashboardPage() {
                                   </div>
                                 </div>
                                 <div className="flex gap-2">
-                                  {s.sessionLink ? (
+                                  {s.sessionLink && (s.sessionLink.startsWith("http://") || s.sessionLink.startsWith("https://")) ? (
                                     <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
                                       <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
                                     </a>
@@ -623,7 +624,7 @@ export default function DoctorDashboardPage() {
                             <p className="text-xs text-emerald-600" style={{ fontWeight: 700 }}>₹{s.amount}</p>
                             {/* Actions */}
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {s.status === "upcoming" && (
+                              {s.status === "upcoming" && s.sessionLink && (s.sessionLink.startsWith("http://") || s.sessionLink.startsWith("https://")) && (
                                 <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
                                   <Button size="sm" className="h-7 rounded-lg px-2.5 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
                                 </a>
