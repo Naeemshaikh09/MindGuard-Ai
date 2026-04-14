@@ -262,6 +262,109 @@ describe('Payment API', () => {
       .send({ bookingId: '000000000000000000000000', isMock: true });
     expect([401, 429]).toContain(res.status);
   });
+
+  test('POST /api/payments/verify — invalid Razorpay signature returns 400 or 422', async () => {
+    const res = await request(BASE_URL).post('/api/payments/verify')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        bookingId: '000000000000000000000000',
+        razorpay_order_id: 'fake_order_id',
+        razorpay_payment_id: 'fake_payment_id',
+        razorpay_signature: 'invalid_signature_xyz',
+      });
+    // Must return 400 or 422, never 200 (which would indicate successful verification)
+    expect([400, 404, 422, 429]).toContain(res.status);
+    if (res.status !== 429) {
+      expect(res.body.success).toBe(false);
+    }
+  });
+
+  test('POST /api/payments/verify — never returns 200 with invalid signature', async () => {
+    const res = await request(BASE_URL).post('/api/payments/verify')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        bookingId: '000000000000000000000000',
+        razorpay_order_id: 'fake_order',
+        razorpay_payment_id: 'fake_payment',
+        razorpay_signature: 'totally_invalid',
+      });
+    // This is a critical security test — invalid signature must NEVER return 200
+    expect(res.status).not.toBe(200);
+    expect([400, 404, 422, 429]).toContain(res.status);
+  });
+});
+
+// ─── Chat API ─────────────────────────────────────────────────────────────────
+describe('Chat API', () => {
+  test('POST /api/chat/send — requires auth', async () => {
+    const res = await request(BASE_URL).post('/api/chat/send')
+      .send({ message: 'Hello' });
+    expect([401, 429]).toContain(res.status);
+  });
+
+  test('POST /api/chat/send — with auth returns AI response', async () => {
+    const res = await request(BASE_URL).post('/api/chat/send')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ message: 'I am feeling stressed today' });
+    expect([200, 429]).toContain(res.status);
+    if (res.status === 200) {
+      expect(res.body.data).toHaveProperty('aiResponse');
+      expect(res.body.data.aiResponse).toHaveProperty('content');
+      expect(typeof res.body.data.aiResponse.content).toBe('string');
+      expect(res.body.data.aiResponse.content.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('POST /api/chat/send — never returns 500', async () => {
+    const res = await request(BASE_URL).post('/api/chat/send')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ message: 'Test message for error handling' });
+    // Chat endpoint must never crash with 500 — should return 200 or 429 (rate limited)
+    expect(res.status).not.toBe(500);
+    expect([200, 429]).toContain(res.status);
+  });
+
+  test('POST /api/chat/send — empty message returns 400', async () => {
+    const res = await request(BASE_URL).post('/api/chat/send')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ message: '' });
+    expect([400, 429]).toContain(res.status);
+  });
+
+  test('POST /api/chat/send — missing message field returns 400', async () => {
+    const res = await request(BASE_URL).post('/api/chat/send')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({});
+    expect([400, 429]).toContain(res.status);
+  });
+});
+
+// ─── Admin API ────────────────────────────────────────────────────────────────
+describe('Admin API', () => {
+  test('GET /api/admin/users — non-admin returns 403', async () => {
+    const res = await request(BASE_URL).get('/api/admin/users')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([401, 403, 429]).toContain(res.status);
+  });
+
+  test('GET /api/admin/crisis-alerts — non-admin returns 403', async () => {
+    const res = await request(BASE_URL).get('/api/admin/crisis-alerts')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([401, 403, 429]).toContain(res.status);
+  });
+
+  test('GET /api/admin/stats — non-admin returns 403', async () => {
+    const res = await request(BASE_URL).get('/api/admin/stats')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect([401, 403, 429]).toContain(res.status);
+  });
+
+  test('PUT /api/admin/doctors/:id/verify — non-admin returns 403', async () => {
+    const res = await request(BASE_URL).put('/api/admin/doctors/000000000000000000000000/verify')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ layer: 1, status: 'approved' });
+    expect([401, 403, 429]).toContain(res.status);
+  });
 });
 
 // ─── Response Format Consistency ─────────────────────────────────────────────

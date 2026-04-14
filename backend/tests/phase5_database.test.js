@@ -222,3 +222,36 @@ describe('Model Validation', () => {
     expect(threw).toBe(true);
   });
 });
+
+// ─── Health Endpoint Degraded State ───────────────────────────────────────────
+describe('Health Endpoint Degraded State', () => {
+  const request = require('supertest');
+  const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5000';
+
+  test('health endpoint returns 200 when DB is connected', async () => {
+    // This test requires the server to be running
+    const res = await request(BASE_URL).get('/api/health');
+    expect([200, 503]).toContain(res.status);
+    if (res.status === 200) {
+      expect(res.body.status).toBe('ok');
+      expect(res.body.dbState).toBe(1);
+    }
+  });
+
+  test('health endpoint structure is correct', async () => {
+    const res = await request(BASE_URL).get('/api/health');
+    expect([200, 503]).toContain(res.status);
+    expect(res.body).toHaveProperty('status');
+    expect(res.body).toHaveProperty('dbState');
+    // Status should be either 'ok' or 'degraded'
+    expect(['ok', 'degraded']).toContain(res.body.status);
+  });
+
+  test('health endpoint never returns 500', async () => {
+    const res = await request(BASE_URL).get('/api/health');
+    // Health endpoint must never crash with 500
+    expect(res.status).not.toBe(500);
+    // Should return either 200 (healthy) or 503 (degraded)
+    expect([200, 503]).toContain(res.status);
+  });
+});
