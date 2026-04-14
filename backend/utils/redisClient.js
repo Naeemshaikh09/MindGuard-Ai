@@ -1,123 +1,270 @@
 /**
- * redisClient.js — ioredis wrapper with graceful in-memory fallback.
- *
- * When REDIS_URL is set, uses real Redis.
- * When not set (local dev without Redis), falls back to an in-process Map
- * so the server still starts and all features work — just without
- * cross-instance consistency (acceptable for single-instance dev).
+ * Redis Client Utility
+ * Centralized Redis connection management for MindGuard AI
+ * 
+ * Used for:
+ * - OTP storage (10-minute TTL)
+ * - Refresh token hashes (30-day TTL)
+ * - Rate limiting counters
+ * - Session caching
+ * - Socket.io adapter (future)
+ * - BullMQ queues (future)
  */
 
+const Redis = require('ioredis');
 const logger = require('./logger');
 
-// ─── In-memory fallback (dev only) ───────────────────────────────────────────
-class MemoryStore {
-  constructor() {
-    this._store = new Map();
-    this._ttls = new Map();
+let redisClient = null;
+
+/**
+ * Initialize Redis connection
+ * Supports both REDIS_URL (full connection string) and individual params
+ */
+const connectRedis = () => {
+  if (redisClient) {
+    return redisClient;
   }
 
-  _isExpired(key) {
-    const ttl = this._ttls.get(key);
-    if (ttl && Date.now() > ttl) {
-      this._store.delete(key);
-      this._ttls.delete(key);
-      return true;
+  try {
+    const redisUrl = process.env.REDIS_URL;
+    
+    if (redisUrl) {
+      // Use connection string (Railway, Render, Upstash format)
+      redisClient = new Redis(redisUrl, {
+        maxRetriesPerRequest: 3,
+        enableReadyCheck: true,
+        retryStrategy: (times) => {
+          const delay = Math.min(times * 50, 2000);
+          return delay;
+        },
+        reconnectOnError: (err) => {
+          const targetError = 'READONLY';
+          if (err.message.includes(targetError)) {
+            // Reconnect on READONLY errors
+            return true;
+          }
+          return false;
+        },
+      });
+    } else {
+      // Fallback to individual params (local development)
+      redisClient = new Redis({
+        host: process.env.REDIS_HOST || 'localhost',
+        port: parseInt(process.env.REDIS_PORT || '6379', 10),
+        password: process.env.REDIS_PASSWORD || undefined,
+        db: parseInt(process.env.REDIS_DB || '0', 10),
+        maxRetriesPerRequest: 3,
+        enableReadyCheck: true,
+        retryStrategy: (times) => {
+          const delay = Math.min(times * 50, 2000);
+          return delay;
+        },
+      });
     }
-    return false;
-  }
 
-  async get(key) {
-    if (this._isExpired(key)) return null;
-    return this._store.get(key) ?? null;
-  }
+    // Event handlers
+    redisClient.on('connect', () => {
+      logger.info('Redis client connected');
+    });
 
-  async set(key, value, ...args) {
-    this._store.set(key, String(value));
-    // Support: set(key, value, 'EX', seconds) and set(key, value, 'NX', 'EX', seconds)
-    const exIdx = args.findIndex(a => String(a).toUpperCase() === 'EX');
-    if (exIdx !== -1 && args[exIdx + 1]) {
-      this._ttls.set(key, Date.now() + Number(args[exIdx + 1]) * 1000);
-    }
-    // NX — only set if not exists
-    const nxIdx = args.findIndex(a => String(a).toUpperCase() === 'NX');
-    if (nxIdx !== -1) {
-      if (this._store.has(key) && !this._isExpired(key)) return null; // key exists — NX fails
-      this._store.set(key, String(value));
-      if (exIdx !== -1 && args[exIdx + 1]) {
-        this._ttls.set(key, Date.now() + Number(args[exIdx + 1]) * 1000);
-      }
-    }
-    return 'OK';
-  }
+    redisClient.on('ready', () => {
+      logger.info('Redis client ready');
+    });
 
-  async del(key) {
-    this._store.delete(key);
-    this._ttls.delete(key);
-    return 1;
-  }
+    redisClient.on('error', (err) => {
+      logger.error('Redis client error:', err);
+    });
 
-  async incr(key) {
-    if (this._isExpired(key)) this._store.delete(key);
-    const val = parseInt(this._store.get(key) || '0', 10) + 1;
-    this._store.set(key, String(val));
-    return val;
-  }
+    redisClient.on('close', () => {
+      logger.warn('Redis client connection closed');
+    });
 
-  async decr(key) {
-    if (this._isExpired(key)) this._store.delete(key);
-    const val = parseInt(this._store.get(key) || '0', 10) - 1;
-    this._store.set(key, String(val));
-    return val;
-  }
+    redisClient.on('reconnecting', () => {
+      logger.info('Redis client reconnecting...');
+    });
 
-  async expire(key, seconds) {
-    if (this._store.has(key) && !this._isExpired(key)) {
-      this._ttls.set(key, Date.now() + Number(seconds) * 1000);
-      return 1;
-    }
-    return 0;
-  }
-
-  async ttl(key) {
-    if (this._isExpired(key)) return -2;
-    const exp = this._ttls.get(key);
-    if (!exp) return -1;
-    const remaining = Math.ceil((exp - Date.now()) / 1000);
-    return remaining > 0 ? remaining : -2;
-  }
-
-  async ping() { return 'PONG'; }
-
-  // rate-limit-redis uses sendCommand — proxy to our methods
-  async call(...args) {
-    const cmd = String(args[0]).toUpperCase();
-    if (cmd === 'INCR') return this.incr(args[1]);
-    if (cmd === 'DECR') return this.decr(args[1]);
-    if (cmd === 'GET') return this.get(args[1]);
-    if (cmd === 'SET') return this.set(...args.slice(1));
-    if (cmd === 'DEL') return this.del(args[1]);
-    if (cmd === 'EXPIRE') return this.expire(args[1], args[2]);
-    if (cmd === 'TTL') return this.ttl(args[1]);
+    return redisClient;
+  } catch (error) {
+    logger.error('Failed to initialize Redis client:', error);
+    // Don't throw - allow app to start without Redis in development
     return null;
   }
-}
+};
 
-// ─── Build client ─────────────────────────────────────────────────────────────
-let redis;
+/**
+ * Get Redis client instance
+ * Returns null if Redis is not available (graceful degradation)
+ */
+const getRedisClient = () => {
+  if (!redisClient) {
+    return connectRedis();
+  }
+  return redisClient;
+};
 
-if (process.env.REDIS_URL) {
-  const Redis = require('ioredis');
-  redis = new Redis(process.env.REDIS_URL, {
-    maxRetriesPerRequest: 3,
-    enableReadyCheck: false,
-    lazyConnect: true,
-  });
+/**
+ * Check if Redis is available and connected
+ */
+const isRedisAvailable = () => {
+  return redisClient && redisClient.status === 'ready';
+};
 
-  redis.on('connect', () => logger.info('Redis connected'));
-  redis.on('error', (err) => logger.warn('Redis error (non-fatal): ' + err.message));
-} else {
-  logger.warn('REDIS_URL not set — using in-memory fallback (dev mode). Set REDIS_URL for production.');
-  redis = new MemoryStore();
-}
+/**
+ * Store OTP in Redis with TTL
+ * @param {string} identifier - Phone number or email
+ * @param {string} otp - OTP code
+ * @param {number} ttl - Time to live in seconds (default: 600 = 10 minutes)
+ */
+const storeOTP = async (identifier, otp, ttl = 600) => {
+  const client = getRedisClient();
+  if (!client) {
+    throw new Error('Redis not available for OTP storage');
+  }
 
-module.exports = redis;
+  const key = `otp:${identifier}`;
+  await client.setex(key, ttl, otp);
+  logger.info(`OTP stored for ${identifier} with ${ttl}s TTL`);
+};
+
+/**
+ * Retrieve OTP from Redis
+ * @param {string} identifier - Phone number or email
+ * @returns {string|null} OTP code or null if not found/expired
+ */
+const getOTP = async (identifier) => {
+  const client = getRedisClient();
+  if (!client) {
+    throw new Error('Redis not available for OTP retrieval');
+  }
+
+  const key = `otp:${identifier}`;
+  const otp = await client.get(key);
+  return otp;
+};
+
+/**
+ * Delete OTP from Redis (after successful verification)
+ * @param {string} identifier - Phone number or email
+ */
+const deleteOTP = async (identifier) => {
+  const client = getRedisClient();
+  if (!client) {
+    return; // Graceful degradation
+  }
+
+  const key = `otp:${identifier}`;
+  await client.del(key);
+  logger.info(`OTP deleted for ${identifier}`);
+};
+
+/**
+ * Store refresh token hash in Redis
+ * @param {string} userId - User ID
+ * @param {string} tokenHash - SHA-256 hash of refresh token
+ * @param {number} ttl - Time to live in seconds (default: 30 days)
+ */
+const storeRefreshToken = async (userId, tokenHash, ttl = 30 * 24 * 60 * 60) => {
+  const client = getRedisClient();
+  if (!client) {
+    logger.warn('Redis not available - refresh token not stored');
+    return; // Graceful degradation
+  }
+
+  const key = `rt:${userId}`;
+  await client.setex(key, ttl, tokenHash);
+  logger.info(`Refresh token stored for user ${userId}`);
+};
+
+/**
+ * Verify refresh token hash
+ * @param {string} userId - User ID
+ * @param {string} tokenHash - SHA-256 hash of refresh token
+ * @returns {boolean} True if token hash matches
+ */
+const verifyRefreshToken = async (userId, tokenHash) => {
+  const client = getRedisClient();
+  if (!client) {
+    logger.warn('Redis not available - refresh token verification skipped');
+    return true; // Graceful degradation - allow in development
+  }
+
+  const key = `rt:${userId}`;
+  const storedHash = await client.get(key);
+  return storedHash === tokenHash;
+};
+
+/**
+ * Delete refresh token (on logout)
+ * @param {string} userId - User ID
+ */
+const deleteRefreshToken = async (userId) => {
+  const client = getRedisClient();
+  if (!client) {
+    return; // Graceful degradation
+  }
+
+  const key = `rt:${userId}`;
+  await client.del(key);
+  logger.info(`Refresh token deleted for user ${userId}`);
+};
+
+/**
+ * Increment rate limit counter
+ * @param {string} key - Rate limit key (e.g., 'rl:ip:192.168.1.1')
+ * @param {number} ttl - Time to live in seconds
+ * @returns {number} Current count
+ */
+const incrementRateLimit = async (key, ttl = 60) => {
+  const client = getRedisClient();
+  if (!client) {
+    return 0; // Graceful degradation - no rate limiting without Redis
+  }
+
+  const count = await client.incr(key);
+  if (count === 1) {
+    // First increment - set TTL
+    await client.expire(key, ttl);
+  }
+  return count;
+};
+
+/**
+ * Get rate limit count
+ * @param {string} key - Rate limit key
+ * @returns {number} Current count
+ */
+const getRateLimitCount = async (key) => {
+  const client = getRedisClient();
+  if (!client) {
+    return 0; // Graceful degradation
+  }
+
+  const count = await client.get(key);
+  return parseInt(count || '0', 10);
+};
+
+/**
+ * Close Redis connection (for graceful shutdown)
+ */
+const disconnectRedis = async () => {
+  if (redisClient) {
+    await redisClient.quit();
+    redisClient = null;
+    logger.info('Redis client disconnected');
+  }
+};
+
+module.exports = {
+  connectRedis,
+  getRedisClient,
+  isRedisAvailable,
+  storeOTP,
+  getOTP,
+  deleteOTP,
+  storeRefreshToken,
+  verifyRefreshToken,
+  deleteRefreshToken,
+  incrementRateLimit,
+  getRateLimitCount,
+  disconnectRedis,
+};

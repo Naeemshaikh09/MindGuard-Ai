@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
+const { require2FAForDoctor } = require('../middleware/require2FAForDoctor');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const {
   createBooking, processPayment, getMyBookings, getBookingById,
@@ -19,14 +20,14 @@ const bookingLimiter = rateLimit({
 
 router.post('/create', protect, bookingLimiter, createBooking);
 router.post('/:id/pay', protect, processPayment);
-router.get('/my', protect, getMyBookings);
+router.get('/my', protect, require2FAForDoctor, getMyBookings);
 router.get('/check-slot', protect, checkSlotAvailability);
 // MUST be before /:id routes — report-status/:jobId would otherwise match /:id
-router.get('/report-status/:jobId', protect, getReportStatus);
-router.get('/:id/invoice/download', protect, downloadInvoicePDF);
-router.get('/:id/invoice', protect, getInvoice);
-router.get('/:id', protect, getBookingById);
-router.put('/:id/cancel', protect, cancelBooking);
-router.put('/:id/reschedule', protect, rescheduleBooking);
+router.get('/report-status/:jobId', protect, require2FAForDoctor, getReportStatus);
+router.get('/:id/invoice/download', protect, require2FAForDoctor, downloadInvoicePDF);
+router.get('/:id/invoice', protect, require2FAForDoctor, getInvoice);
+router.get('/:id', protect, require2FAForDoctor, getBookingById);
+router.put('/:id/cancel', protect, require2FAForDoctor, cancelBooking);
+router.put('/:id/reschedule', protect, require2FAForDoctor, rescheduleBooking);
 
 module.exports = router;

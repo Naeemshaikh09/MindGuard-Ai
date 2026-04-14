@@ -28,17 +28,21 @@ const getDoctors = async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(limit);
     const [doctors, total] = await Promise.all([
-      Doctor.find(filter).sort(sortObj).skip(skip).limit(Number(limit)).select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted'),
+      Doctor.find(filter).sort(sortObj).skip(skip).limit(Number(limit)).lean(),
       Doctor.countDocuments(filter),
     ]);
 
+    // Sanitize doctor data for public API
+    const { sanitizeDoctorPublic } = require('../utils/sanitizeDoctor');
+    const sanitizedDoctors = doctors.map(sanitizeDoctorPublic);
+
     // Sort by completeness as secondary factor: doctors with photo+bio+availability rank higher
-    const ranked = sort === 'rating' ? doctors.sort((a, b) => {
+    const ranked = sort === 'rating' ? sanitizedDoctors.sort((a, b) => {
       const scoreA = (a.photo ? 1 : 0) + (a.bio?.length > 50 ? 1 : 0) + (a.availability?.some(av => av.slots?.length > 0) ? 1 : 0);
       const scoreB = (b.photo ? 1 : 0) + (b.bio?.length > 50 ? 1 : 0) + (b.availability?.some(av => av.slots?.length > 0) ? 1 : 0);
       if (scoreB !== scoreA) return scoreB - scoreA;
       return (b.rating || 0) - (a.rating || 0);
-    }) : doctors;
+    }) : sanitizedDoctors;
 
     // Cache doctor listings for 5 minutes (public, non-sensitive)
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
@@ -59,9 +63,13 @@ const getDoctorById = async (req, res) => {
       verificationStatus: 'approved',
       isVerified: true,
       isActive: true,
-    }).select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted');
+    }).lean();
 
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    // Sanitize doctor data for public API
+    const { sanitizeDoctorPublic } = require('../utils/sanitizeDoctor');
+    const sanitizedDoctor = sanitizeDoctorPublic(doctor);
 
     const reviews = await DoctorReview.find({ doctorId: doctor._id })
       .sort('-createdAt').limit(10)
@@ -69,7 +77,7 @@ const getDoctorById = async (req, res) => {
 
     // Cache individual doctor profiles for 10 minutes
     res.set('Cache-Control', 'public, max-age=600, stale-while-revalidate=120');
-    return res.json({ success: true, data: { doctor, reviews } });
+    return res.json({ success: true, data: { doctor: sanitizedDoctor, reviews } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
@@ -360,12 +368,15 @@ const getAdminDoctors = async (req, res) => {
     const skip = (Number(page) - 1) * 20;
 
     const [doctors, total] = await Promise.all([
-      Doctor.find(filter).sort('-createdAt').skip(skip).limit(20)
-        .select('-bankDetails -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted'),
+      Doctor.find(filter).sort('-createdAt').skip(skip).limit(20).lean(),
       Doctor.countDocuments(filter),
     ]);
 
-    return res.json({ success: true, data: { doctors, total, page: Number(page) } });
+    // Sanitize doctor data for admin API
+    const { sanitizeDoctorAdmin } = require('../utils/sanitizeDoctor');
+    const sanitizedDoctors = doctors.map(sanitizeDoctorAdmin);
+
+    return res.json({ success: true, data: { doctors: sanitizedDoctors, total, page: Number(page) } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

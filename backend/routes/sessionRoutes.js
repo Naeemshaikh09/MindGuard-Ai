@@ -3,6 +3,7 @@ const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
 const { protect, requireVerifiedDoctor } = require('../middleware/authMiddleware');
+const { require2FAForDoctor } = require('../middleware/require2FAForDoctor');
 const { completeSession, generateSummary, getSummary, saveDoctorNotes, getSessionHistory, downloadSessionReport, createDailyRoom } = require('../controllers/sessionController');
 
 // Daily.co room creation is an external API call — limit to 10 per user per hour
@@ -15,16 +16,16 @@ const roomCreateLimiter = rateLimit({
 });
 
 // Session history and room creation - available to all authenticated users
-router.get('/my-history', protect, getSessionHistory);
-router.post('/create-room', protect, roomCreateLimiter, createDailyRoom);
+router.get('/my-history', protect, require2FAForDoctor, getSessionHistory);
+router.post('/create-room', protect, require2FAForDoctor, roomCreateLimiter, createDailyRoom);
 
-// Session completion and summary - doctors need verification to complete sessions
-router.post('/:bookingId/complete', protect, completeSession); // Ownership check in controller
-router.post('/:bookingId/generate-summary', protect, generateSummary); // Ownership check in controller
-router.get('/:bookingId/summary', protect, getSummary); // Ownership check in controller
-router.get('/:bookingId/report/download', protect, downloadSessionReport); // Ownership check in controller
+// Session completion and summary - doctors need verification and 2FA to complete sessions
+router.post('/:bookingId/complete', protect, require2FAForDoctor, completeSession); // Ownership check in controller
+router.post('/:bookingId/generate-summary', protect, require2FAForDoctor, generateSummary); // Ownership check in controller
+router.get('/:bookingId/summary', protect, require2FAForDoctor, getSummary); // Ownership check in controller
+router.get('/:bookingId/report/download', protect, require2FAForDoctor, downloadSessionReport); // Ownership check in controller
 
-// Doctor notes - only verified doctors can save notes
-router.put('/:bookingId/doctor-notes', protect, saveDoctorNotes); // Ownership check in controller
+// Doctor notes - only verified doctors with 2FA can save notes
+router.put('/:bookingId/doctor-notes', protect, require2FAForDoctor, saveDoctorNotes); // Ownership check in controller
 
 module.exports = router;

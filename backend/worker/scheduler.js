@@ -20,6 +20,7 @@ const backupJob = require('./jobs/backupJob');
 const registrationExpiryJob = require('./jobs/registrationExpiryJob');
 const staleApplicationAlertJob = require('./jobs/staleApplicationAlertJob');
 const adminInactivityJob = require('./jobs/adminInactivityJob');
+const twoFactorReminderJob = require('./jobs/twoFactorReminderJob');
 
 function startScheduler() {
   logger.info('Starting MindGuard worker scheduler...');
@@ -66,6 +67,9 @@ function startScheduler() {
   // Daily at 1am IST — admin account inactivity deactivation (spec Req 1.10)
   scheduleJob(cron, '0 1 * * *', 'adminInactivity', adminInactivityJob);
 
+  // Daily at 10am IST — 2FA reminder for verified doctors (Phase 2 Task 4)
+  scheduleJob(cron, '0 10 * * *', 'twoFactorReminder', twoFactorReminderJob);
+
   logger.info('All jobs scheduled. Worker is running.');
 }
 
@@ -85,6 +89,7 @@ const JOB_NAMES = [
   'registrationExpiry',
   'staleApplicationAlert',
   'adminInactivity',
+  'twoFactorReminder',
 ];
 
 module.exports = { startScheduler, JOB_NAMES };
