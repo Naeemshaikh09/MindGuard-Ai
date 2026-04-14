@@ -7,7 +7,11 @@ const protect = async (req, res, next) => {
   try {
     let token;
 
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    // Prefer HttpOnly cookie (XSS-safe) — set by backend on login
+    if (req.cookies?.mg_token) {
+      token = req.cookies.mg_token;
+    } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      // Fallback: Authorization header (for API clients, mobile apps, service workers)
       token = req.headers.authorization.split(' ')[1];
     }
 

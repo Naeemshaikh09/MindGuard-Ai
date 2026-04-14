@@ -27,8 +27,39 @@ const generateRefreshToken = (id) => {
   });
 };
 
-// Store SHA-256 hash of refresh token in Redis
-async function storeRefreshToken(userId, refreshToken) {
+// ─── Helper: set HttpOnly auth cookie ────────────────────────────────────────
+// Sets the JWT in an HttpOnly cookie so it's inaccessible to JavaScript (XSS protection).
+// Also returned in the JSON body for backward compat with existing clients.
+function setAuthCookies(res, token, refreshToken) {
+  const isProd = process.env.NODE_ENV === 'production';
+  const cookieOpts = {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: 'strict',
+    path: '/',
+  };
+  // Access token — 15 min
+  res.cookie('mg_token', token, { ...cookieOpts, maxAge: 15 * 60 * 1000 });
+  // Refresh token — 30 days
+  if (refreshToken) {
+    res.cookie('mg_refresh', refreshToken, { ...cookieOpts, maxAge: 30 * 24 * 60 * 60 * 1000 });
+  }
+  // Presence flag for Next.js edge middleware (not HttpOnly — JS needs to read it)
+  res.cookie('mindguard_auth', '1', {
+    httpOnly: false,
+    secure: isProd,
+    sameSite: 'strict',
+    path: '/',
+    maxAge: 15 * 60 * 1000,
+  });
+}
+
+function clearAuthCookies(res) {
+  const opts = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/' };
+  res.clearCookie('mg_token', opts);
+  res.clearCookie('mg_refresh', opts);
+  res.clearCookie('mindguard_auth', { ...opts, httpOnly: false });
+}
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
   await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
 }
@@ -107,6 +138,7 @@ const register = async (req, res) => {
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
+    setAuthCookies(res, token, refreshToken);
     return res.status(201).json({
       success: true,
       message: 'Welcome to MindGuard! 🧠💙',
@@ -197,6 +229,7 @@ const login = async (req, res) => {
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
+    setAuthCookies(res, token, refreshToken);
     return res.json({
       success: true,
       message: `Welcome back, ${user.displayName}! 👋`,
@@ -523,6 +556,7 @@ async function googleAuth(req, res) {
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
+    setAuthCookies(res, token, refreshToken);
     return res.json({
       success: true,
       message: `Welcome, ${user.displayName}! 🧠💙`,
@@ -680,6 +714,7 @@ async function verifyPhoneOTP(req, res) {
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
+    setAuthCookies(res, token, refreshToken);
     return res.json({
       success: true,
       message: isNew ? 'Account created! Welcome to MindGuard 💙' : 'Welcome back!',
@@ -789,6 +824,7 @@ async function logout(req, res) {
   try {
     await User.findByIdAndUpdate(req.user._id, { $inc: { tokenVersion: 1 } });
     await deleteRefreshToken(req.user._id);
+    clearAuthCookies(res);
     return res.json({ success: true, message: 'Logged out successfully.' });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -832,6 +868,7 @@ async function refreshToken(req, res) {
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
+    setAuthCookies(res, newAccessToken, newRefreshToken);
     return res.json({ success: true, data: { token: newAccessToken, refreshToken: newRefreshToken } });
   } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired refresh token' });

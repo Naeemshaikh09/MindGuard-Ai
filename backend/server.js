@@ -13,6 +13,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
 const { connectDB, disconnectDB } = require('./config/db');
 const { initSocket } = require('./utils/socketHandler');
@@ -88,6 +89,9 @@ app.use(
     credentials: true,
   })
 );
+
+// Cookie parser — required for HttpOnly JWT cookie auth
+app.use(cookieParser());
 
 // Body parsers — 2mb limit (10mb was excessive for a mental health API with no body file uploads)
 // Razorpay webhook MUST receive raw body for HMAC-SHA256 verification — register before express.json()
