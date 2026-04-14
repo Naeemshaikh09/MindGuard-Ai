@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { bindSessionFingerprint } = require('./sessionSecurity');
 
 const ADMIN_INACTIVITY_MS = 8 * 60 * 60 * 1000; // 8 hours
 
@@ -60,60 +61,63 @@ const protect = async (req, res, next) => {
       });
     }
 
-    // Admin: enforce 2FA and 8-hour inactivity timeout
-    // Covers all admin-family roles: admin, super_admin, verification_admin, support_admin, moderation_admin, finance_admin, developer_ops, developer
-    const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
-    if (ADMIN_ROLES.has(req.user.role)) {
-      // 8-hour inactivity check
-      if (req.user.lastActiveAt) {
-        const inactive = Date.now() - new Date(req.user.lastActiveAt).getTime();
-        if (inactive > ADMIN_INACTIVITY_MS) {
-          return res.status(401).json({
+    // Apply session fingerprinting for additional security
+    await bindSessionFingerprint(req, res, () => {
+      // Admin: enforce 2FA and 8-hour inactivity timeout
+      // Covers all admin-family roles: admin, super_admin, verification_admin, support_admin, moderation_admin, finance_admin, developer_ops, developer
+      const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
+      if (ADMIN_ROLES.has(req.user.role)) {
+        // 8-hour inactivity check
+        if (req.user.lastActiveAt) {
+          const inactive = Date.now() - new Date(req.user.lastActiveAt).getTime();
+          if (inactive > ADMIN_INACTIVITY_MS) {
+            return res.status(401).json({
+              success: false,
+              message: 'Admin session timed out. Please log in again.',
+            });
+          }
+        }
+        // Update lastActiveAt async (non-blocking)
+        User.findByIdAndUpdate(req.user._id, { lastActiveAt: new Date() }).catch(() => {});
+
+        // Skip 2FA in development for developer role (local testing convenience)
+        if (process.env.NODE_ENV === 'development' && (req.user.role === 'developer' || req.user.role === 'admin')) {
+          return next();
+        }
+
+        // Enforce 2FA for admin accounts
+        if (!req.user.twoFactorEnabled) {
+          return res.status(403).json({
             success: false,
-            message: 'Admin session timed out. Please log in again.',
+            message: 'Admin accounts must have 2FA configured.',
           });
         }
-      }
-      // Update lastActiveAt async (non-blocking)
-      User.findByIdAndUpdate(req.user._id, { lastActiveAt: new Date() }).catch(() => {});
-
-      // Skip 2FA in development for developer role (local testing convenience)
-      if (process.env.NODE_ENV === 'development' && (req.user.role === 'developer' || req.user.role === 'admin')) {
-        return next();
-      }
-
-      // Enforce 2FA for admin accounts
-      if (!req.user.twoFactorEnabled) {
-        return res.status(403).json({
-          success: false,
-          message: 'Admin accounts must have 2FA configured.',
-        });
-      }
-      // Validate 2FA token on every request
-      const twoFAToken = req.headers['x-2fa-token'];
-      if (!twoFAToken) {
-        return res.status(401).json({
-          success: false,
-          message: '2FA token required for admin access.',
-        });
-      }
-      try {
-        const speakeasy = require('speakeasy');
-        const valid = speakeasy.totp.verify({
-          secret: req.user.twoFactorSecret,
-          encoding: 'base32',
-          token: twoFAToken,
-          window: 4, // accept codes ±2 minutes to handle clock drift and slow page loads
-        });
-        if (!valid) {
+        // Validate 2FA token on every request
+        const twoFAToken = req.headers['x-2fa-token'];
+        if (!twoFAToken) {
+          return res.status(401).json({
+            success: false,
+            message: '2FA token required for admin access.',
+          });
+        }
+        try {
+          const speakeasy = require('speakeasy');
+          const valid = speakeasy.totp.verify({
+            secret: req.user.twoFactorSecret,
+            encoding: 'base32',
+            token: twoFAToken,
+            window: 4, // accept codes ±2 minutes to handle clock drift and slow page loads
+          });
+          if (!valid) {
+            return res.status(401).json({ success: false, message: 'Invalid 2FA token.' });
+          }
+        } catch {
           return res.status(401).json({ success: false, message: 'Invalid 2FA token.' });
         }
-      } catch {
-        return res.status(401).json({ success: false, message: 'Invalid 2FA token.' });
       }
-    }
 
-    next();
+      next();
+    });
   } catch (error) {
     return res.status(401).json({
       success: false,

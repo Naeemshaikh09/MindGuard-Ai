@@ -51,6 +51,12 @@ initSocket(server);
 // WAF — first line of defense (DDoS, path traversal, scanner detection)
 app.use(require('./middleware/waf'));
 
+// Cookie security validation
+const { validateCookieIntegrity, detectCookieManipulation, rateLimitCookieRequests } = require('./middleware/cookieValidation');
+app.use(rateLimitCookieRequests);
+app.use(validateCookieIntegrity);
+app.use(detectCookieManipulation);
+
 // Request tracing — assigns X-Request-ID to every request
 app.use(requestTracer);
 
@@ -82,6 +88,23 @@ app.use(helmet({
   // Referrer policy
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
+
+// Additional security headers for cookie protection
+app.use((req, res, next) => {
+  // Prevent cookie access from JavaScript in production
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Set-Cookie-SameSite', 'Strict');
+    res.setHeader('Set-Cookie-Secure', 'true');
+  }
+  
+  // Additional security headers
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  
+  next();
+});
 
 app.use(
   cors({

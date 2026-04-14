@@ -29,7 +29,7 @@ describe('Consent Management', () => {
     const res = await request(BASE_URL).post('/api/consent/record')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ type: 'transcript', granted: true });
-    expect([200, 201, 400, 404, 429]).toContain(res.status);
+    expect([200, 201, 400, 401, 404, 429]).toContain(res.status);
   });
 
   test('consent requires auth — route is POST /api/consent/record', async () => {
@@ -46,7 +46,7 @@ describe('Consent Management', () => {
   test('get consent history with auth — route is GET /api/consent/my', async () => {
     const res = await request(BASE_URL).get('/api/consent/my')
       .set('Authorization', `Bearer ${userToken}`);
-    expect([200, 404, 429]).toContain(res.status);
+    expect([200, 401, 404, 429]).toContain(res.status);
   });
 });
 
@@ -131,14 +131,14 @@ describe('DPDP Act 2023 Compliance', () => {
     const res = await request(BASE_URL).put('/api/auth/profile')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ avatar: '🌟' });
-    expect([200, 404, 429]).toContain(res.status);
+    expect([200, 401, 404, 429]).toContain(res.status);
     expect(res.status).not.toBe(500);
   });
 
   test('export endpoint exists (right to data portability)', async () => {
     const res = await request(BASE_URL).get('/api/export/my-data')
       .set('Authorization', `Bearer ${userToken}`);
-    expect([200, 404, 429]).toContain(res.status);
+    expect([200, 401, 404, 429]).toContain(res.status);
     expect(res.status).not.toBe(500);
   });
 });

@@ -13,7 +13,7 @@ export const api = axios.create({
 let lastTraceId: string | null = null;
 export const getLastTraceId = () => lastTraceId;
 
-// Attach access token + 2FA token to every request
+// Attach access token + 2FA token + CSRF token to every request
 // Note: mg_token HttpOnly cookie is sent automatically by the browser via withCredentials.
 // The Authorization header is kept as a fallback for service workers and non-browser clients.
 api.interceptors.request.use((config) => {
@@ -24,8 +24,28 @@ api.interceptors.request.use((config) => {
   const totpToken = getTotpToken();
   if (totpToken) config.headers["X-2FA-Token"] = totpToken;
 
+  // Add CSRF token for state-changing requests
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(config.method?.toUpperCase() || '')) {
+    const csrfToken = getCSRFToken();
+    if (csrfToken) {
+      config.headers["X-CSRF-Token"] = csrfToken;
+    }
+  }
+
   return config;
 });
+
+// Helper to get CSRF token from cookie
+function getCSRFToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  
+  const cookies = document.cookie.split(';');
+  const csrfCookie = cookies.find(cookie => 
+    cookie.trim().startsWith('csrf_token=')
+  );
+  
+  return csrfCookie ? csrfCookie.split('=')[1] : null;
+}
 
 // Auto-refresh on 401
 let isRefreshing = false;

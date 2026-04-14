@@ -37,13 +37,28 @@ function setAuthCookies(res, token, refreshToken) {
     secure: isProd,
     sameSite: 'strict',
     path: '/',
+    // Add domain restriction in production
+    ...(isProd && process.env.COOKIE_DOMAIN && { domain: process.env.COOKIE_DOMAIN })
   };
+  
   // Access token — 15 min
-  res.cookie('mg_token', token, { ...cookieOpts, maxAge: 15 * 60 * 1000 });
+  res.cookie('mg_token', token, { 
+    ...cookieOpts, 
+    maxAge: 15 * 60 * 1000,
+    // Add __Secure- prefix in production for additional security
+    ...(isProd && { name: '__Secure-mg_token' })
+  });
+  
   // Refresh token — 30 days
   if (refreshToken) {
-    res.cookie('mg_refresh', refreshToken, { ...cookieOpts, maxAge: 30 * 24 * 60 * 60 * 1000 });
+    res.cookie('mg_refresh', refreshToken, { 
+      ...cookieOpts, 
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+      // Add __Secure- prefix in production
+      ...(isProd && { name: '__Secure-mg_refresh' })
+    });
   }
+  
   // Presence flag for Next.js edge middleware (not HttpOnly — JS needs to read it)
   res.cookie('mindguard_auth', '1', {
     httpOnly: false,
@@ -51,6 +66,8 @@ function setAuthCookies(res, token, refreshToken) {
     sameSite: 'strict',
     path: '/',
     maxAge: 15 * 60 * 1000,
+    // Add domain restriction in production
+    ...(isProd && process.env.COOKIE_DOMAIN && { domain: process.env.COOKIE_DOMAIN })
   });
 }
 
@@ -827,6 +844,11 @@ async function logout(req, res) {
   try {
     await User.findByIdAndUpdate(req.user._id, { $inc: { tokenVersion: 1 } });
     await deleteRefreshToken(req.user._id);
+    
+    // Clear session security data
+    const { clearSessionFingerprint } = require('../middleware/sessionSecurity');
+    await clearSessionFingerprint(req.user._id);
+    
     clearAuthCookies(res);
     return res.json({ success: true, message: 'Logged out successfully.' });
   } catch (err) {
