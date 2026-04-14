@@ -10,7 +10,7 @@ const LOCKOUT_TTL = 30 * 60; // 30 minutes in seconds
 const REFRESH_TTL = 30 * 24 * 60 * 60; // 30 days
 
 const generateToken = (id, tokenVersion = 0, role = 'doctor') =>
-  jwt.sign({ id, tokenVersion, role }, process.env.JWT_SECRET, { expiresIn: '1h', algorithm: 'HS256' });
+  jwt.sign({ id, tokenVersion, role }, process.env.JWT_SECRET, { expiresIn: '15m', algorithm: 'HS256' });
 
 const generateRefreshToken = (id) =>
   jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', { expiresIn: '30d', algorithm: 'HS256' });
@@ -24,12 +24,12 @@ async function storeRefreshToken(userId, refreshToken) {
 function setDoctorAuthCookies(res, token, refreshToken) {
   const isProd = process.env.NODE_ENV === 'production';
   const cookieOpts = { httpOnly: true, secure: isProd, sameSite: 'strict', path: '/' };
-  res.cookie('mg_token', token, { ...cookieOpts, maxAge: 60 * 60 * 1000 }); // 1h for doctors
+  res.cookie('mg_token', token, { ...cookieOpts, maxAge: 15 * 60 * 1000 }); // 15 min for doctors (matches user tokens)
   if (refreshToken) {
     res.cookie('mg_refresh', refreshToken, { ...cookieOpts, maxAge: 30 * 24 * 60 * 60 * 1000 });
   }
   res.cookie('mindguard_auth', '1', {
-    httpOnly: false, secure: isProd, sameSite: 'strict', path: '/', maxAge: 60 * 60 * 1000,
+    httpOnly: false, secure: isProd, sameSite: 'strict', path: '/', maxAge: 15 * 60 * 1000, // 15 min
   });
 }
 
