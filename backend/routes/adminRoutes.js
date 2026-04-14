@@ -222,11 +222,12 @@ router.get('/bookings', protect, require2FA, requireAdminRole(['support_admin', 
     if (status && status !== 'all') filter.status = status;
     else filter.status = { $ne: 'draft' };
 
-    // Search by user displayName or doctor name
+    // Search by user displayName or doctor name — escape regex to prevent ReDoS
     if (search) {
+      const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const [matchingUsers, matchingDoctors] = await Promise.all([
-        User.find({ displayName: { $regex: search, $options: 'i' } }).select('_id').lean(),
-        Doctor.find({ name: { $regex: search, $options: 'i' } }).select('_id').lean(),
+        User.find({ displayName: { $regex: safeSearch, $options: 'i' } }).select('_id').lean(),
+        Doctor.find({ name: { $regex: safeSearch, $options: 'i' } }).select('_id').lean(),
       ]);
       const userIds = matchingUsers.map(u => u._id);
       const doctorIds = matchingDoctors.map(d => d._id);
@@ -344,7 +345,7 @@ router.get('/audit', protect, require2FA, requireAdminRole(['super_admin']), asy
     const { page = 1, action, resource, adminId, severity } = req.query;
     const limit = 20;
     const filter = {};
-    if (action) filter.action = { $regex: action, $options: 'i' };
+    if (action) filter.action = { $regex: action.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     if (resource) filter.affectedResourceType = resource;
     if (adminId) filter.adminId = adminId;
     if (severity) filter.severity = severity;
