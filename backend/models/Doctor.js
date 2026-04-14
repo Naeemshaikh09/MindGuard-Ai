@@ -189,4 +189,59 @@ doctorSchema.pre('save', function (next) {
   }
 });
 
+// ─── Post-find: decrypt sensitive bank details ────────────────────────────────
+// Automatically decrypt bank details after reading from database
+doctorSchema.post('find', function (docs) {
+  if (!docs || !Array.isArray(docs)) return;
+  const { decrypt } = require('../utils/encrypt');
+  
+  docs.forEach(doc => {
+    if (doc.bankDetails && doc.bankDetailsEncrypted) {
+      if (doc.bankDetails.accountNumber) {
+        doc.bankDetails.accountNumber = decrypt(doc.bankDetails.accountNumber);
+      }
+      if (doc.bankDetails.ifscCode) {
+        doc.bankDetails.ifscCode = decrypt(doc.bankDetails.ifscCode);
+      }
+      if (doc.bankDetails.panNumber) {
+        doc.bankDetails.panNumber = decrypt(doc.bankDetails.panNumber);
+      }
+    }
+  });
+});
+
+doctorSchema.post('findOne', function (doc) {
+  if (!doc) return;
+  const { decrypt } = require('../utils/encrypt');
+  
+  if (doc.bankDetails && doc.bankDetailsEncrypted) {
+    if (doc.bankDetails.accountNumber) {
+      doc.bankDetails.accountNumber = decrypt(doc.bankDetails.accountNumber);
+    }
+    if (doc.bankDetails.ifscCode) {
+      doc.bankDetails.ifscCode = decrypt(doc.bankDetails.ifscCode);
+    }
+    if (doc.bankDetails.panNumber) {
+      doc.bankDetails.panNumber = decrypt(doc.bankDetails.panNumber);
+    }
+  }
+});
+
+doctorSchema.post('findOneAndUpdate', function (doc) {
+  if (!doc) return;
+  const { decrypt } = require('../utils/encrypt');
+  
+  if (doc.bankDetails && doc.bankDetailsEncrypted) {
+    if (doc.bankDetails.accountNumber) {
+      doc.bankDetails.accountNumber = decrypt(doc.bankDetails.accountNumber);
+    }
+    if (doc.bankDetails.ifscCode) {
+      doc.bankDetails.ifscCode = decrypt(doc.bankDetails.ifscCode);
+    }
+    if (doc.bankDetails.panNumber) {
+      doc.bankDetails.panNumber = decrypt(doc.bankDetails.panNumber);
+    }
+  }
+});
+
 module.exports = mongoose.model('Doctor', doctorSchema);
