@@ -107,95 +107,226 @@ export default function Home() {
     <main className="min-h-screen bg-white">
       <Navbar />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden pt-16 pb-20 border-b border-slate-100">
-        <div className="absolute inset-0 bg-gradient-to-br from-violet-50/60 via-white to-blue-50/40 pointer-events-none" />
+      {/* Hero - Redesigned with emotional connection and better visual hierarchy */}
+      <section className="relative overflow-hidden pt-20 pb-24 lg:pt-28 lg:pb-32">
+        {/* Animated gradient background */}
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-50 via-purple-50/30 to-blue-50 pointer-events-none">
+          <div className="absolute top-20 left-10 w-96 h-96 bg-purple-200/20 rounded-full blur-3xl animate-pulse" />
+          <div className="absolute bottom-20 right-10 w-80 h-80 bg-blue-200/20 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
+        </div>
+        
         <PageContainer>
-          <div className="relative mx-auto max-w-2xl text-center">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-xs text-primary" style={{ fontWeight: 600 }}>
-              India&apos;s Mental Wellness Platform · DPDP Act 2023 Compliant
-            </div>
-            <h1 className="mb-4 text-4xl sm:text-5xl text-slate-900 leading-tight tracking-tight" style={{ fontWeight: 900 }}>
-              Mental health support<br />
-              <span className="bg-gradient-to-r from-[#6c63ff] to-[#8b5cf6] bg-clip-text text-transparent">in your language.</span>
-            </h1>
-            <p className="mb-8 text-base text-slate-500 max-w-lg mx-auto leading-relaxed">
-              AI-powered support in Hindi, Marathi, English &amp; Hinglish. Verified therapists. Anonymous. Free to start.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link href="/onboarding">
-                <Button size="lg" className="h-11 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
-                  Start Free Today <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/for-doctors">
-                <Button size="lg" variant="outline" className="h-11 rounded-xl px-8 text-sm border-slate-200 hover:border-slate-300 gap-2" style={{ fontWeight: 600 }}>
-                  <Stethoscope className="h-4 w-4" /> Join as a Doctor
-                </Button>
-              </Link>
-            </div>
-            <p className="mt-4 text-xs text-slate-400">No credit card · No real name needed · Start in 60 seconds</p>
-          </div>
-
-          {/* Stats */}
-          <div className="relative mt-12 grid grid-cols-2 gap-3 sm:grid-cols-4 max-w-xl mx-auto">
-            {STATS.map(s => (
-              <div key={s.label} className="rounded-2xl border border-slate-100 bg-white p-4 text-center shadow-xs">
-                <p className="text-xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
-                <p className="text-[10px] text-slate-400 mt-0.5" style={{ fontWeight: 500 }}>{s.label}</p>
+          <div className="relative mx-auto max-w-4xl">
+            {/* Trust badge - more prominent */}
+            <div className="mb-6 flex justify-center animate-fade-in">
+              <div className="inline-flex items-center gap-2.5 rounded-full border-2 border-emerald-500/20 bg-emerald-50/80 backdrop-blur-sm px-5 py-2.5 shadow-sm">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500">
+                  <Shield className="h-3 w-3 text-white" />
+                </div>
+                <span className="text-sm text-emerald-900" style={{ fontWeight: 700 }}>
+                  India's #1 Mental Wellness Platform
+                </span>
+                <span className="text-xs text-emerald-700">·</span>
+                <span className="text-xs text-emerald-700" style={{ fontWeight: 600 }}>
+                  DPDP Act 2023 Compliant
+                </span>
               </div>
-            ))}
+            </div>
+
+            {/* Main headline - more emotional and impactful */}
+            <div className="text-center mb-8 animate-fade-up">
+              <h1 className="mb-5 text-5xl sm:text-6xl lg:text-7xl text-slate-900 leading-[1.1] tracking-tight" style={{ fontWeight: 900 }}>
+                You don't have to<br />
+                face this{" "}
+                <span className="relative inline-block">
+                  <span className="bg-gradient-to-r from-[#6c63ff] via-[#8b5cf6] to-[#a78bfa] bg-clip-text text-transparent">
+                    alone
+                  </span>
+                  <svg className="absolute -bottom-2 left-0 w-full" height="12" viewBox="0 0 200 12" fill="none">
+                    <path d="M2 10C60 4 140 4 198 10" stroke="url(#gradient)" strokeWidth="3" strokeLinecap="round"/>
+                    <defs>
+                      <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#6c63ff" />
+                        <stop offset="50%" stopColor="#8b5cf6" />
+                        <stop offset="100%" stopColor="#a78bfa" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                </span>
+              </h1>
+              <p className="mb-10 text-lg sm:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed" style={{ fontWeight: 500 }}>
+                Mental health support in <span className="text-slate-900 font-semibold">Hindi, Marathi, English & Hinglish</span>.
+                <br className="hidden sm:block" />
+                Talk to AI 24/7. Connect with verified therapists. <span className="text-slate-900 font-semibold">100% anonymous</span>.
+              </p>
+
+              {/* CTAs - larger and more prominent */}
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-6">
+                <Link href="/onboarding" className="w-full sm:w-auto">
+                  <Button size="lg" className="w-full sm:w-auto h-14 rounded-2xl px-10 text-base gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3 group" style={{ fontWeight: 700 }}>
+                    Start Free Today
+                    <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
+                  </Button>
+                </Link>
+                <Link href="/chat" className="w-full sm:w-auto">
+                  <Button size="lg" variant="outline" className="w-full sm:w-auto h-14 rounded-2xl px-10 text-base border-2 border-slate-300 hover:border-slate-400 hover:bg-slate-50 transition-all duration-300 gap-3" style={{ fontWeight: 600 }}>
+                    <MessageSquare className="h-5 w-5" />
+                    Try AI Chat Now
+                  </Button>
+                </Link>
+              </div>
+
+              {/* Trust indicators */}
+              <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  No credit card required
+                </span>
+                <span className="hidden sm:inline text-slate-300">•</span>
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  No real name needed
+                </span>
+                <span className="hidden sm:inline text-slate-300">•</span>
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  Start in 60 seconds
+                </span>
+              </div>
+            </div>
+
+            {/* Stats - redesigned with better visual hierarchy */}
+            <div className="relative mt-16 grid grid-cols-2 lg:grid-cols-4 gap-4 max-w-4xl mx-auto">
+              {STATS.map((s, i) => (
+                <div 
+                  key={s.label} 
+                  className="group rounded-2xl border-2 border-slate-200/60 bg-white/80 backdrop-blur-sm p-6 text-center shadow-sm hover:shadow-lg hover:border-primary/30 hover:-translate-y-1 transition-all duration-300"
+                  style={{ animationDelay: `${i * 100}ms` }}
+                >
+                  <p className="text-3xl lg:text-4xl bg-gradient-to-br from-slate-900 to-slate-700 bg-clip-text text-transparent mb-2" style={{ fontWeight: 900 }}>
+                    {s.value}
+                  </p>
+                  <p className="text-xs text-slate-500" style={{ fontWeight: 600 }}>
+                    {s.label}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </PageContainer>
       </section>
 
-      {/* Trust bar — per design spec section order: Hero → TrustBar → Value Props */}
-      <TrustBar variant="landing" />
-
-      {/* How it works */}
-      <section className="py-16">
+      {/* Trust bar - Enhanced with better visual design */}
+      <section className="py-8 bg-gradient-to-r from-emerald-50 via-blue-50 to-purple-50 border-y border-slate-200/60">
         <PageContainer>
-          <div className="text-center mb-10">
-            <p className="text-xs uppercase tracking-widest text-primary mb-2" style={{ fontWeight: 600 }}>Simple process</p>
-            <h2 className="text-2xl text-slate-900" style={{ fontWeight: 800 }}>How MindGuard works</h2>
+          <TrustBar variant="default" className="max-w-5xl mx-auto" />
+        </PageContainer>
+      </section>
+
+      {/* How it works - Redesigned with better visual flow */}
+      <section className="py-20 lg:py-28">
+        <PageContainer>
+          <div className="text-center mb-14">
+            <p className="text-sm uppercase tracking-wider text-primary mb-3 flex items-center justify-center gap-2" style={{ fontWeight: 700 }}>
+              <span className="h-px w-8 bg-primary/30" />
+              Simple 4-Step Process
+              <span className="h-px w-8 bg-primary/30" />
+            </p>
+            <h2 className="text-4xl lg:text-5xl text-slate-900 mb-4" style={{ fontWeight: 900 }}>
+              How MindGuard works
+            </h2>
+            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+              From your first conversation to ongoing support, we're with you every step
+            </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 max-w-4xl mx-auto">
-            {HOW_IT_WORKS.map(step => {
+          
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 max-w-6xl mx-auto">
+            {HOW_IT_WORKS.map((step, index) => {
               const Icon = step.icon;
               return (
-                <div key={step.step} className="relative rounded-2xl border border-slate-100 bg-white p-5">
-                  <div className="mb-3 flex items-center gap-3">
-                    <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${step.color}`}>
-                      <Icon className="h-4.5 w-4.5" />
+                <div 
+                  key={step.step} 
+                  className="relative group"
+                  style={{ animationDelay: `${index * 150}ms` }}
+                >
+                  {/* Connection line - desktop only */}
+                  {index < HOW_IT_WORKS.length - 1 && (
+                    <div className="hidden lg:block absolute top-12 left-full w-full h-0.5 bg-gradient-to-r from-slate-200 to-transparent -translate-x-1/2 z-0" />
+                  )}
+                  
+                  <div className="relative rounded-3xl border-2 border-slate-200/60 bg-white p-7 hover:border-primary/30 hover:shadow-xl hover:-translate-y-2 transition-all duration-300 z-10">
+                    {/* Step number badge */}
+                    <div className="absolute -top-4 -right-4 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary to-purple-600 text-white shadow-lg" style={{ fontWeight: 900 }}>
+                      {index + 1}
                     </div>
-                    <span className="text-xs text-slate-300" style={{ fontWeight: 800 }}>{step.step}</span>
+                    
+                    <div className="mb-5">
+                      <div className={`inline-flex h-14 w-14 items-center justify-center rounded-2xl ${step.color} group-hover:scale-110 transition-transform duration-300`}>
+                        <Icon className="h-7 w-7" />
+                      </div>
+                    </div>
+                    
+                    <h3 className="text-lg text-slate-900 mb-3" style={{ fontWeight: 800 }}>
+                      {step.title}
+                    </h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                      {step.desc}
+                    </p>
                   </div>
-                  <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>{step.title}</p>
-                  <p className="text-xs text-slate-500 leading-relaxed">{step.desc}</p>
                 </div>
               );
             })}
           </div>
+
+          {/* CTA after how it works */}
+          <div className="text-center mt-12">
+            <Link href="/onboarding">
+              <Button size="lg" className="h-12 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-2" style={{ fontWeight: 700 }}>
+                Get Started Now <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
+          </div>
         </PageContainer>
       </section>
 
-      {/* Features */}
-      <section className="py-14 bg-slate-50/60 border-t border-slate-100">
+      {/* Features - Redesigned with better cards and hover effects */}
+      <section className="py-20 lg:py-28 bg-gradient-to-b from-slate-50 to-white border-t border-slate-200/60">
         <PageContainer>
-          <div className="text-center mb-10">
-            <p className="text-xs uppercase tracking-widest text-primary mb-2" style={{ fontWeight: 600 }}>Everything you need</p>
-            <h2 className="text-2xl text-slate-900" style={{ fontWeight: 800 }}>Built for India. Built for you.</h2>
+          <div className="text-center mb-14">
+            <p className="text-sm uppercase tracking-wider text-primary mb-3" style={{ fontWeight: 700 }}>
+              Everything You Need
+            </p>
+            <h2 className="text-4xl lg:text-5xl text-slate-900 mb-4" style={{ fontWeight: 900 }}>
+              Built for India. Built for you.
+            </h2>
+            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+              Comprehensive mental health support designed specifically for Indian users
+            </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {FEATURES.map(f => {
+          
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 max-w-6xl mx-auto">
+            {FEATURES.map((f, index) => {
               const Icon = f.icon;
               return (
-                <div key={f.title} className="rounded-2xl border border-slate-100 bg-white p-5">
-                  <div className={`mb-3 inline-flex h-9 w-9 items-center justify-center rounded-xl ${f.color}`}>
-                    <Icon className="h-4.5 w-4.5" />
+                <div 
+                  key={f.title} 
+                  className="group relative rounded-3xl border-2 border-slate-200/60 bg-white p-7 hover:border-primary/30 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300"
+                  style={{ animationDelay: `${index * 100}ms` }}
+                >
+                  {/* Gradient overlay on hover */}
+                  <div className="absolute inset-0 rounded-3xl bg-gradient-to-br from-primary/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  
+                  <div className="relative">
+                    <div className={`mb-5 inline-flex h-16 w-16 items-center justify-center rounded-2xl ${f.color} group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
+                      <Icon className="h-8 w-8" />
+                    </div>
+                    <h3 className="text-lg text-slate-900 mb-3" style={{ fontWeight: 800 }}>
+                      {f.title}
+                    </h3>
+                    <p className="text-sm text-slate-600 leading-relaxed">
+                      {f.desc}
+                    </p>
                   </div>
-                  <p className="text-sm text-slate-900 mb-1.5" style={{ fontWeight: 700 }}>{f.title}</p>
-                  <p className="text-xs text-slate-500 leading-relaxed">{f.desc}</p>
                 </div>
               );
             })}
@@ -203,26 +334,59 @@ export default function Home() {
         </PageContainer>
       </section>
 
-      {/* Testimonials */}
-      <section className="py-14">
+      {/* Testimonials - Redesigned with better visual appeal */}
+      <section className="py-20 lg:py-28">
         <PageContainer>
-          <div className="text-center mb-10">
-            <h2 className="text-2xl text-slate-900" style={{ fontWeight: 800 }}>What people are saying</h2>
+          <div className="text-center mb-14">
+            <p className="text-sm uppercase tracking-wider text-primary mb-3" style={{ fontWeight: 700 }}>
+              Testimonials
+            </p>
+            <h2 className="text-4xl lg:text-5xl text-slate-900 mb-4" style={{ fontWeight: 900 }}>
+              What people are saying
+            </h2>
+            <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+              Real stories from real people who found support with MindGuard
+            </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3 max-w-4xl mx-auto">
-            {TESTIMONIALS.map(t => (
-              <div key={t.name} className="rounded-2xl border border-slate-100 bg-white p-5">
-                <div className="flex mb-3">
-                  {[1,2,3,4,5].map(i => <Star key={i} className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />)}
+          
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-6xl mx-auto">
+            {TESTIMONIALS.map((t, index) => (
+              <div 
+                key={t.name} 
+                className="group relative rounded-3xl border-2 border-slate-200/60 bg-white p-8 hover:border-primary/30 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300"
+                style={{ animationDelay: `${index * 150}ms` }}
+              >
+                {/* Quote icon */}
+                <div className="absolute top-6 right-6 text-6xl text-primary/10 leading-none" style={{ fontWeight: 900 }}>
+                  "
                 </div>
-                <p className="text-sm text-slate-600 leading-relaxed mb-4 italic">&ldquo;{t.text}&rdquo;</p>
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
-                    <img src={t.avatar} alt={t.name} className="h-full w-full" loading="lazy" />
+                
+                <div className="relative">
+                  {/* Star rating */}
+                  <div className="flex gap-1 mb-5">
+                    {[1,2,3,4,5].map(i => (
+                      <Star key={i} className="h-5 w-5 fill-amber-400 text-amber-400" />
+                    ))}
                   </div>
-                  <div>
-                    <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{t.name}</p>
-                    <p className="text-[10px] text-slate-400">{t.role}</p>
+                  
+                  {/* Testimonial text */}
+                  <p className="text-base text-slate-700 leading-relaxed mb-6" style={{ fontWeight: 500 }}>
+                    "{t.text}"
+                  </p>
+                  
+                  {/* Author */}
+                  <div className="flex items-center gap-4 pt-4 border-t border-slate-100">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10 overflow-hidden ring-2 ring-white shadow-sm">
+                      <img src={t.avatar} alt={t.name} className="h-full w-full" loading="lazy" />
+                    </div>
+                    <div>
+                      <p className="text-sm text-slate-900 mb-0.5" style={{ fontWeight: 700 }}>
+                        {t.name}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {t.role}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -245,45 +409,136 @@ export default function Home() {
         </PageContainer>
       </section>
 
-      {/* CTA */}
-      <section className="py-16">
+      {/* CTA - Redesigned with more impact */}
+      <section className="py-20 lg:py-28 relative overflow-hidden">
+        {/* Background gradient */}
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-purple-500/5 to-blue-500/5" />
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiM2YzYzZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTM2IDM0djItaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6bTAtNHYyaDJ2LTJoLTJ6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-40" />
+        
         <PageContainer>
-          <div className="max-w-lg mx-auto text-center">
-            <h2 className="text-2xl text-slate-900 mb-3" style={{ fontWeight: 900 }}>Start your wellness journey today.</h2>
-            <p className="text-sm text-slate-500 mb-6">Free forever. No credit card. No real name needed.</p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link href="/onboarding">
-                <Button className="h-11 rounded-xl px-8 text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
-                  Get Started Free <ArrowRight className="h-4 w-4" />
+          <div className="relative max-w-4xl mx-auto text-center">
+            <div className="mb-8">
+              <h2 className="text-4xl lg:text-5xl text-slate-900 mb-5 leading-tight" style={{ fontWeight: 900 }}>
+                Ready to start your<br />
+                <span className="bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
+                  wellness journey?
+                </span>
+              </h2>
+              <p className="text-xl text-slate-600 max-w-2xl mx-auto" style={{ fontWeight: 500 }}>
+                Join thousands of Indians who found support with MindGuard.
+                <br />
+                <span className="text-slate-900 font-semibold">Free forever. No credit card. No real name needed.</span>
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-8">
+              <Link href="/onboarding" className="w-full sm:w-auto">
+                <Button size="lg" className="w-full sm:w-auto h-16 rounded-2xl px-12 text-lg gradient-brand border-0 shadow-brand hover:shadow-2xl hover:scale-105 transition-all duration-300 gap-3 group" style={{ fontWeight: 700 }}>
+                  Get Started Free
+                  <ArrowRight className="h-6 w-6 group-hover:translate-x-1 transition-transform" />
                 </Button>
               </Link>
-              <Link href="/for-doctors">
-                <Button variant="outline" className="h-11 rounded-xl px-8 text-sm border-slate-200" style={{ fontWeight: 600 }}>
+              <Link href="/for-doctors" className="w-full sm:w-auto">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto h-16 rounded-2xl px-12 text-lg border-2 border-slate-300 hover:border-slate-400 hover:bg-white transition-all duration-300 gap-3" style={{ fontWeight: 600 }}>
+                  <Stethoscope className="h-6 w-6" />
                   For Therapists
                 </Button>
               </Link>
+            </div>
+
+            {/* Trust badges */}
+            <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-slate-500">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100">
+                  <Shield className="h-4 w-4 text-emerald-600" />
+                </div>
+                <span style={{ fontWeight: 600 }}>DPDP Act 2023</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
+                  <CheckCircle2 className="h-4 w-4 text-blue-600" />
+                </div>
+                <span style={{ fontWeight: 600 }}>AES-256 Encrypted</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-purple-100">
+                  <Heart className="h-4 w-4 text-purple-600" />
+                </div>
+                <span style={{ fontWeight: 600 }}>10,000+ Users</span>
+              </div>
             </div>
           </div>
         </PageContainer>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-100 py-8">
+      {/* Footer - Enhanced with better organization */}
+      <footer className="border-t-2 border-slate-200/60 bg-slate-50 py-12">
         <PageContainer>
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🧠</span>
-              <span className="text-sm text-slate-700" style={{ fontWeight: 700 }}>MindGuard AI</span>
-              <span className="text-xs text-slate-400">· India&apos;s Mental Wellness Platform</span>
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+            {/* Brand */}
+            <div>
+              <div className="flex items-center gap-2.5 mb-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl gradient-brand shadow-brand">
+                  <span className="text-xl">🧠</span>
+                </div>
+                <div>
+                  <p className="text-base text-slate-900" style={{ fontWeight: 800 }}>MindGuard AI</p>
+                  <p className="text-xs text-slate-500">Mental Wellness Platform</p>
+                </div>
+              </div>
+              <p className="text-sm text-slate-600 leading-relaxed mb-4">
+                India's most trusted mental health platform. Anonymous, secure, and always here for you.
+              </p>
+              <div className="flex items-center gap-2">
+                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-100">
+                  <Shield className="h-3.5 w-3.5 text-emerald-600" />
+                </div>
+                <span className="text-xs text-slate-600" style={{ fontWeight: 600 }}>DPDP Act 2023 Compliant</span>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
-              <Link href="/pricing" className="hover:text-slate-600 transition-colors">Pricing</Link>
-              <Link href="/for-doctors" className="hover:text-slate-600 transition-colors">For Doctors</Link>
-              <Link href="/for-institutions" className="hover:text-slate-600 transition-colors">For Orgs</Link>
-              <Link href="/resources" className="hover:text-slate-600 transition-colors">Resources</Link>
-              <Link href="/therapist" className="hover:text-slate-600 transition-colors">Helplines</Link>
+
+            {/* Product */}
+            <div>
+              <h3 className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Product</h3>
+              <ul className="space-y-2.5">
+                <li><Link href="/chat" className="text-sm text-slate-600 hover:text-primary transition-colors">AI Chat</Link></li>
+                <li><Link href="/doctors" className="text-sm text-slate-600 hover:text-primary transition-colors">Find Therapist</Link></li>
+                <li><Link href="/assessment" className="text-sm text-slate-600 hover:text-primary transition-colors">Assessment</Link></li>
+                <li><Link href="/pricing" className="text-sm text-slate-600 hover:text-primary transition-colors">Pricing</Link></li>
+              </ul>
             </div>
-            <p className="text-xs text-slate-400">© 2026 MindGuard AI · DPDP Act 2023</p>
+
+            {/* Company */}
+            <div>
+              <h3 className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Company</h3>
+              <ul className="space-y-2.5">
+                <li><Link href="/for-doctors" className="text-sm text-slate-600 hover:text-primary transition-colors">For Doctors</Link></li>
+                <li><Link href="/for-institutions" className="text-sm text-slate-600 hover:text-primary transition-colors">For Organizations</Link></li>
+                <li><Link href="/resources" className="text-sm text-slate-600 hover:text-primary transition-colors">Resources</Link></li>
+                <li><Link href="/therapist" className="text-sm text-slate-600 hover:text-primary transition-colors">Crisis Helplines</Link></li>
+              </ul>
+            </div>
+
+            {/* Legal */}
+            <div>
+              <h3 className="text-sm text-slate-900 mb-4" style={{ fontWeight: 700 }}>Legal</h3>
+              <ul className="space-y-2.5">
+                <li><Link href="/profile" className="text-sm text-slate-600 hover:text-primary transition-colors">Privacy Policy</Link></li>
+                <li><Link href="/profile" className="text-sm text-slate-600 hover:text-primary transition-colors">Terms of Service</Link></li>
+                <li><Link href="/profile" className="text-sm text-slate-600 hover:text-primary transition-colors">Cookie Policy</Link></li>
+                <li><Link href="/profile" className="text-sm text-slate-600 hover:text-primary transition-colors">DPDP Compliance</Link></li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Bottom bar */}
+          <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p className="text-sm text-slate-500">
+              © 2026 MindGuard AI. All rights reserved.
+            </p>
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-slate-400">Made with ❤️ in India</span>
+            </div>
           </div>
         </PageContainer>
       </footer>
