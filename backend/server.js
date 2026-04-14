@@ -288,22 +288,32 @@ app.use((req, res) => {
 // Start server
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
-  logger.info(`MindGuard AI Backend running on port ${PORT} [${process.env.NODE_ENV}]`);
+  logger.logStartup('api', {
+    port: PORT,
+    env: process.env.NODE_ENV,
+    redis: process.env.REDIS_URL ? 'configured' : 'not configured',
+    trustProxy: app.get('trust proxy'),
+  });
+  
   // Sync MongoDB indexes after startup (non-blocking)
-  setImmediate(() => ensureIndexes().catch(() => {}));
+  setImmediate(() => {
+    ensureIndexes()
+      .then(() => logger.logDatabase('indexes_synced', { success: true }))
+      .catch((err) => logger.logDatabase('indexes_sync_failed', { success: false, error: err.message }));
+  });
 }).on('error', (err) => {
   logger.error('Server startup error: ' + err.message);
 });
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
-  logger.info('Shutting down server...');
+  logger.logShutdown('api', 'SIGINT');
   await disconnectDB();
   server.close(() => process.exit(0));
 });
 
 process.on('SIGTERM', async () => {
-  logger.info('Server received SIGTERM, shutting down...');
+  logger.logShutdown('api', 'SIGTERM');
   await disconnectDB();
   server.close(() => process.exit(0));
 });
