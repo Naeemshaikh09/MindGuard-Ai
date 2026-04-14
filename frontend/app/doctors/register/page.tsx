@@ -30,6 +30,9 @@ function FileUploadField({ label, required, accept, onFile, currentFile, hint }:
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_FILE_SIZE) { setError("File too large. Max 5MB allowed."); return; }
+    // Validate MIME type — don't trust file extension alone
+    const allowedMimes = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"]);
+    if (!allowedMimes.has(file.type.toLowerCase())) { setError("Only PDF, JPG, PNG, WEBP files are allowed."); return; }
     setError("");
     const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
     onFile(file, preview);
@@ -321,6 +324,7 @@ export default function DoctorRegisterPage() {
                 <div>
                   <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>What patients can expect from sessions</label>
                   <textarea value={form.sessionExpectations} onChange={e => set("sessionExpectations", e.target.value)} rows={2}
+                    maxLength={500}
                     placeholder="Describe your session structure, what you focus on, and how you help patients..."
                     className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-primary focus:bg-white resize-none" />
                 </div>

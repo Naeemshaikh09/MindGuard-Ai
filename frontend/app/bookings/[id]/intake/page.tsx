@@ -96,6 +96,7 @@ export default function IntakeFormPage() {
               <div className="card p-5">
                 <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>What brings you here?</p>
                 <textarea value={form.primaryConcern} onChange={e => set("primaryConcern", e.target.value)} rows={3}
+                  maxLength={1000}
                   placeholder="Describe what you'd like to work on in this session..."
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary resize-none" />
               </div>
@@ -104,6 +105,7 @@ export default function IntakeFormPage() {
               <div className="card p-5">
                 <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>What are your therapy goals?</p>
                 <textarea value={form.therapyGoals} onChange={e => set("therapyGoals", e.target.value)} rows={2}
+                  maxLength={500}
                   placeholder="What would you like to achieve through therapy?"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary resize-none" />
               </div>
@@ -115,12 +117,14 @@ export default function IntakeFormPage() {
                   <label className="mb-1.5 block text-xs text-slate-600" style={{ fontWeight: 600 }}>Current medications <span className="text-slate-400">(or "none")</span></label>
                   <input value={form.currentMedications} onChange={e => set("currentMedications", e.target.value)}
                     placeholder="List any medications you're currently taking"
+                    maxLength={500}
                     className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs text-slate-600" style={{ fontWeight: 600 }}>Previous diagnoses <span className="text-slate-400">(optional)</span></label>
                   <input value={form.previousDiagnoses} onChange={e => set("previousDiagnoses", e.target.value)}
                     placeholder="Any previous mental health diagnoses"
+                    maxLength={500}
                     className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
                 </div>
               </div>
@@ -139,6 +143,7 @@ export default function IntakeFormPage() {
                 </div>
                 {form.previousTherapy && (
                   <textarea value={form.previousTherapyDetails} onChange={e => set("previousTherapyDetails", e.target.value)} rows={2}
+                    maxLength={500}
                     placeholder="Brief details about previous therapy..."
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary resize-none" />
                 )}
@@ -179,9 +184,11 @@ export default function IntakeFormPage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input value={form.emergencyContactName} onChange={e => set("emergencyContactName", e.target.value)}
                     placeholder="Contact name"
+                    maxLength={100}
                     className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
                   <input value={form.emergencyContactPhone} onChange={e => set("emergencyContactPhone", e.target.value)}
                     placeholder="+91 XXXXX XXXXX"
+                    maxLength={20}
                     className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary" />
                 </div>
               </div>
@@ -202,6 +209,7 @@ export default function IntakeFormPage() {
               <div className="card p-5">
                 <label className="mb-2 block text-xs text-slate-600" style={{ fontWeight: 600 }}>Anything else you'd like your therapist to know?</label>
                 <textarea value={form.additionalNotes} onChange={e => set("additionalNotes", e.target.value)} rows={3}
+                  maxLength={1000}
                   placeholder="Any additional context that might help..."
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary resize-none" />
               </div>

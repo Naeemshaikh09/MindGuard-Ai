@@ -110,7 +110,7 @@ function BookingSummaryPanel({
         {/* Doctor info */}
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
-            {doctor.photo
+            {doctor.photo && (doctor.photo.startsWith("http://") || doctor.photo.startsWith("https://"))
               ? <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" />
               : <User className="h-5 w-5 text-slate-400" />}
           </div>
