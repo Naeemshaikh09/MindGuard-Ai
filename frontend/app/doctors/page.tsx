@@ -104,18 +104,64 @@ function DoctorsContent() {
     <main className="min-h-screen bg-slate-50/50 pb-16">
       <Navbar />
 
-      {/* Page header */}
-      <div className="border-b border-slate-100 bg-white">
+      {/* Enhanced Page header with AI recommendations */}
+      <div className="border-b border-slate-100 bg-gradient-to-r from-white via-purple-50/30 to-blue-50/30">
         <PageContainer>
-          <div className="py-6">
-            <h1 className="text-xl text-slate-900 mb-1" style={{ fontWeight: 800 }}>Find a Verified Therapist</h1>
-            <p className="text-sm text-slate-500 mb-4">Connect with licensed mental health professionals — in your language, at your budget.</p>
+          <div className="py-8">
+            <div className="flex items-center gap-4 mb-6">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10 border border-primary/20">
+                <Shield className="h-7 w-7 text-primary" />
+              </div>
+              <div>
+                <h1 className="text-3xl text-slate-900 mb-2" style={{ fontWeight: 900 }}>Find Your Perfect Therapist</h1>
+                <p className="text-base text-slate-600 mb-2">
+                  Connect with verified mental health professionals in your language
+                </p>
+                <p className="text-sm text-slate-500">
+                  All therapists are identity-verified, credential-checked, and RCI/MCI registered
+                </p>
+              </div>
+            </div>
 
-            {/* Trust strip */}
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {TRUST_ITEMS.map(item => (
-                <div key={item.text} className="flex items-center gap-1.5 text-xs text-slate-600" style={{ fontWeight: 500 }}>
-                  {item.icon} {item.text}
+            {/* AI Recommendation Banner */}
+            <div className="mb-6 rounded-2xl border-2 border-violet-200 bg-gradient-to-r from-violet-50 to-purple-50 p-6">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 text-white shrink-0">
+                  <span className="text-2xl">🤖</span>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg text-violet-900 mb-2" style={{ fontWeight: 800 }}>
+                    AI-Powered Therapist Matching
+                  </h3>
+                  <p className="text-sm text-violet-700 mb-4">
+                    Based on your assessment results and preferences, we recommend therapists who specialize in your specific needs.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-3 py-1.5 text-xs text-violet-700" style={{ fontWeight: 600 }}>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Anxiety Specialists
+                    </span>
+                    <span className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-3 py-1.5 text-xs text-violet-700" style={{ fontWeight: 600 }}>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Hindi Speaking
+                    </span>
+                    <span className="inline-flex items-center gap-2 rounded-full bg-violet-100 px-3 py-1.5 text-xs text-violet-700" style={{ fontWeight: 600 }}>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Video Sessions
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Enhanced Trust strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {TRUST_ITEMS.map((item, index) => (
+                <div key={item.text} className="flex items-center gap-3 p-4 rounded-2xl bg-white/80 backdrop-blur-sm border border-slate-200/60 shadow-sm">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 shrink-0">
+                    {item.icon}
+                  </div>
+                  <span className="text-sm text-slate-700" style={{ fontWeight: 600 }}>{item.text}</span>
                 </div>
               ))}
             </div>
@@ -135,66 +181,79 @@ function DoctorsContent() {
             </div>
           )}
 
-          {/* Search + filter bar */}
-          <div className="mb-5 flex gap-2">
+          {/* Enhanced Search + filter bar */}
+          <div className="mb-6 flex gap-3">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
               <input value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Search by name or specialization..."
+                placeholder="Search by name, specialization, or approach..."
                 maxLength={100}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-4 text-sm outline-none focus:border-primary transition-colors" />
+                className="h-14 w-full rounded-2xl border-2 border-slate-200 bg-white pl-12 pr-4 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-sm" />
             </div>
             <button onClick={() => setShowFilters(f => !f)}
-              className={`flex items-center gap-2 rounded-xl border px-4 h-10 text-sm transition-all ${showFilters || activeFilterCount > 0 ? "border-primary bg-primary/5 text-primary" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"}`}
+              className={`flex items-center gap-3 rounded-2xl border-2 px-6 h-14 text-base transition-all shadow-sm ${
+                showFilters || activeFilterCount > 0 
+                  ? "border-primary bg-primary/5 text-primary" 
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+              }`}
               style={{ fontWeight: 600 }}>
-              <SlidersHorizontal className="h-4 w-4" />
-              Filters
+              <SlidersHorizontal className="h-5 w-5" />
+              <span className="hidden sm:inline">Filters</span>
               {activeFilterCount > 0 && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] text-white" style={{ fontWeight: 800 }}>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-white" style={{ fontWeight: 800 }}>
                   {activeFilterCount}
                 </span>
               )}
             </button>
           </div>
 
-          {/* Expandable filters */}
+          {/* Enhanced Expandable filters */}
           {showFilters && (
-            <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 700 }}>Filter Results</p>
+            <div className="mb-6 rounded-3xl border-2 border-slate-200/60 bg-white/80 backdrop-blur-sm p-6 shadow-lg">
+              <div className="flex items-center justify-between mb-5">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10">
+                    <SlidersHorizontal className="h-4 w-4 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Filter Therapists</p>
+                    <p className="text-xs text-slate-500">Find the perfect match for your needs</p>
+                  </div>
+                </div>
                 {activeFilterCount > 0 && (
                   <button onClick={() => setFilters({ category: "", language: "", mode: "", sort: "rating", gender: "" })}
-                    className="flex items-center gap-1 text-xs text-slate-400 hover:text-red-500 transition-colors" style={{ fontWeight: 500 }}>
-                    <X className="h-3 w-3" /> Clear all
+                    className="flex items-center gap-2 px-3 py-1.5 text-sm text-slate-500 hover:text-red-500 transition-colors rounded-xl hover:bg-red-50" style={{ fontWeight: 500 }}>
+                    <X className="h-4 w-4" /> Clear all
                   </button>
                 )}
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <div>
-                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Profession</label>
+                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Profession</label>
                   <select value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
                     {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Language</label>
+                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Language</label>
                   <select value={filters.language} onChange={e => setFilters(f => ({ ...f, language: e.target.value }))}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
                     {LANGUAGES.map(l => <option key={l} value={l}>{l || "Any Language"}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Session Mode</label>
+                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Session Mode</label>
                   <select value={filters.mode} onChange={e => setFilters(f => ({ ...f, mode: e.target.value }))}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
                     {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Gender</label>
+                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Gender</label>
                   <select value={filters.gender} onChange={e => setFilters(f => ({ ...f, gender: e.target.value }))}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
                     <option value="">Any Gender</option>
                     <option value="male">Male</option>
                     <option value="female">Female</option>
@@ -202,9 +261,9 @@ function DoctorsContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[10px] text-slate-500 uppercase tracking-wide" style={{ fontWeight: 600 }}>Sort By</label>
+                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Sort By</label>
                   <select value={filters.sort} onChange={e => setFilters(f => ({ ...f, sort: e.target.value }))}
-                    className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs outline-none focus:border-primary" style={{ fontWeight: 500 }}>
+                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
                     <option value="rating">Top Rated</option>
                     <option value="experience">Most Experienced</option>
                     <option value="fee">Lowest Fee</option>
@@ -214,13 +273,20 @@ function DoctorsContent() {
             </div>
           )}
 
-          {/* Category quick chips */}
-          <div className="mb-4 flex flex-wrap gap-2">
+          {/* Enhanced Category quick chips */}
+          <div className="mb-6 flex flex-wrap gap-3">
             {CATEGORIES.map(c => (
               <button key={c.value} onClick={() => setFilters(f => ({ ...f, category: c.value }))}
-                className={`rounded-full px-3 py-1.5 text-xs transition-all ${filters.category === c.value ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
-                style={{ fontWeight: filters.category === c.value ? 700 : 500 }}>
+                className={`group rounded-2xl px-5 py-3 text-sm transition-all duration-300 ${
+                  filters.category === c.value 
+                    ? "bg-gradient-to-r from-primary to-purple-600 text-white shadow-lg shadow-primary/25 scale-105" 
+                    : "bg-white border-2 border-slate-200 text-slate-600 hover:border-primary hover:bg-primary/5 hover:text-primary hover:scale-105 shadow-sm"
+                }`}
+                style={{ fontWeight: filters.category === c.value ? 700 : 600 }}>
                 {c.label}
+                {filters.category === c.value && (
+                  <CheckCircle2 className="inline-block ml-2 h-4 w-4" />
+                )}
               </button>
             ))}
           </div>

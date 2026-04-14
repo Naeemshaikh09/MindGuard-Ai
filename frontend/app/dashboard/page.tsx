@@ -154,6 +154,7 @@ export default function DashboardPage() {
   const [greeting, setGreeting] = useState("Good day");
   const [upcomingSession, setUpcomingSession] = useState<any>(null);
   const [lastTherapist, setLastTherapist] = useState<any>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     const h = new Date().getHours();
@@ -196,6 +197,13 @@ export default function DashboardPage() {
     } catch { /* silent */ }
   }, []);
 
+  // Pull to refresh handler
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([loadDashboard(), loadAnalysis(), loadUpcomingSession()]);
+    setRefreshing(false);
+  };
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadDashboard(); loadAnalysis(); loadUpcomingSession(); }, []);
 
@@ -209,89 +217,185 @@ export default function DashboardPage() {
 
   return (
     <AuthGuard>
-      <main className="min-h-screen bg-slate-50/50" data-testid="dashboard-page">
+      <main className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-purple-50/20" data-testid="dashboard-page">
         <Navbar />
+        
         <PageContainer>
-          <div className="py-6 space-y-4">
+          <div className="py-8 space-y-6">
 
             {error && (
-              <div data-testid="dashboard-error" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600 flex items-center justify-between">
-                <span>{error}</span>
-                <button onClick={loadDashboard} className="text-red-500 hover:text-red-700 underline ml-3" style={{ fontWeight: 600 }}>Retry</button>
+              <div data-testid="dashboard-error" className="rounded-2xl border-2 border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 flex items-center justify-between shadow-sm animate-fade-in">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100">
+                    <span className="text-xl">⚠️</span>
+                  </div>
+                  <span style={{ fontWeight: 600 }}>{error}</span>
+                </div>
+                <button onClick={loadDashboard} className="px-4 py-2 rounded-xl bg-red-600 text-white hover:bg-red-700 transition-colors text-sm" style={{ fontWeight: 700 }}>
+                  Retry
+                </button>
               </div>
             )}
 
-            {/* Header */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p data-testid="dashboard-greeting" className="text-xs text-slate-400 uppercase tracking-widest" style={{ fontWeight: 600 }}>{greeting}</p>
-                <h1 className="text-xl text-slate-900 flex items-center gap-2" style={{ fontWeight: 800 }}>
-                  {data?.user?.avatar && (data.user.avatar.startsWith("http://") || data.user.avatar.startsWith("https://")) ? (
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full overflow-hidden bg-slate-100">
-                      <img src={data.user.avatar} alt="" className="h-full w-full object-cover" />
-                    </span>
-                  ) : (
-                    <span>{data?.user?.avatar || "🦋"}</span>
-                  )}
-                  {data?.user?.displayName || "Anonymous"}
-                </h1>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`rounded-full border px-2.5 py-1 text-xs capitalize ${RISK_STYLE[risk]}`} style={{ fontWeight: 600 }}>
-                  {risk} risk
-                </span>
-                <span className="flex items-center gap-1 rounded-full bg-orange-50 border border-orange-200 px-2.5 py-1 text-xs text-orange-600" style={{ fontWeight: 600 }}>
-                  <Flame className="h-3 w-3" /> {streak}d streak
-                </span>
-                <Link href="/profile">
-                  <span className="flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer" style={{ fontWeight: 500 }}>
-                    ⚙️ Profile
-                  </span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Action Center */}
-            <div data-testid="dashboard-quick-actions" className="rounded-2xl border border-slate-200 bg-white p-5">
-              <p className="mb-3 text-xs text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>What would you like to do?</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {[
-                  { href: "/chat", label: "Talk to AI", emoji: "💬", desc: "Chat now", color: "bg-violet-50 border-violet-100 hover:border-violet-200" },
-                  { href: "/assessment", label: "Assessment", emoji: "🧠", desc: "PHQ-9 & GAD-7", color: "bg-sky-50 border-sky-100 hover:border-sky-200" },
-                  { href: "/doctors", label: "Book Therapist", emoji: "🩺", desc: "Verified doctors", color: "bg-emerald-50 border-emerald-100 hover:border-emerald-200" },
-                  { href: "/progress", label: "My Progress", emoji: "📈", desc: "Trends & reports", color: "bg-amber-50 border-amber-100 hover:border-amber-200" },
-                ].map(a => (
-                  <Link key={a.href} href={a.href}>
-                    <div className={`flex flex-col gap-1 rounded-xl border p-3 transition-all cursor-pointer ${a.color}`}>
-                      <span className="text-xl">{a.emoji}</span>
-                      <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{a.label}</p>
-                      <p className="text-[10px] text-slate-500">{a.desc}</p>
+            {/* Hero Header - Redesigned with emotional connection */}
+            <div className="relative overflow-hidden rounded-3xl border-2 border-slate-200/60 bg-gradient-to-br from-white via-purple-50/30 to-blue-50/30 p-8 shadow-xl">
+              {/* Decorative elements */}
+              <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-purple-200/20 to-blue-200/20 rounded-full blur-3xl" />
+              <div className="absolute bottom-0 left-0 w-48 h-48 bg-gradient-to-tr from-violet-200/20 to-pink-200/20 rounded-full blur-2xl" />
+              
+              <div className="relative">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                  {/* Left: Greeting */}
+                  <div className="flex-1">
+                    <p data-testid="dashboard-greeting" className="text-sm text-slate-500 mb-2 flex items-center gap-2" style={{ fontWeight: 600 }}>
+                      <span className="h-1 w-8 rounded-full bg-gradient-to-r from-primary to-purple-500" />
+                      {greeting}
+                    </p>
+                    <div className="flex items-center gap-4 mb-4">
+                      {data?.user?.avatar && (data.user.avatar.startsWith("http://") || data.user.avatar.startsWith("https://")) ? (
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl overflow-hidden bg-gradient-to-br from-primary/10 to-purple-500/10 ring-4 ring-white shadow-lg">
+                          <img src={data.user.avatar} alt="" className="h-full w-full object-cover" />
+                        </div>
+                      ) : (
+                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10 ring-4 ring-white shadow-lg text-3xl">
+                          {data?.user?.avatar || "🦋"}
+                        </div>
+                      )}
+                      <div>
+                        <h1 className="text-3xl text-slate-900 mb-1" style={{ fontWeight: 900 }}>
+                          Welcome back, {data?.user?.displayName || "Friend"}
+                        </h1>
+                        <p className="text-base text-slate-600" style={{ fontWeight: 500 }}>
+                          How are you feeling today?
+                        </p>
+                      </div>
                     </div>
-                  </Link>
-                ))}
+
+                    {/* Quick mood log - Prominent */}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <p className="text-sm text-slate-700" style={{ fontWeight: 600 }}>Quick mood check:</p>
+                      {["😊", "😌", "😐", "😔", "😢"].map((emoji, idx) => (
+                        <button
+                          key={idx}
+                          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/80 backdrop-blur-sm border-2 border-slate-200/60 hover:border-primary hover:scale-110 hover:shadow-lg transition-all duration-300 text-2xl"
+                          title={["Great", "Good", "Okay", "Not great", "Struggling"][idx]}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Right: Stats badges */}
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className={`rounded-2xl border-2 px-5 py-3 backdrop-blur-sm bg-white/80 shadow-sm ${RISK_STYLE[risk]}`}>
+                        <p className="text-xs opacity-75 mb-1" style={{ fontWeight: 600 }}>Risk Level</p>
+                        <p className="text-lg capitalize" style={{ fontWeight: 800 }}>{risk}</p>
+                      </div>
+                      <div className="rounded-2xl border-2 border-orange-200 bg-orange-50/80 backdrop-blur-sm px-5 py-3 shadow-sm">
+                        <p className="text-xs text-orange-600 mb-1" style={{ fontWeight: 600 }}>Streak</p>
+                        <p className="text-lg text-orange-700 flex items-center gap-2" style={{ fontWeight: 800 }}>
+                          <Flame className="h-5 w-5" />
+                          {streak} days
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleRefresh}
+                      disabled={refreshing}
+                      className="flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white/80 backdrop-blur-sm px-5 py-3 hover:border-primary hover:shadow-lg transition-all duration-300 disabled:opacity-50"
+                    >
+                      <ArrowRight className={`h-4 w-4 text-primary ${refreshing ? 'animate-spin' : ''}`} />
+                      <span className="text-sm text-slate-700" style={{ fontWeight: 700 }}>
+                        {refreshing ? 'Refreshing...' : 'Refresh'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Stat cards */}
-            <div data-testid="dashboard-stat-cards" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {/* Action Center - Redesigned with larger cards and better visual hierarchy */}
+            <div data-testid="dashboard-quick-actions" className="relative overflow-hidden rounded-3xl border-2 border-slate-200/60 bg-white p-8 shadow-lg">
+              {/* Background decoration */}
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-purple-100/40 to-blue-100/40 rounded-full blur-2xl" />
+              
+              <div className="relative">
+                <div className="mb-6 flex items-center justify-between">
+                  <div>
+                    <p className="text-lg text-slate-900 mb-1" style={{ fontWeight: 800 }}>Quick Actions</p>
+                    <p className="text-sm text-slate-500">What would you like to do today?</p>
+                  </div>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10">
+                    <ArrowRight className="h-5 w-5 text-primary" />
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  {[
+                    { href: "/chat", label: "Talk to AI", emoji: "💬", desc: "24/7 support", color: "bg-violet-50 border-violet-200 hover:border-violet-300 hover:bg-violet-100", iconBg: "bg-violet-100", iconColor: "text-violet-600" },
+                    { href: "/assessment", label: "Assessment", emoji: "🧠", desc: "PHQ-9 & GAD-7", color: "bg-sky-50 border-sky-200 hover:border-sky-300 hover:bg-sky-100", iconBg: "bg-sky-100", iconColor: "text-sky-600" },
+                    { href: "/doctors", label: "Book Therapist", emoji: "🩺", desc: "Verified professionals", color: "bg-emerald-50 border-emerald-200 hover:border-emerald-300 hover:bg-emerald-100", iconBg: "bg-emerald-100", iconColor: "text-emerald-600" },
+                    { href: "/progress", label: "My Progress", emoji: "📈", desc: "Trends & insights", color: "bg-amber-50 border-amber-200 hover:border-amber-300 hover:bg-amber-100", iconBg: "bg-amber-100", iconColor: "text-amber-600" },
+                  ].map(a => (
+                    <Link key={a.href} href={a.href}>
+                      <div className={`group relative flex flex-col gap-3 rounded-2xl border-2 p-5 transition-all duration-300 cursor-pointer hover:shadow-lg hover:-translate-y-1 ${a.color}`}>
+                        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${a.iconBg} group-hover:scale-110 transition-transform duration-300`}>
+                          <span className="text-2xl">{a.emoji}</span>
+                        </div>
+                        <div>
+                          <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>{a.label}</p>
+                          <p className="text-xs text-slate-500">{a.desc}</p>
+                        </div>
+                        <ArrowRight className="absolute top-4 right-4 h-4 w-4 text-slate-400 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all duration-300" />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Stat cards - Redesigned with hover effects and better visual hierarchy */}
+            <div data-testid="dashboard-stat-cards" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               {loading ? (
-                [1,2,3,4].map(i => <div key={i} className="card h-24 skeleton" />)
+                [1,2,3,4].map(i => <div key={i} className="card h-32 skeleton" />)
               ) : [
-                { label: "Wellness", value: `${score}`, sub: "/100", icon: ShieldCheck, color: "text-violet-600 bg-violet-50" },
-                { label: "Chats", value: `${data?.stats?.totalChats ?? 0}`, sub: "msgs", icon: MessageSquare, color: "text-indigo-600 bg-indigo-50" },
-                { label: "Journals", value: `${data?.stats?.totalJournals ?? 0}`, sub: "entries", icon: BookOpen, color: "text-sky-600 bg-sky-50" },
-                { label: "Mood Logs", value: `${data?.stats?.totalMoodLogs ?? 0}`, sub: "total", icon: TrendingUp, color: "text-emerald-600 bg-emerald-50" },
+                { label: "Wellness Score", value: `${score}`, sub: "/100", icon: ShieldCheck, color: "text-violet-600 bg-violet-50", gradient: "from-violet-500 to-purple-600" },
+                { label: "AI Conversations", value: `${data?.stats?.totalChats ?? 0}`, sub: "chats", icon: MessageSquare, color: "text-indigo-600 bg-indigo-50", gradient: "from-indigo-500 to-blue-600" },
+                { label: "Journal Entries", value: `${data?.stats?.totalJournals ?? 0}`, sub: "entries", icon: BookOpen, color: "text-sky-600 bg-sky-50", gradient: "from-sky-500 to-cyan-600" },
+                { label: "Mood Logs", value: `${data?.stats?.totalMoodLogs ?? 0}`, sub: "logs", icon: TrendingUp, color: "text-emerald-600 bg-emerald-50", gradient: "from-emerald-500 to-green-600" },
               ].map((s, i) => {
                 const Icon = s.icon;
                 return (
-                  <div key={i} className="card p-4">
-                    <div className={`mb-2 inline-flex h-7 w-7 items-center justify-center rounded-lg ${s.color}`}>
-                      <Icon className="h-3.5 w-3.5" />
+                  <div key={i} className="group relative overflow-hidden rounded-2xl border-2 border-slate-200/60 bg-white p-6 hover:border-primary/30 hover:shadow-xl hover:-translate-y-2 transition-all duration-300">
+                    {/* Gradient overlay on hover */}
+                    <div className={`absolute inset-0 bg-gradient-to-br ${s.gradient} opacity-0 group-hover:opacity-5 transition-opacity duration-300`} />
+                    
+                    <div className="relative">
+                      <div className="flex items-center justify-between mb-4">
+                        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${s.color} group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
+                          <Icon className="h-6 w-6" />
+                        </div>
+                        <div className="text-right">
+                          <p className="text-3xl text-slate-900 mb-1" style={{ fontWeight: 900 }}>
+                            {s.value}
+                          </p>
+                          <span className="text-sm text-slate-400" style={{ fontWeight: 500 }}>{s.sub}</span>
+                        </div>
+                      </div>
+                      <p className="text-sm text-slate-600" style={{ fontWeight: 600 }}>{s.label}</p>
+                      
+                      {/* Progress indicator for wellness score */}
+                      {i === 0 && (
+                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div 
+                            className={`h-full rounded-full bg-gradient-to-r ${s.gradient} transition-all duration-1000`} 
+                            style={{ width: `${score}%` }} 
+                          />
+                        </div>
+                      )}
                     </div>
-                    <p className="text-xs text-slate-400" style={{ fontWeight: 500 }}>{s.label}</p>
-                    <p className="mt-0.5 text-xl text-slate-900" style={{ fontWeight: 900 }}>
-                      {s.value}<span className="ml-0.5 text-xs text-slate-400" style={{ fontWeight: 400 }}>{s.sub}</span>
-                    </p>
                   </div>
                 );
               })}
@@ -324,20 +428,50 @@ export default function DashboardPage() {
                 )}
                 {loading && <div className="card h-28 skeleton" />}
 
-                {/* Wellness bar */}
+                {/* Wellness bar - Enhanced with better visualization */}
                 {loading ? (
-                  <div className="card h-20 skeleton" />
+                  <div className="card h-28 skeleton" />
                 ) : (
-                <div data-testid="wellness-score-bar" className="card p-5">
-                  <p className="mb-2 flex items-center justify-between">
-                    <span className="text-sm text-slate-700" style={{ fontWeight: 700 }}>{t("dash.wellness")}</span>
-                    <span className="text-sm text-primary" style={{ fontWeight: 800 }}>{score}/100</span>
-                  </p>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full rounded-full gradient-brand transition-all duration-1000" style={{ width: `${score}%` }} />
-                  </div>
-                  <div className="mt-1.5 flex justify-between text-[10px] text-slate-400">
-                    <span>Critical</span><span>Moderate</span><span>Good</span><span>Excellent</span>
+                <div data-testid="wellness-score-bar" className="relative overflow-hidden rounded-2xl border-2 border-slate-200/60 bg-white p-6 shadow-lg">
+                  {/* Background decoration */}
+                  <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-primary/10 to-purple-500/10 rounded-full blur-xl" />
+                  
+                  <div className="relative">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10">
+                          <ShieldCheck className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="text-lg text-slate-900" style={{ fontWeight: 800 }}>{t("dash.wellness")}</p>
+                          <p className="text-sm text-slate-500">Your overall mental wellness</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-3xl text-primary mb-1" style={{ fontWeight: 900 }}>{score}</p>
+                        <p className="text-sm text-slate-400">/100</p>
+                      </div>
+                    </div>
+                    
+                    {/* Enhanced progress bar */}
+                    <div className="relative h-3 w-full overflow-hidden rounded-full bg-slate-100 mb-3">
+                      <div 
+                        className="h-full rounded-full bg-gradient-to-r from-primary via-purple-500 to-blue-500 transition-all duration-1000 shadow-sm" 
+                        style={{ width: `${score}%` }} 
+                      />
+                      {/* Glow effect */}
+                      <div 
+                        className="absolute top-0 h-full rounded-full bg-gradient-to-r from-primary/50 to-purple-500/50 blur-sm transition-all duration-1000" 
+                        style={{ width: `${score}%` }} 
+                      />
+                    </div>
+                    
+                    <div className="flex justify-between text-xs text-slate-400">
+                      <span>Critical</span>
+                      <span>Moderate</span>
+                      <span>Good</span>
+                      <span>Excellent</span>
+                    </div>
                   </div>
                 </div>
                 )}
@@ -406,56 +540,120 @@ export default function DashboardPage() {
                   <ActiveProgramWidget />
                 </ErrorBoundary>
 
-                {/* Quick Support */}
-                <div className="card p-5">
-                  <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Quick Support</p>
-                  <div className="space-y-2">
-                    {[
-                      { href: "/resources", emoji: "🆘", label: "Crisis Helplines", desc: "iCall, Vandrevala, 112", color: "border-red-100 hover:border-red-200 hover:bg-red-50/50" },
-                      { href: "/meditation", emoji: "🧘", label: "Breathe & Calm", desc: "Pranayama, Yoga Nidra", color: "border-sky-100 hover:border-sky-200 hover:bg-sky-50/50" },
-                      { href: "/programs", emoji: "🌱", label: "Recovery Programs", desc: "Structured 7-day plans", color: "border-emerald-100 hover:border-emerald-200 hover:bg-emerald-50/50" },
-                    ].map(item => (
-                      <Link key={item.href} href={item.href}>
-                        <div className={`flex items-center gap-3 rounded-xl border p-3 transition-all cursor-pointer ${item.color}`}>
-                          <span className="text-xl">{item.emoji}</span>
-                          <div>
-                            <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{item.label}</p>
-                            <p className="text-[10px] text-slate-400">{item.desc}</p>
-                          </div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Badges */}
-                <div className="card p-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Achievements</p>
-                    <span className="text-xs text-slate-400">{(data?.user?.badges ?? ["first_step"]).length} earned</span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {Array.from(new Set(data?.user?.badges ?? ["first_step"])).map((b, idx) => (
-                      <div key={`badge_${idx}_${b}`} title={b.replace(/_/g, " ")}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-50 border border-slate-100 text-lg hover:scale-110 transition-transform cursor-default">
-                        {BADGE_EMOJI[b] ?? "🏅"}
+                {/* Quick Support - Enhanced design */}
+                <div className="relative overflow-hidden rounded-2xl border-2 border-slate-200/60 bg-white p-6 shadow-lg">
+                  {/* Background decoration */}
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-red-100/40 to-orange-100/40 rounded-full blur-xl" />
+                  
+                  <div className="relative">
+                    <div className="flex items-center gap-3 mb-5">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-red-50 to-orange-50 border border-red-100">
+                        <span className="text-xl">🆘</span>
                       </div>
-                    ))}
+                      <div>
+                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Quick Support</p>
+                        <p className="text-xs text-slate-500">Always here for you</p>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-3">
+                      {[
+                        { href: "/resources", emoji: "🆘", label: "Crisis Helplines", desc: "iCall, Vandrevala, 112", color: "border-red-200 hover:border-red-300 hover:bg-red-50/50", bgColor: "bg-red-50" },
+                        { href: "/meditation", emoji: "🧘", label: "Breathe & Calm", desc: "Pranayama, Yoga Nidra", color: "border-sky-200 hover:border-sky-300 hover:bg-sky-50/50", bgColor: "bg-sky-50" },
+                        { href: "/programs", emoji: "🌱", label: "Recovery Programs", desc: "Structured 7-day plans", color: "border-emerald-200 hover:border-emerald-300 hover:bg-emerald-50/50", bgColor: "bg-emerald-50" },
+                      ].map(item => (
+                        <Link key={item.href} href={item.href}>
+                          <div className={`group flex items-center gap-4 rounded-2xl border-2 p-4 transition-all duration-300 cursor-pointer hover:shadow-md hover:-translate-y-1 ${item.color}`}>
+                            <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.bgColor} group-hover:scale-110 transition-transform duration-300`}>
+                              <span className="text-lg">{item.emoji}</span>
+                            </div>
+                            <div className="flex-1">
+                              <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>{item.label}</p>
+                              <p className="text-xs text-slate-500">{item.desc}</p>
+                            </div>
+                            <ArrowRight className="h-4 w-4 text-slate-400 opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all duration-300" />
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                {/* Daily tip */}
-                <div className="rounded-xl gradient-brand p-4 text-white">
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <Clock className="h-3.5 w-3.5 opacity-80" />
-                    <p className="text-xs uppercase tracking-wider opacity-80" style={{ fontWeight: 600 }}>Daily Reminder</p>
+                {/* Achievements - Enhanced design */}
+                <div className="relative overflow-hidden rounded-2xl border-2 border-slate-200/60 bg-white p-6 shadow-lg">
+                  {/* Background decoration */}
+                  <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-amber-100/40 to-yellow-100/40 rounded-full blur-xl" />
+                  
+                  <div className="relative">
+                    <div className="flex items-center justify-between mb-5">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-100">
+                          <span className="text-xl">🏆</span>
+                        </div>
+                        <div>
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Achievements</p>
+                          <p className="text-xs text-slate-500">{(data?.user?.badges ?? ["first_step"]).length} earned</p>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-4 gap-3">
+                      {Array.from(new Set(data?.user?.badges ?? ["first_step"])).map((b, idx) => (
+                        <div 
+                          key={`badge_${idx}_${b}`} 
+                          title={b.replace(/_/g, " ")}
+                          className="group flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100 border-2 border-slate-200 hover:border-amber-300 hover:from-amber-50 hover:to-yellow-50 hover:scale-110 transition-all duration-300 cursor-default shadow-sm"
+                        >
+                          <span className="text-lg group-hover:scale-110 transition-transform duration-300">
+                            {BADGE_EMOJI[b] ?? "🏅"}
+                          </span>
+                        </div>
+                      ))}
+                      
+                      {/* Placeholder badges for motivation */}
+                      {Array.from({ length: Math.max(0, 8 - (data?.user?.badges ?? ["first_step"]).length) }).map((_, idx) => (
+                        <div 
+                          key={`placeholder_${idx}`}
+                          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 border-2 border-dashed border-slate-300 opacity-40"
+                        >
+                          <span className="text-lg">🔒</span>
+                        </div>
+                      ))}
+                    </div>
+                    
+                    <div className="mt-4 text-center">
+                      <p className="text-xs text-slate-500">Keep going to unlock more badges!</p>
+                    </div>
                   </div>
-                  <p className="text-xs leading-relaxed opacity-90">
-                    Your feelings are valid. Taking 5 minutes to check in with yourself today can make a real difference. 💙
-                  </p>
-                  <Link href="/chat" className="mt-2.5 inline-flex items-center gap-1 text-xs opacity-90 hover:opacity-100" style={{ fontWeight: 600 }}>
-                    Talk to AI →
-                  </Link>
+                </div>
+
+                {/* Daily tip - Enhanced with better visual design */}
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary via-purple-500 to-blue-500 p-6 text-white shadow-xl">
+                  {/* Background pattern */}
+                  <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmZmZmYiIGZpbGwtb3BhY2l0eT0iMC4xIj48Y2lyY2xlIGN4PSIzMCIgY3k9IjMwIiByPSIyIi8+PC9nPjwvZz48L3N2Zz4=')] opacity-20" />
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl" />
+                  
+                  <div className="relative">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
+                        <Clock className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm uppercase tracking-wider opacity-90" style={{ fontWeight: 700 }}>Daily Reminder</p>
+                        <p className="text-xs opacity-75">Just for you</p>
+                      </div>
+                    </div>
+                    
+                    <p className="text-sm leading-relaxed mb-4 opacity-95" style={{ fontWeight: 500 }}>
+                      Your feelings are valid. Taking 5 minutes to check in with yourself today can make a real difference. 💙
+                    </p>
+                    
+                    <Link href="/chat" className="inline-flex items-center gap-2 px-4 py-2 bg-white/20 backdrop-blur-sm rounded-xl text-sm hover:bg-white/30 transition-all duration-300 group" style={{ fontWeight: 600 }}>
+                      <MessageSquare className="h-4 w-4" />
+                      Talk to AI
+                      <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+                    </Link>
+                  </div>
                 </div>
 
                 {/* Upgrade prompt for free users */}
