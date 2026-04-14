@@ -53,6 +53,8 @@ const STEP_CONFIG = [
   { id: "confirm", label: "Confirmed", description: "Booking complete" },
 ];
 
+const STEP_LABELS = STEP_CONFIG.map(s => s.label);
+
 const DURATIONS = [
   { value: 30, label: "30 minutes", key: "thirtyMin" as const, desc: "Quick consultation", popular: false },
   { value: 45, label: "45 minutes", key: "fortyFiveMin" as const, desc: "Standard session", popular: false },
@@ -63,6 +65,12 @@ const MODE_CONFIG = {
   video: { icon: Video, label: "Video Call", desc: "Face-to-face online session", color: "text-blue-600", bg: "bg-blue-50" },
   audio: { icon: Phone, label: "Audio Call", desc: "Voice-only session", color: "text-green-600", bg: "bg-green-50" },
   chat: { icon: MessageSquare, label: "Text Chat", desc: "Written conversation", color: "text-purple-600", bg: "bg-purple-50" },
+};
+
+const MODE_ICON: Record<string, string> = {
+  video: "📹",
+  audio: "📞", 
+  chat: "💬"
 };
 
 const PAYMENT_METHODS = [
@@ -331,7 +339,7 @@ function MobileSummary({
   fee: number; tax: number; total: number; couponDiscount: number; step: Step;
 }) {
   const [open, setOpen] = useState(false);
-  if (!selectedDate || !selectedTime || step === "slot" || step === "confirm") return null;
+  if (!selectedDate || !selectedTime || step === "session" || step === "datetime" || step === "confirm") return null;
 
   return (
     <div className="lg:hidden mb-4 rounded-xl border border-slate-200 bg-white overflow-hidden">
@@ -402,7 +410,7 @@ function BookSessionContent() {
   const [doctor, setDoctor] = useState<Doctor | null>(null);
 
   // ── Step ──
-  const [step, setStep] = useState<Step>("slot");
+  const [step, setStep] = useState<Step>("session");
 
   // ── Slot selection ──
   const [selectedDate, setSelectedDate] = useState("");
@@ -645,7 +653,7 @@ function BookSessionContent() {
     );
   }
 
-  const stepIndex = ["slot", "details", "review", "payment", "confirm"].indexOf(step);
+  const stepIndex = ["session", "datetime", "details", "payment", "confirm"].indexOf(step);
 
   return (
     <AuthGuard>
@@ -693,71 +701,183 @@ function BookSessionContent() {
                   step={step}
                 />
 
-                {/* ── STEP 1: Slot ── */}
-                {step === "slot" && (
-                  <div className="card p-6 space-y-5" data-testid="booking-step-slot">
-                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Choose Date & Time</p>
+                {/* ── STEP 1: Session Type ── */}
+                {step === "session" && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm" data-testid="booking-step-session">
+                    <div className="mb-6">
+                      <h2 className="text-2xl text-slate-900 mb-2" style={{ fontWeight: 800 }}>
+                        Choose Your Session
+                      </h2>
+                      <p className="text-slate-600">Select the duration and mode that works best for you</p>
+                    </div>
+
+                    {/* Duration Selection - Enhanced Cards */}
+                    <div className="mb-8">
+                      <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Session Duration</h3>
+                      <div className="grid gap-4 md:grid-cols-3">
+                        {DURATIONS.map((d) => (
+                          <button
+                            key={d.value}
+                            onClick={() => setDuration(d.value)}
+                            className={`relative p-6 rounded-2xl border-2 text-left transition-all duration-300 hover:shadow-lg ${
+                              duration === d.value
+                                ? "border-primary bg-primary/5 shadow-lg scale-105"
+                                : "border-slate-200 bg-white hover:border-slate-300"
+                            }`}
+                          >
+                            {d.popular && (
+                              <div className="absolute -top-3 left-4 px-3 py-1 bg-gradient-to-r from-primary to-purple-500 text-white text-xs rounded-full" style={{ fontWeight: 600 }}>
+                                Most Popular
+                              </div>
+                            )}
+                            <div className="flex items-center justify-between mb-3">
+                              <Clock className={`h-6 w-6 ${duration === d.value ? "text-primary" : "text-slate-400"}`} />
+                              <span className={`text-2xl ${duration === d.value ? "text-primary" : "text-slate-900"}`} style={{ fontWeight: 900 }}>
+                                ₹{doctor.sessionFees[d.key]}
+                              </span>
+                            </div>
+                            <h4 className={`text-lg mb-1 ${duration === d.value ? "text-primary" : "text-slate-900"}`} style={{ fontWeight: 700 }}>
+                              {d.label}
+                            </h4>
+                            <p className="text-sm text-slate-500">{d.desc}</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Mode Selection - Enhanced Cards */}
+                    <div className="mb-8">
+                      <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Session Mode</h3>
+                      <div className="grid gap-4 md:grid-cols-3">
+                        {doctor.sessionModes.map((m) => {
+                          const modeConfig = MODE_CONFIG[m as keyof typeof MODE_CONFIG];
+                          if (!modeConfig) return null;
+                          const IconComponent = modeConfig.icon;
+                          return (
+                            <button
+                              key={m}
+                              onClick={() => setMode(m)}
+                              className={`p-6 rounded-2xl border-2 text-left transition-all duration-300 hover:shadow-lg ${
+                                mode === m
+                                  ? "border-primary bg-primary/5 shadow-lg scale-105"
+                                  : "border-slate-200 bg-white hover:border-slate-300"
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 mb-3">
+                                <div className={`p-3 rounded-xl ${mode === m ? "bg-primary text-white" : modeConfig.bg}`}>
+                                  <IconComponent className={`h-6 w-6 ${mode === m ? "text-white" : modeConfig.color}`} />
+                                </div>
+                              </div>
+                              <h4 className={`text-lg mb-1 ${mode === m ? "text-primary" : "text-slate-900"}`} style={{ fontWeight: 700 }}>
+                                {modeConfig.label}
+                              </h4>
+                              <p className="text-sm text-slate-500">{modeConfig.desc}</p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <Button
+                      onClick={() => goToStep("datetime")}
+                      className="w-full h-14 rounded-2xl text-lg gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3"
+                      style={{ fontWeight: 700 }}
+                      data-testid="booking-session-continue"
+                    >
+                      Continue to Date & Time
+                      <ArrowRight className="h-5 w-5" />
+                    </Button>
+                  </div>
+                )}
+
+                {/* ── STEP 2: Date & Time ── */}
+                {step === "datetime" && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm" data-testid="booking-step-datetime">
+                    <div className="mb-6">
+                      <h2 className="text-2xl text-slate-900 mb-2" style={{ fontWeight: 800 }}>
+                        Pick Date & Time
+                      </h2>
+                      <p className="text-slate-600">Choose when you'd like to have your session</p>
+                    </div>
+
+                    {/* Session Summary */}
+                    <div className="mb-6 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+                      <div className="flex items-center gap-3">
+                        <Clock className="h-5 w-5 text-primary" />
+                        <span className="text-sm text-slate-700" style={{ fontWeight: 600 }}>
+                          {duration} minute {MODE_CONFIG[mode as keyof typeof MODE_CONFIG]?.label} session
+                        </span>
+                        <button 
+                          onClick={() => setStep("session")} 
+                          className="ml-auto text-xs text-primary hover:underline" 
+                          style={{ fontWeight: 600 }}
+                        >
+                          Change
+                        </button>
+                      </div>
+                    </div>
 
                     {/* Slot conflict inline error */}
                     {slotConflict && (
-                      <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex items-start gap-2">
-                        <span className="text-red-500 mt-0.5">⚠️</span>
+                      <div className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-6 py-4 flex items-start gap-3">
+                        <AlertTriangle className="h-5 w-5 text-red-500 mt-0.5 flex-shrink-0" />
                         <div>
-                          <p className="text-xs text-red-700" style={{ fontWeight: 700 }}>Slot no longer available</p>
-                          <p className="text-xs text-red-600">Someone just booked that slot. Please choose another time.</p>
+                          <p className="text-sm text-red-700 mb-1" style={{ fontWeight: 700 }}>Slot no longer available</p>
+                          <p className="text-sm text-red-600">Someone just booked that slot. Please choose another time.</p>
                         </div>
                       </div>
                     )}
 
-                    {/* Date picker */}
-                    <div>
-                      <p className="mb-2 text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>
-                        Select Date
-                      </p>
-                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                    {/* Date picker - Enhanced */}
+                    <div className="mb-6">
+                      <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Select Date</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
                         {days.map((d) => (
                           <button
                             key={d.date}
                             onClick={() => { setSelectedDate(d.date); setSlotConflict(false); }}
-                            className={`rounded-xl border p-2 text-center transition-all ${
+                            className={`p-4 rounded-2xl border-2 text-center transition-all duration-300 hover:shadow-md ${
                               selectedDate === d.date
-                                ? "border-primary bg-primary/5 text-primary"
+                                ? "border-primary bg-primary/5 text-primary shadow-lg scale-105"
                                 : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                             }`}
                           >
-                            <p className="text-[10px]" style={{ fontWeight: selectedDate === d.date ? 700 : 500 }}>
+                            <p className="text-sm mb-1" style={{ fontWeight: selectedDate === d.date ? 700 : 500 }}>
                               {d.label}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {new Date(d.date).toLocaleDateString('en-IN', { day: 'numeric' })}
                             </p>
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    {/* Time slots */}
+                    {/* Time slots - Enhanced */}
                     {selectedDate && (
-                      <div>
-                        <p className="mb-2 text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>
-                          Available Slots
-                        </p>
+                      <div className="mb-8">
+                        <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Available Times</h3>
                         {slotsLoading ? (
-                          <div className="flex gap-2">
-                            {[1, 2, 3, 4].map((i) => (
-                              <div key={i} className="h-9 w-20 skeleton rounded-xl" />
+                          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                            {[1, 2, 3, 4, 5, 6].map((i) => (
+                              <div key={i} className="h-12 bg-slate-200 rounded-xl animate-pulse" />
                             ))}
                           </div>
                         ) : availableSlots.length === 0 ? (
-                          <p className="text-xs text-slate-400">
-                            No slots available for this date. Please choose another day.
-                          </p>
+                          <div className="text-center py-8">
+                            <Calendar className="h-12 w-12 text-slate-300 mx-auto mb-3" />
+                            <p className="text-slate-500">No slots available for this date</p>
+                            <p className="text-sm text-slate-400">Please choose another day</p>
+                          </div>
                         ) : (
-                          <div className="flex flex-wrap gap-2">
+                          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
                             {availableSlots.map((slot) => (
                               <button
                                 key={slot}
                                 onClick={() => { setSelectedTime(slot); setSlotConflict(false); }}
-                                className={`rounded-xl border px-4 py-2 text-xs transition-all ${
+                                className={`p-3 rounded-xl border-2 text-center transition-all duration-300 hover:shadow-md ${
                                   selectedTime === slot
-                                    ? "border-primary bg-primary/5 text-primary"
+                                    ? "border-primary bg-primary/5 text-primary shadow-lg scale-105"
                                     : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                                 }`}
                                 style={{ fontWeight: selectedTime === slot ? 700 : 500 }}
@@ -770,107 +890,84 @@ function BookSessionContent() {
                       </div>
                     )}
 
-                    {/* Duration */}
-                    <div>
-                      <p className="mb-2 text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>
-                        Duration
-                      </p>
-                      <div className="flex gap-2">
-                        {DURATIONS.map((d) => (
-                          <button
-                            key={d.value}
-                            onClick={() => setDuration(d.value)}
-                            className={`flex-1 rounded-xl border py-2.5 text-center transition-all ${
-                              duration === d.value
-                                ? "border-primary bg-primary/5"
-                                : "border-slate-200 bg-white hover:border-slate-300"
-                            }`}
-                          >
-                            <p className="text-xs" style={{ fontWeight: duration === d.value ? 700 : 500 }}>
-                              {d.label}
-                            </p>
-                            <p
-                              className={`text-xs ${duration === d.value ? "text-primary" : "text-slate-400"}`}
-                              style={{ fontWeight: 700 }}
-                            >
-                              ₹{doctor.sessionFees[d.key]}
-                            </p>
-                          </button>
-                        ))}
-                      </div>
+                    <div className="flex gap-4">
+                      <Button
+                        variant="outline"
+                        onClick={() => goToStep("session")}
+                        className="h-12 flex-1 rounded-xl text-sm border-slate-200"
+                        style={{ fontWeight: 600 }}
+                      >
+                        Back
+                      </Button>
+                      <Button
+                        onClick={() => goToStep("details")}
+                        disabled={!selectedDate || !selectedTime}
+                        className="h-12 flex-2 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2"
+                        style={{ fontWeight: 700 }}
+                        data-testid="booking-datetime-continue"
+                      >
+                        Continue to Details <ArrowRight className="h-4 w-4" />
+                      </Button>
                     </div>
-
-                    {/* Mode */}
-                    <div>
-                      <p className="mb-2 text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>
-                        Session Mode
-                      </p>
-                      <div className="flex gap-2">
-                        {doctor.sessionModes.map((m) => (
-                          <button
-                            key={m}
-                            onClick={() => setMode(m)}
-                            className={`flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs capitalize transition-all ${
-                              mode === m
-                                ? "border-primary bg-primary/5 text-primary"
-                                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                            }`}
-                            style={{ fontWeight: mode === m ? 700 : 500 }}
-                          >
-                            {MODE_ICON[m]} {m}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <Button
-                      onClick={() => goToStep("details")}
-                      disabled={!selectedDate || !selectedTime}
-                      className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2"
-                      style={{ fontWeight: 700 }}
-                      data-testid="booking-slot-continue"
-                    >
-                      Continue <ArrowRight className="h-4 w-4" />
-                    </Button>
                   </div>
                 )}
 
-                {/* ── STEP 2: Details ── */}
+                {/* ── STEP 3: Details ── */}
                 {step === "details" && (
-                  <div className="card p-6 space-y-5" data-testid="booking-step-details">
-                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Session Details</p>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm" data-testid="booking-step-details">
+                    <div className="mb-6">
+                      <h2 className="text-2xl text-slate-900 mb-2" style={{ fontWeight: 800 }}>
+                        Session Details
+                      </h2>
+                      <p className="text-slate-600">Tell us more about what you'd like to discuss</p>
+                    </div>
 
-                    {/* Selection recap */}
-                    <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs text-slate-600">
-                          <Calendar className="h-3.5 w-3.5 text-primary" />
-                          <span style={{ fontWeight: 600 }}>{selectedDate}</span>
-                          <span className="text-slate-400">at</span>
-                          <span style={{ fontWeight: 600 }}>{selectedTime}</span>
-                        </div>
+                    {/* Selection recap - Enhanced */}
+                    <div className="mb-8 p-6 bg-gradient-to-r from-slate-50 to-slate-100/50 rounded-2xl border border-slate-200">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-lg text-slate-900" style={{ fontWeight: 700 }}>Your Booking</h3>
                         <button
-                          onClick={() => setStep("slot")}
-                          className="flex items-center gap-1 text-[10px] text-primary hover:underline"                          style={{ fontWeight: 600 }}
+                          onClick={() => setStep("datetime")}
+                          className="flex items-center gap-1 text-sm text-primary hover:underline"
+                          style={{ fontWeight: 600 }}
                         >
-                          <Edit2 className="h-3 w-3" /> Edit
+                          <Edit2 className="h-4 w-4" /> Edit
                         </button>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-slate-600">
-                        <Clock className="h-3.5 w-3.5 text-primary" />
-                        <span>{duration} minutes · <span className="capitalize">{mode}</span></span>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="flex items-center gap-3">
+                          <Calendar className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="text-sm text-slate-900" style={{ fontWeight: 600 }}>
+                              {new Date(selectedDate).toLocaleDateString('en-IN', { 
+                                weekday: 'long', month: 'long', day: 'numeric' 
+                              })}
+                            </p>
+                            <p className="text-xs text-slate-500">at {selectedTime}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <Clock className="h-5 w-5 text-primary" />
+                          <div>
+                            <p className="text-sm text-slate-900" style={{ fontWeight: 600 }}>
+                              {duration} minutes
+                            </p>
+                            <p className="text-xs text-slate-500 capitalize">{mode} session</p>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Language */}
-                    <div>
-                      <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
+                    {/* Language Selection - Enhanced */}
+                    <div className="mb-6">
+                      <label className="block text-lg text-slate-900 mb-3" style={{ fontWeight: 700 }}>
                         Preferred Language
                       </label>
                       <select
                         value={language}
                         onChange={(e) => setLanguage(e.target.value)}
-                        className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary focus:bg-white"
+                        className="w-full h-12 rounded-xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all"
+                        style={{ fontWeight: 600 }}
                       >
                         {doctor.languages.map((l) => (
                           <option key={l} value={l}>{l}</option>
@@ -878,101 +975,33 @@ function BookSessionContent() {
                       </select>
                     </div>
 
-                    {/* Reason */}
-                    <div>
-                      <label className="mb-1.5 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
-                        Reason for consultation{" "}
-                        <span className="text-slate-400 font-normal">(optional)</span>
+                    {/* Reason - Enhanced */}
+                    <div className="mb-8">
+                      <label className="block text-lg text-slate-900 mb-3" style={{ fontWeight: 700 }}>
+                        What would you like to discuss?{" "}
+                        <span className="text-slate-400 text-sm font-normal">(optional)</span>
                       </label>
                       <textarea
                         value={reason}
                         onChange={(e) => setReason(e.target.value)}
-                        rows={3}
+                        rows={4}
                         maxLength={500}
-                        placeholder="Briefly describe what you'd like to discuss..."
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-primary focus:bg-white resize-none"
+                        placeholder="Briefly describe what you'd like to discuss in this session. This helps your therapist prepare and provide better support."
+                        className="w-full rounded-xl border-2 border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 resize-none transition-all"
                       />
-                      <p className="mt-1 text-[10px] text-slate-400 text-right">{reason.length}/500</p>
+                      <div className="flex justify-between items-center mt-2">
+                        <p className="text-xs text-slate-500">
+                          This information is confidential and only shared with your therapist
+                        </p>
+                        <p className="text-xs text-slate-400">{reason.length}/500</p>
+                      </div>
                     </div>
 
-                    <div className="flex gap-3">
+                    <div className="flex gap-4">
                       <Button
                         variant="outline"
-                        onClick={() => goToStep("slot")}
-                        className="h-10 flex-1 rounded-xl text-xs border-slate-200"
-                        style={{ fontWeight: 600 }}
-                      >
-                        Back
-                      </Button>
-                      <Button
-                        onClick={() => goToStep("review")}
-                        className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-1"
-                        style={{ fontWeight: 700 }}
-                        data-testid="booking-details-continue"
-                      >
-                        Review Booking <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                )}                {/* ── STEP 3: Review ── */}
-                {step === "review" && (
-                  <div className="card p-6 space-y-5" data-testid="booking-step-review">
-                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Review Your Booking</p>
-
-                    {/* Full summary */}
-                    <div className="rounded-xl border border-slate-100 bg-slate-50 divide-y divide-slate-100">
-                      {[
-                        { label: "Therapist", value: doctor.name },
-                        { label: "Date", value: selectedDate },
-                        { label: "Time", value: selectedTime },
-                        { label: "Duration", value: `${duration} minutes` },
-                        { label: "Mode", value: mode },
-                        { label: "Language", value: language },
-                        ...(reason ? [{ label: "Reason", value: reason }] : []),
-                      ].map((row) => (
-                        <div key={row.label} className="flex justify-between px-4 py-2.5 text-xs">
-                          <span className="text-slate-500">{row.label}</span>
-                          <span className="text-slate-900 capitalize text-right max-w-[60%]" style={{ fontWeight: 600 }}>
-                            {row.value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Fee breakdown */}
-                    <div className="rounded-xl border border-slate-100 bg-white p-4 space-y-2">
-                      <p className="text-[10px] text-slate-400 uppercase tracking-wider mb-2" style={{ fontWeight: 600 }}>
-                        Fee Breakdown
-                      </p>
-                      <div className="flex justify-between text-xs text-slate-600">
-                        <span>Session fee ({duration} min)</span>
-                        <span style={{ fontWeight: 600 }}>₹{fee}</span>
-                      </div>
-                      {couponDiscount > 0 && (
-                        <div className="flex justify-between text-xs text-emerald-600">
-                          <span>Coupon discount</span>
-                          <span style={{ fontWeight: 600 }}>-₹{couponDiscount}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>GST (18%)</span>
-                        <span>₹{tax}</span>
-                      </div>
-                      <div className="flex justify-between border-t border-slate-100 pt-2 text-sm text-slate-900">
-                        <span style={{ fontWeight: 700 }}>Total</span>
-                        <span style={{ fontWeight: 900 }}>₹{total}</span>
-                      </div>
-                    </div>
-
-                    <p className="text-[10px] text-slate-400 text-center">
-                      By proceeding you agree to our cancellation policy — full refund if cancelled 24+ hours before session.
-                    </p>
-
-                    <div className="flex gap-3">
-                      <Button
-                        variant="outline"
-                        onClick={() => goToStep("details")}
-                        className="h-10 flex-1 rounded-xl text-xs border-slate-200"
+                        onClick={() => goToStep("datetime")}
+                        className="h-12 flex-1 rounded-xl text-sm border-slate-200"
                         style={{ fontWeight: 600 }}
                       >
                         Back
@@ -980,55 +1009,60 @@ function BookSessionContent() {
                       <Button
                         onClick={handleBook}
                         disabled={loading}
-                        className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90"
+                        className="h-12 flex-2 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2"
                         style={{ fontWeight: 700 }}
-                        data-testid="booking-confirm-btn"
+                        data-testid="booking-details-continue"
                       >
-                        {loading ? "Confirming..." : "Confirm & Pay →"}
+                        {loading ? "Creating Booking..." : "Continue to Payment"}
+                        <ArrowRight className="h-4 w-4" />
                       </Button>
                     </div>
 
                     {error && (
-                      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                      <div className="mt-4 p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-600">
                         {error}
-                      </p>
+                      </div>
                     )}
                   </div>
-                )}
-
-                {/* ── STEP 4: Payment ── */}
+                )}                {/* ── STEP 4: Payment ── */}
                 {step === "payment" && booking && (
-                  <div className="card p-6 space-y-5" data-testid="booking-step-payment">
-                    <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Payment</p>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm" data-testid="booking-step-payment">
+                    <div className="mb-6">
+                      <h2 className="text-2xl text-slate-900 mb-2" style={{ fontWeight: 800 }}>
+                        Secure Payment
+                      </h2>
+                      <p className="text-slate-600">Complete your booking with secure payment</p>
+                    </div>
 
-                    {/* Order summary */}
-                    <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 space-y-2">
-                      <div className="flex justify-between text-xs text-slate-600">
-                        <span>Session fee ({duration} min)</span>
-                        <span style={{ fontWeight: 600 }}>₹{fee}</span>
-                      </div>
-                      {couponDiscount > 0 && (
-                        <div className="flex justify-between text-xs text-emerald-600">
-                          <span>Coupon discount ({couponCode})</span>
-                          <span style={{ fontWeight: 600 }}>-₹{couponDiscount}</span>
+                    {/* Order summary - Enhanced */}
+                    <div className="mb-8 p-6 bg-gradient-to-r from-slate-50 to-slate-100/50 rounded-2xl border border-slate-200">
+                      <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Order Summary</h3>
+                      <div className="space-y-3">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-slate-600">Session fee ({duration} min)</span>
+                          <span className="text-slate-900" style={{ fontWeight: 600 }}>₹{fee}</span>
                         </div>
-                      )}
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>GST (18%)</span>
-                        <span>₹{tax}</span>
-                      </div>
-                      <div className="flex justify-between border-t border-slate-200 pt-2 text-sm text-slate-900">
-                        <span style={{ fontWeight: 700 }}>Total</span>
-                        <span style={{ fontWeight: 900 }}>₹{total}</span>
+                        {couponDiscount > 0 && (
+                          <div className="flex justify-between text-sm text-emerald-600">
+                            <span>Discount ({couponCode})</span>
+                            <span style={{ fontWeight: 600 }}>-₹{couponDiscount}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between text-sm">
+                          <span className="text-slate-600">Platform fee (18% GST)</span>
+                          <span className="text-slate-900" style={{ fontWeight: 600 }}>₹{tax}</span>
+                        </div>
+                        <div className="flex justify-between pt-3 border-t border-slate-200 text-lg">
+                          <span className="text-slate-900" style={{ fontWeight: 700 }}>Total</span>
+                          <span className="text-slate-900" style={{ fontWeight: 900 }}>₹{total}</span>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Coupon */}
-                    <div>
-                      <p className="mb-2 text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>
-                        Have a coupon?
-                      </p>
-                      <div className="flex gap-2">
+                    {/* Coupon - Enhanced */}
+                    <div className="mb-8">
+                      <h3 className="text-lg text-slate-900 mb-3" style={{ fontWeight: 700 }}>Have a coupon?</h3>
+                      <div className="flex gap-3">
                         <input
                           value={couponCode}
                           onChange={(e) => {
@@ -1037,52 +1071,59 @@ function BookSessionContent() {
                             setCouponDiscount(0);
                           }}
                           placeholder="Enter coupon code"
-                          className="flex-1 h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none focus:border-primary uppercase"
+                          className="flex-1 h-12 rounded-xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 uppercase transition-all"
+                          style={{ fontWeight: 600 }}
                         />
                         <button
                           onClick={applyCoupon}
                           disabled={couponLoading || !couponCode.trim()}
-                          className="h-9 rounded-lg border border-slate-200 bg-white px-4 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-colors"
+                          className="h-12 rounded-xl border-2 border-slate-200 bg-white px-6 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40 transition-all"
                           style={{ fontWeight: 600 }}
                         >
                           {couponLoading ? "..." : couponApplied ? "✓ Applied" : "Apply"}
                         </button>
                       </div>
                       {couponApplied && (
-                        <p className="mt-1 text-xs text-emerald-600" style={{ fontWeight: 600 }}>
-                          ✓ Saving ₹{couponDiscount}
+                        <p className="mt-2 text-sm text-emerald-600 flex items-center gap-2" style={{ fontWeight: 600 }}>
+                          <CheckCircle2 className="h-4 w-4" />
+                          Saving ₹{couponDiscount}
                         </p>
                       )}
                     </div>
 
-                    {/* Payment methods */}
-                    <div>
-                      <p className="mb-2 text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>
-                        Payment Method
-                      </p>
-                      <div className="space-y-2">
+                    {/* Payment methods - Enhanced */}
+                    <div className="mb-8">
+                      <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Payment Method</h3>
+                      <div className="space-y-3">
                         {PAYMENT_METHODS.map((pm) => (
                           <button
                             key={pm.id}
                             onClick={() => setPaymentMethod(pm.id)}
-                            className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
+                            className={`w-full flex items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all duration-300 hover:shadow-md ${
                               paymentMethod === pm.id
-                                ? "border-primary bg-primary/5"
+                                ? "border-primary bg-primary/5 shadow-lg"
                                 : "border-slate-200 bg-white hover:border-slate-300"
                             }`}
                           >
-                            <span className="text-xl">{pm.icon}</span>
+                            <span className="text-2xl">{pm.icon}</span>
                             <div className="flex-1">
-                              <p className="text-xs text-slate-900" style={{ fontWeight: paymentMethod === pm.id ? 700 : 600 }}>
-                                {pm.label}
-                              </p>
-                              <p className="text-[10px] text-slate-400">{pm.desc}</p>
+                              <div className="flex items-center gap-2 mb-1">
+                                <p className="text-sm text-slate-900" style={{ fontWeight: paymentMethod === pm.id ? 700 : 600 }}>
+                                  {pm.label}
+                                </p>
+                                {pm.popular && (
+                                  <span className="px-2 py-0.5 bg-primary text-white text-xs rounded-full" style={{ fontWeight: 600 }}>
+                                    Popular
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-500">{pm.desc}</p>
                               {pm.id === "upi" && pm.apps && (
-                                <div className="mt-1.5 flex gap-1.5">
+                                <div className="mt-2 flex gap-2">
                                   {pm.apps.map((app) => (
                                     <span
                                       key={app}
-                                      className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] text-slate-500"
+                                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600"
                                       style={{ fontWeight: 600 }}
                                     >
                                       {app}
@@ -1092,31 +1133,34 @@ function BookSessionContent() {
                               )}
                             </div>
                             {paymentMethod === pm.id && (
-                              <CheckCircle2 className="ml-auto h-4 w-4 text-primary shrink-0" />
+                              <CheckCircle2 className="h-5 w-5 text-primary flex-shrink-0" />
                             )}
                           </button>
                         ))}
                       </div>
-                      <p className="mt-2 text-[10px] text-slate-400">
+                      <p className="mt-3 text-xs text-slate-500 flex items-center gap-2">
+                        <Shield className="h-4 w-4" />
                         Payments are processed securely. Doctor does not receive your payment details.
                       </p>
                     </div>
 
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                      <p className="text-xs text-amber-700">Demo mode — no real money will be charged.</p>
+                    {/* Demo notice */}
+                    <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 flex items-center gap-3">
+                      <Info className="h-5 w-5 text-amber-600 flex-shrink-0" />
+                      <p className="text-sm text-amber-700">Demo mode — no real money will be charged.</p>
                     </div>
 
                     {error && (
-                      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">
+                      <div className="mb-6 p-4 rounded-xl border border-red-200 bg-red-50 text-sm text-red-600">
                         {error}
-                      </p>
+                      </div>
                     )}
 
-                    <div className="flex gap-3">
+                    <div className="flex gap-4">
                       <Button
                         variant="outline"
-                        onClick={() => goToStep("review")}
-                        className="h-10 rounded-xl px-5 text-xs border-slate-200"
+                        onClick={() => goToStep("details")}
+                        className="h-12 rounded-xl px-6 text-sm border-slate-200"
                         style={{ fontWeight: 600 }}
                       >
                         Back
@@ -1124,11 +1168,11 @@ function BookSessionContent() {
                       <Button
                         onClick={handlePay}
                         disabled={loading}
-                        className="h-10 flex-1 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2"
+                        className="h-12 flex-1 rounded-xl text-lg gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3"
                         style={{ fontWeight: 700 }}
                         data-testid="booking-pay-btn"
                       >
-                        <CreditCard className="h-4 w-4" />
+                        <CreditCard className="h-5 w-5" />
                         {loading ? "Processing..." : `Pay ₹${total}`}
                       </Button>
                     </div>
@@ -1137,53 +1181,74 @@ function BookSessionContent() {
 
                 {/* ── STEP 5: Confirmation ── */}
                 {step === "confirm" && booking && (
-                  <div className="card p-8 text-center" data-testid="booking-step-confirm">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50">
-                      <CheckCircle2 className="h-8 w-8 text-emerald-500" />
-                    </div>
-                    <h2 className="mb-1 text-xl text-slate-900" style={{ fontWeight: 800 }}>Session Booked!</h2>
-                    <p className="mb-6 text-sm text-slate-500">
-                      Your session with {booking.doctor.name} is confirmed.
-                    </p>
-
-                    <div className="mb-6 rounded-xl bg-slate-50 border border-slate-100 p-4 text-left space-y-2">
-                      {[
-                        { label: "Date & Time", value: `${booking.date} at ${booking.time}` },
-                        { label: "Duration",    value: `${booking.duration} minutes` },
-                        { label: "Mode",        value: booking.mode },
-                        { label: "Invoice ID",  value: booking.invoiceId },
-                        { label: "Amount Paid", value: `₹${paidTotal || booking.amount}`, highlight: true },
-                      ].map((row) => (
-                        <div key={row.label} className="flex justify-between text-xs">
-                          <span className="text-slate-500">{row.label}</span>
-                          <span
-                            className={`capitalize ${row.highlight ? "text-emerald-600" : "text-slate-900"}`}
-                            style={{ fontWeight: row.highlight ? 700 : 600 }}
-                          >
-                            {row.value}
-                          </span>
-                        </div>
-                      ))}
+                  <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm" data-testid="booking-step-confirm">
+                    {/* Success Animation */}
+                    <div className="mb-6">
+                      <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-r from-emerald-400 to-green-500 shadow-lg">
+                        <CheckCircle2 className="h-10 w-10 text-white" />
+                      </div>
+                      <div className="mb-2">
+                        <h2 className="text-3xl text-slate-900 mb-2" style={{ fontWeight: 900 }}>
+                          🎉 Session Booked!
+                        </h2>
+                        <p className="text-lg text-slate-600">
+                          Your session with Dr. {booking.doctor.name} is confirmed
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="flex flex-col gap-3">
+                    {/* Booking Details - Enhanced */}
+                    <div className="mb-8 p-6 bg-gradient-to-r from-slate-50 to-slate-100/50 rounded-2xl border border-slate-200 text-left">
+                      <h3 className="text-lg text-slate-900 mb-4 text-center" style={{ fontWeight: 700 }}>Booking Details</h3>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {[
+                          { label: "Date & Time", value: `${booking.date} at ${booking.time}`, icon: Calendar },
+                          { label: "Duration", value: `${booking.duration} minutes`, icon: Clock },
+                          { label: "Mode", value: booking.mode, icon: Video },
+                          { label: "Invoice ID", value: booking.invoiceId, icon: BookOpen },
+                        ].map((row) => {
+                          const IconComponent = row.icon;
+                          return (
+                            <div key={row.label} className="flex items-center gap-3">
+                              <IconComponent className="h-5 w-5 text-primary flex-shrink-0" />
+                              <div>
+                                <p className="text-xs text-slate-500">{row.label}</p>
+                                <p className="text-sm text-slate-900 capitalize" style={{ fontWeight: 600 }}>
+                                  {row.value}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="mt-4 pt-4 border-t border-slate-200 text-center">
+                        <p className="text-sm text-slate-600">Amount Paid</p>
+                        <p className="text-2xl text-emerald-600" style={{ fontWeight: 900 }}>
+                          ₹{paidTotal || booking.amount}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Action Buttons - Enhanced */}
+                    <div className="space-y-4">
                       <a
                         href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Therapy+Session+with+${encodeURIComponent(booking.doctor.name)}&dates=${booking.date.replace(/-/g, "")}T${booking.time.replace(":", "")}00/${calendarEndTime(booking.date, booking.time, booking.duration)}&details=MindGuard+Care+Session`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        className="block"
                       >
                         <Button
                           variant="outline"
-                          className="w-full h-10 rounded-xl text-sm border-slate-200 gap-2"
+                          className="w-full h-12 rounded-xl text-sm border-slate-200 gap-3 hover:shadow-md transition-all"
                           style={{ fontWeight: 600 }}
                         >
-                          <Calendar className="h-4 w-4" /> Add to Google Calendar
+                          <Calendar className="h-5 w-5" /> Add to Google Calendar
                         </Button>
                       </a>
 
-                      <Link href="/bookings" data-testid="view-sessions-link">
+                      <Link href="/bookings" data-testid="view-sessions-link" className="block">
                         <Button
-                          className="w-full h-10 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90"
+                          className="w-full h-12 rounded-xl text-lg gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3"
                           style={{ fontWeight: 700 }}
                         >
                           View My Sessions
@@ -1193,14 +1258,14 @@ function BookSessionContent() {
                       <Button
                         variant="outline"
                         onClick={() => router.push("/dashboard")}
-                        className="w-full h-10 rounded-xl text-sm border-slate-200"
+                        className="w-full h-12 rounded-xl text-sm border-slate-200"
                         style={{ fontWeight: 600 }}
                       >
                         Go to Dashboard
                       </Button>
                     </div>
 
-                    <p className="mt-4 text-[10px] text-slate-400">
+                    <p className="mt-6 text-sm text-slate-400">
                       Redirecting to your sessions in {countdown}s…
                     </p>
                   </div>
@@ -1209,19 +1274,22 @@ function BookSessionContent() {
               </div>{/* end main form column */}
 
               {/* Desktop persistent summary sidebar */}
-              <BookingSummaryPanel
-                doctor={doctor}
-                selectedDate={selectedDate}
-                selectedTime={selectedTime}
-                duration={duration}
-                mode={mode}
-                fee={fee}
-                tax={tax}
-                total={total}
-                couponDiscount={couponDiscount}
-                couponCode={couponCode}
-                step={step}
-              />
+              <div className="hidden lg:block w-80">
+                <BookingSummaryPanel
+                  doctor={doctor}
+                  selectedDate={selectedDate}
+                  selectedTime={selectedTime}
+                  duration={duration}
+                  mode={mode}
+                  fee={fee}
+                  tax={tax}
+                  total={total}
+                  couponDiscount={couponDiscount}
+                  couponCode={couponCode}
+                  step={step}
+                  onEdit={(editStep) => setStep(editStep)}
+                />
+              </div>
 
             </div>{/* end two-column layout */}
           </div>
