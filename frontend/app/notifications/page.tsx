@@ -121,7 +121,7 @@ export default function NotificationsPage() {
                         <p className="text-xs text-slate-500 leading-relaxed">{n.message}</p>
                         <p className="text-[10px] text-slate-400 mt-1">{timeAgo(n.createdAt)}</p>
                       </div>
-                      {n.link && (
+                      {n.link && /^\/[a-zA-Z0-9/_?=&%-]*$/.test(n.link) && (
                         <Link href={n.link} className="shrink-0 text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>
                           View →
                         </Link>

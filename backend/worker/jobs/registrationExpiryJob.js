@@ -52,13 +52,17 @@ module.exports = async function registrationExpiryJob() {
       }).catch(() => {});
 
       if (transporter) {
+        const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const safeName = esc(doctor.name);
+        const safeDate = esc(doctor.registrationExpiryDate?.toDateString());
+
         // Notify doctor
         if (doctor.email) {
           await transporter.sendMail({
             from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
             to: doctor.email,
             subject: 'Your MindGuard Care registration has expired',
-            html: `<p>Hi Dr. ${doctor.name},</p><p>Your professional registration expired on <strong>${doctor.registrationExpiryDate?.toDateString()}</strong>. Your profile has been temporarily suspended.</p><p>Please renew your registration and contact us to restore your account.</p><p>MindGuard Care Team</p>`,
+            html: `<p>Hi Dr. ${safeName},</p><p>Your professional registration expired on <strong>${safeDate}</strong>. Your profile has been temporarily suspended.</p><p>Please renew your registration and contact us to restore your account.</p><p>MindGuard Care Team</p>`,
           }).catch(() => {});
         }
 
@@ -66,8 +70,8 @@ module.exports = async function registrationExpiryJob() {
         await transporter.sendMail({
           from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
           to: process.env.ALERT_EMAIL,
-          subject: `Doctor registration expired: Dr. ${doctor.name}`,
-          html: `<p>Dr. ${doctor.name}'s registration expired on ${doctor.registrationExpiryDate?.toDateString()}. Their profile has been suspended. Review in admin panel.</p>`,
+          subject: `Doctor registration expired: Dr. ${safeName}`,
+          html: `<p>Dr. ${safeName}'s registration expired on ${safeDate}. Their profile has been suspended. Review in admin panel.</p>`,
         }).catch(() => {});
       }
 

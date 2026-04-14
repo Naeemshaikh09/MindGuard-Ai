@@ -303,11 +303,12 @@ const deleteAccount = async (req, res) => {
       try {
         const nodemailer = require('nodemailer');
         const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+        const safeName = String(req.user.displayName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         await transporter.sendMail({
           from: `"MindGuard AI" <${process.env.ALERT_EMAIL}>`,
           to: req.user.email,
           subject: 'Your MindGuard account has been deleted',
-          html: `<p>Hi ${req.user.displayName},</p><p>Your MindGuard AI account and all associated data have been permanently deleted as requested.</p><p>This includes: mood logs, chat history, assessments, journal entries, and forum posts.</p><p>Booking records are retained for 7 years as required by financial regulations, but your personal identity has been removed from them.</p><p>If you did not request this, please contact us immediately.</p><p>Take care 💙<br/>MindGuard AI Team</p>`,
+          html: `<p>Hi ${safeName},</p><p>Your MindGuard AI account and all associated data have been permanently deleted as requested.</p><p>This includes: mood logs, chat history, assessments, journal entries, and forum posts.</p><p>Booking records are retained for 7 years as required by financial regulations, but your personal identity has been removed from them.</p><p>If you did not request this, please contact us immediately.</p><p>Take care 💙<br/>MindGuard AI Team</p>`,
         }).catch(() => {});
       } catch { /* non-blocking */ }
     }

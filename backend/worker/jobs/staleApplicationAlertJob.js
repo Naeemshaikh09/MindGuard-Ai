@@ -25,8 +25,9 @@ module.exports = async function staleApplicationAlertJob() {
     return;
   }
 
+  const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const list = staleDoctors
-    .map(d => `<li>Dr. ${d.name} — status: ${d.verificationStatus} — last updated: ${d.updatedAt?.toDateString()}</li>`)
+    .map(d => `<li>Dr. ${esc(d.name)} — status: ${esc(d.verificationStatus)} — last updated: ${esc(d.updatedAt?.toDateString())}</li>`)
     .join('');
 
   const nodemailer = require('nodemailer');

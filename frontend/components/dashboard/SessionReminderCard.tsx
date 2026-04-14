@@ -69,7 +69,7 @@ export default function SessionReminderCard({ session }: SessionReminderCardProp
               {session.time}
             </span>
           </div>
-          {session.sessionLink && (
+          {session.sessionLink && (session.sessionLink.startsWith("http://") || session.sessionLink.startsWith("https://")) && (
             <a href={session.sessionLink} target="_blank" rel="noopener noreferrer">
               <Button
                 size="sm"
