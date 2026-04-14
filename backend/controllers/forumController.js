@@ -2,7 +2,11 @@ const logger = require('../utils/logger');
 const ForumPost = require('../models/ForumPost');
 const User = require('../models/User');
 
-// ─── Crisis keywords for auto-hide (sync with crisisKeywords.js) ──────────────
+// Escape a string so it's safe to use as a literal MongoDB $regex pattern.
+// Prevents ReDoS attacks via user-supplied regex metacharacters.
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 const CRISIS_PATTERNS = [
   /\b(suicide|suicidal|kill myself|end my life|want to die|self.harm|cut myself|overdose)\b/i,
   /\b(khud ko maarna|marna chahta|jeena nahi|zindagi khatam)\b/i,
@@ -136,7 +140,7 @@ const getPosts = async (req, res) => {
     const filter = { moderationStatus: { $in: ['visible', 'approved'] } };
     if (category && category !== 'all') filter.category = category;
     if (search?.trim()) {
-      filter.content = { $regex: search.trim(), $options: 'i' };
+      filter.content = { $regex: escapeRegex(search.trim()), $options: 'i' };
     }
 
     const posts = await ForumPost.find(filter)
@@ -250,7 +254,7 @@ const searchPosts = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Search query must be at least 2 characters' });
     }
     const posts = await ForumPost.find({
-      content: { $regex: q, $options: 'i' },
+      content: { $regex: escapeRegex(q), $options: 'i' },
       moderationStatus: { $in: ['visible', 'approved'] },
     }).sort('-createdAt').limit(20);
 
