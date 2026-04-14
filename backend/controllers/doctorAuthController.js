@@ -127,6 +127,57 @@ const doctorLogin = async (req, res) => {
       const remaining = LOCKOUT_MAX - newAttempts;
       if (remaining <= 0) {
         logger.warn(`Doctor account locked: ${emailKey}`);
+        
+        // Send lockout notification email
+        if (doctor.email) {
+          setImmediate(async () => {
+            try {
+              const { isEmailConfigured } = require('../utils/emailService');
+              if (isEmailConfigured()) {
+                const nodemailer = require('nodemailer');
+                const transporter = nodemailer.createTransport({
+                  service: 'gmail',
+                  auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD }
+                });
+                
+                const safeName = String(doctor.name || 'Doctor').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                
+                await transporter.sendMail({
+                  from: `"MindGuard Care Security" <${process.env.ALERT_EMAIL}>`,
+                  to: doctor.email,
+                  subject: '🔒 Account Locked - Too Many Failed Login Attempts',
+                  html: `
+                    <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
+                      <h2 style="color:#dc2626;">🔒 Account Locked</h2>
+                      <p style="color:#475569;">Hi Dr. ${safeName},</p>
+                      <p style="color:#475569;">
+                        Your account has been temporarily locked due to too many failed login attempts.
+                      </p>
+                      <div style="background:#fee2e2;border-left:4px solid #dc2626;padding:16px;margin:16px 0;border-radius:8px;">
+                        <strong style="color:#991b1b;">Security Notice</strong>
+                        <p style="color:#991b1b;margin:8px 0 0 0;font-size:14px;">
+                          Your account will be automatically unlocked in 30 minutes. If this wasn't you, please contact support immediately.
+                        </p>
+                      </div>
+                      <p style="color:#475569;font-size:14px;">
+                        <strong>Time:</strong> ${new Date().toLocaleString()}<br>
+                        <strong>IP Address:</strong> ${req.ip || 'Unknown'}
+                      </p>
+                      <a href="${process.env.FRONTEND_URL}/forgot-password" 
+                         style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">
+                        Reset Password →
+                      </a>
+                      <p style="color:#94a3b8;font-size:12px;margin-top:24px;">
+                        MindGuard Care Security Team · DPDP Act 2023 Compliant
+                      </p>
+                    </div>
+                  `,
+                }).catch(() => {});
+              }
+            } catch { /* non-blocking */ }
+          });
+        }
+        
         return res.status(429).json({ success: false, message: `Account locked for 30 minutes after too many failed attempts.` });
       }
       return res.status(401).json({ success: false, message: `Invalid email or password. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.` });
