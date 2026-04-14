@@ -1,6 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const { protect, requireVerifiedDoctor } = require('../middleware/authMiddleware');
+
+// Safe error response — never leak internal error messages in production
+function safeErr(res, err) {
+  const isProd = process.env.NODE_ENV === 'production';
+  return res.status(500).json({ success: false, message: isProd ? 'An internal error occurred.' : err.message });
+}
 const {
   getDoctorDashboard, getDoctorSessions, getDoctorPatients,
   updateAvailability, getDoctorEarnings, requestPayout,
@@ -40,7 +46,7 @@ router.put('/bank-details', protect, async (req, res) => {
     await Doctor.findByIdAndUpdate(user.linkedDoctorId, updates);
     return res.json({ success: true, message: 'Bank details updated successfully.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -72,7 +78,7 @@ router.get('/conversations', protect, requireVerifiedDoctor, async (req, res) =>
 
     return res.json({ success: true, data: { conversations } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -87,17 +93,25 @@ router.put('/profile', protect, async (req, res) => {
     const allowed = [
       'name', 'bio', 'approachStyle', 'sessionExpectations',
       'languages', 'specializations', 'sessionModes',
-      'sessionFees', 'availability', 'photo', 'documents',
+      'sessionFees', 'availability',
     ];
     const updates = {};
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
     }
+    // Validate photo URL — only allow http/https to prevent XSS via javascript: URIs
+    if (req.body.photo !== undefined) {
+      const photo = String(req.body.photo || '');
+      if (photo === '' || photo.startsWith('http://') || photo.startsWith('https://')) {
+        updates.photo = photo;
+      }
+    }
+    // Note: documents are updated only via /api/upload/doctor-documents — not here
 
     const doctor = await Doctor.findByIdAndUpdate(user.linkedDoctorId, updates, { returnDocument: 'after' });
     return res.json({ success: true, message: 'Profile updated.', data: { doctor } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 

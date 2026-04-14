@@ -63,7 +63,7 @@ router.get('/my-posts', protect, async (req, res) => {
     const posts = await ForumPost.find(filter).sort('-createdAt').limit(10).lean();
     return res.json({ success: true, data: { posts } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: process.env.NODE_ENV === 'production' ? 'An internal error occurred.' : err.message });
   }
 });
 

@@ -20,7 +20,7 @@ router.post('/verify-login', protect, async (req, res) => {
     if (!ok) return res.status(401).json({ success: false, message: 'Invalid 2FA code' });
     return res.json({ success: true, message: '2FA verified' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: process.env.NODE_ENV === 'production' ? 'An internal error occurred.' : err.message });
   }
 });
 

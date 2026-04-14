@@ -116,7 +116,7 @@ router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 5, keyGenerat
     }
     return res.json({ success: true, message: 'Inquiry received. We will contact you within 24 hours.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res.status(500).json({ success: false, message: process.env.NODE_ENV === 'production' ? 'An internal error occurred.' : err.message });
   }
 });
 

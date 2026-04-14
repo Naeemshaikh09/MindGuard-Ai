@@ -75,7 +75,7 @@ router.post(
       });
     } catch (err) {
       logger.error('Document upload error: ' + err.message);
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(400).json({ success: false, message: process.env.NODE_ENV === 'production' ? 'Upload failed. Please try again.' : err.message });
     }
   }
 );
@@ -95,7 +95,7 @@ router.post(
       return res.json({ success: true, message: 'Photo uploaded.', data: { url: result.url || result.safeName } });
     } catch (err) {
       logger.error('Photo upload error: ' + err.message);
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(400).json({ success: false, message: process.env.NODE_ENV === 'production' ? 'Upload failed. Please try again.' : err.message });
     }
   }
 );
@@ -119,7 +119,7 @@ router.post(
       return res.json({ success: true, data: { url: result.url || '', provider: result.provider, name: result.safeName } });
     } catch (err) {
       logger.error('Single upload error: ' + err.message);
-      return res.status(400).json({ success: false, message: err.message });
+      return res.status(400).json({ success: false, message: process.env.NODE_ENV === 'production' ? 'Upload failed. Please try again.' : err.message });
     }
   }
 );
