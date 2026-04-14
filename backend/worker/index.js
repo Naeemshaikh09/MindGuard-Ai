@@ -126,6 +126,24 @@ async function startWorker() {
     // Initialize heartbeat
     await initHeartbeat();
 
+    // Initialize BullMQ queues and workers (if Redis is available)
+    let workers = null;
+    if (process.env.REDIS_URL) {
+      try {
+        const { initializeQueues } = require('../queues/queueConfig');
+        const { initializeWorkers } = require('../queues/workers');
+        
+        initializeQueues();
+        workers = initializeWorkers();
+        logger.info('BullMQ queues and workers initialized');
+      } catch (err) {
+        logger.warn('BullMQ initialization failed:', err.message);
+        logger.warn('Falling back to cron-only mode');
+      }
+    } else {
+      logger.warn('Redis not configured - BullMQ queues disabled');
+    }
+
     // Start all cron jobs
     startAllCronJobs();
     logger.info('All cron jobs started');
@@ -141,6 +159,12 @@ async function startWorker() {
       
       // Close health server
       healthServer.close();
+      
+      // Close BullMQ workers
+      if (workers) {
+        const { closeWorkers } = require('../queues/workers');
+        await closeWorkers(workers);
+      }
       
       // Disconnect from database
       await disconnectDB();
