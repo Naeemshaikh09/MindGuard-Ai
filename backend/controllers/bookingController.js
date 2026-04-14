@@ -4,14 +4,16 @@ const { sendBookingConfirmationEmail, isEmailConfigured } = require('../utils/em
 const { sendBookingConfirmationWA } = require('./whatsappController');
 const { createNotification } = require('./notificationController');
 
-// Generate a simple session room ID
+// Generate a cryptographically random session room ID
 function generateRoomId() {
-  return `mg_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+  const { randomBytes } = require('crypto');
+  return `mg_${Date.now()}_${randomBytes(6).toString('hex')}`;
 }
 
-// Generate invoice ID
+// Generate a cryptographically random invoice ID
 function generateInvoiceId() {
-  return `INV-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+  const { randomBytes } = require('crypto');
+  return `INV-${Date.now()}-${randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
 // ─── POST /api/bookings/create ────────────────────────────────────────────────

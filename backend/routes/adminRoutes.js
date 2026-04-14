@@ -3,6 +3,13 @@ const router = express.Router();
 const { protect, requireAdminReauth, requireAdminRole } = require('../middleware/authMiddleware');
 const { require2FA } = require('../controllers/twoFactorController');
 const { autoAuditLog } = require('../middleware/autoAuditLog');
+
+// Safe error response — never leak internal error messages in production
+function safeErr(res, err) {
+  const isProd = process.env.NODE_ENV === 'production';
+  return res.status(500).json({ success: false, message: isProd ? 'An internal error occurred.' : err.message });
+}
+
 const {
   getAdminStats, getUsers, deleteForumPost, getCrisisAlerts,
   getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail,
@@ -122,7 +129,7 @@ router.get('/forum/moderation-queue', protect, require2FA, requireAdminRole(['mo
     const total = await ForumPost.countDocuments(filter);
     return res.json({ success: true, data: { posts, total } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -155,7 +162,7 @@ router.put('/forum/:postId/moderate', protect, require2FA, requireAdminRole(['mo
 
     return res.json({ success: true, message: `Post ${action}d successfully.` });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -170,7 +177,7 @@ router.put('/users/:id/force-logout', protect, require2FA, requireAdminRole(['su
 
     return res.json({ success: true, message: 'User sessions invalidated. They will be logged out on next request.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -186,7 +193,7 @@ router.get('/crisis-spike', protect, require2FA, requireAdminRole(['support_admi
     const isSpike = count >= 10;
     return res.json({ success: true, data: { count, isSpike, threshold: 10, window: '1 hour' } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -203,7 +210,7 @@ router.get('/bookings/stats', protect, requireAdmin, async (req, res) => {
     const total = Object.values(stats).reduce((a, b) => Number(a) + Number(b), 0);
     return res.json({ success: true, data: { stats, total } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -253,7 +260,7 @@ router.get('/bookings', protect, require2FA, requireAdminRole(['support_admin', 
 
     return res.json({ success: true, data: { bookings, total, page: Number(page), totalPages: Math.ceil(total / limit) } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -312,7 +319,7 @@ router.get('/worker-status', protect, require2FA, requireAdminRole(['developer_o
       },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -364,7 +371,7 @@ router.get('/audit', protect, require2FA, requireAdminRole(['super_admin']), asy
       data: { logs, total, page: Number(page), totalPages: Math.ceil(total / limit) },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -426,7 +433,7 @@ router.get('/bookings/in-progress', protect, require2FA, requireAdminRole(['supp
       .populate('userId', 'displayName').populate('doctorId', 'name').lean();
     return res.json({ success: true, data: { bookings } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -440,7 +447,7 @@ router.get('/bookings/:id', protect, require2FA, requireAdminRole(['support_admi
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     return res.json({ success: true, data: { booking } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -462,7 +469,7 @@ router.post('/bookings/:id/cancel', protect, require2FA, requireAdminRole(['supp
 
     return res.json({ success: true, message: 'Booking cancelled.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -473,7 +480,7 @@ router.post('/bookings/:id/mark-no-show', protect, require2FA, requireAdminRole(
     await Booking.findByIdAndUpdate(req.params.id, { status: 'no_show' });
     return res.json({ success: true, message: `Marked as no-show (${party}).` });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -486,7 +493,7 @@ router.post('/bookings/:id/resend-confirmation', protect, require2FA, requireAdm
     createNotification(booking.userId._id, 'booking_confirmed', 'Booking Confirmed', `Your session on ${booking.date} at ${booking.time} is confirmed.`, `/bookings/${booking._id}`).catch(() => {});
     return res.json({ success: true, message: 'Confirmation resent.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -508,7 +515,7 @@ router.get('/moderation/queue', protect, require2FA, requireAdminRole(['moderati
     const total = await ForumPost.countDocuments(filter);
     return res.json({ success: true, data: { posts, total, page: Number(page), totalPages: Math.ceil(total / limit) } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -539,7 +546,7 @@ router.put('/moderation/:postId/action', protect, require2FA, requireAdminRole([
     }
     return res.json({ success: true, message: `Post ${action}d.` });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -552,7 +559,7 @@ router.post('/moderation/:postId/warn-user', protect, require2FA, requireAdminRo
     await createNotification(post.userId, 'system', 'Community Warning', 'Your recent post violated our community guidelines. Repeated violations may result in a posting ban.', '/forum');
     return res.json({ success: true, message: 'Warning sent to user.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -565,7 +572,7 @@ router.post('/moderation/:userId/forum-ban', protect, require2FA, requireAdminRo
     await User.findByIdAndUpdate(req.params.userId, { forumBannedUntil: banUntil });
     return res.json({ success: true, message: '7-day forum ban applied.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -605,7 +612,7 @@ router.get('/finance/revenue', protect, require2FA, requireAdminRole(['finance_a
       },
     });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -617,7 +624,7 @@ router.get('/finance/payouts', protect, require2FA, requireAdminRole(['finance_a
       .lean();
     return res.json({ success: true, data: { doctors } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -659,7 +666,7 @@ router.post('/finance/payouts/:doctorId/process', protect, require2FA, requireAd
 
     return res.json({ success: true, message: `Payout of ₹${amount} processed.`, data: { amount, maskedAccount } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -675,7 +682,7 @@ router.post('/finance/refunds/:bookingId', protect, require2FA, requireAdminRole
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     return res.json({ success: true, message: 'Refund initiated.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -685,7 +692,7 @@ router.get('/finance/coupons', protect, require2FA, requireAdminRole(['finance_a
     const coupons = await Coupon.find().sort('-createdAt').lean();
     return res.json({ success: true, data: { coupons } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -695,7 +702,7 @@ router.put('/finance/coupons/:id/deactivate', protect, require2FA, requireAdminR
     await Coupon.findByIdAndUpdate(req.params.id, { isActive: false });
     return res.json({ success: true, message: 'Coupon deactivated.' });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -728,7 +735,7 @@ router.get('/system/health', protect, require2FA, requireAdminRole(['developer_o
 
     return res.json({ success: true, data: { status, components, uptime: Math.floor(process.uptime()), timestamp: new Date().toISOString() } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
@@ -760,7 +767,7 @@ router.get('/stats/notifications', protect, require2FA, requireAdminRole(['suppo
     ]);
     return res.json({ success: true, data: { total24h, byType } });
   } catch (err) {
-    return res.status(500).json({ success: false, message: err.message });
+    return safeErr(res, err);
   }
 });
 
