@@ -271,28 +271,28 @@ export default function OnboardingPage() {
       </div>
 
       {/* Enhanced Right panel with better form design */}
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 bg-gradient-to-br from-slate-50 via-white to-purple-50/20">
-        <div className="w-full max-w-[440px]">
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-8 bg-gradient-to-br from-slate-50 via-white to-purple-50/20">
+        <div className="w-full max-w-[400px]">
           {/* Enhanced Mobile logo */}
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10 border border-primary/20">
-              <span className="text-2xl">🧠</span>
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10 border border-primary/20">
+              <span className="text-xl">🧠</span>
             </div>
             <div>
-              <span className="text-xl text-slate-900 block" style={{ fontWeight: 900 }}>MindGuard AI</span>
-              <span className="text-sm text-slate-500">Mental Wellness Platform</span>
+              <span className="text-lg text-slate-900 block" style={{ fontWeight: 900 }}>MindGuard AI</span>
+              <span className="text-xs text-slate-500">Mental Wellness Platform</span>
             </div>
           </div>
 
           {/* Enhanced Header */}
-          <div className="mb-8 text-center">
-            <h1 className="text-3xl text-slate-900 tracking-tight mb-2" style={{ fontWeight: 900 }}>
+          <div className="mb-6 text-center">
+            <h1 className="text-2xl text-slate-900 tracking-tight mb-2" style={{ fontWeight: 900 }}>
               Create Your Account
             </h1>
-            <p className="text-base text-slate-600 mb-4">
+            <p className="text-sm text-slate-600 mb-3">
               Join thousands on their wellness journey
             </p>
-            <p className="text-sm text-slate-500">
+            <p className="text-xs text-slate-500">
               Already have an account?{" "}
               <Link href="/login" className="text-primary hover:underline font-semibold">
                 Sign in here
@@ -304,7 +304,7 @@ export default function OnboardingPage() {
           {clientId && step === 1 && (
             <>
               <button onClick={handleGoogleSignup} disabled={googleLoading}
-                className="group flex w-full items-center justify-center gap-3 h-14 rounded-2xl border-2 border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100 transition-all shadow-sm disabled:opacity-60 mb-6"
+                className="group flex w-full items-center justify-center gap-3 h-12 rounded-xl border-2 border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100 transition-all shadow-sm disabled:opacity-60 mb-4"
                 style={{ fontWeight: 600 }}>
                 <svg className="h-5 w-5" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -319,21 +319,21 @@ export default function OnboardingPage() {
                   </div>
                 )}
               </button>
-              <div className="flex items-center gap-4 mb-6">
+              <div className="flex items-center gap-4 mb-4">
                 <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
-                <span className="text-sm text-slate-400 bg-white px-3" style={{ fontWeight: 500 }}>or register with email</span>
+                <span className="text-xs text-slate-400 bg-white px-3" style={{ fontWeight: 500 }}>or register with email</span>
                 <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
               </div>
             </>
           )}
 
           {/* Enhanced Progress with better visual design */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm text-slate-600" style={{ fontWeight: 600 }}>
+          <div className="mb-5">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs text-slate-600" style={{ fontWeight: 600 }}>
                 Step {step} of 3
               </span>
-              <span className="text-sm text-slate-500">
+              <span className="text-xs text-slate-500">
                 {step === 1 ? "Choose Avatar" : step === 2 ? "Your Details" : "Set Password"}
               </span>
             </div>
@@ -342,24 +342,24 @@ export default function OnboardingPage() {
 
           {/* STEP 1: Enhanced Avatar Selection */}
           {step === 1 && (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {/* Enhanced Gender selector */}
               <div>
-                <p className="text-base text-slate-900 mb-4" style={{ fontWeight: 700 }}>
+                <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>
                   Choose your identity
                 </p>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                   {(["male", "female", "neutral"] as const).map(g => (
                     <button key={g} type="button" onClick={() => handleGenderChange(g)}
-                      className={`group flex flex-col items-center gap-3 rounded-2xl border-2 py-4 px-3 text-sm transition-all duration-300 ${
+                      className={`group flex flex-col items-center gap-2 rounded-xl border-2 py-3 px-2 text-xs transition-all duration-300 ${
                         gender === g
                           ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 text-primary scale-105 shadow-lg"
                           : "border-slate-200 bg-white text-slate-600 hover:border-primary hover:bg-primary/5 hover:text-primary hover:scale-105"
                       }`} style={{ fontWeight: gender === g ? 700 : 600 }}>
-                      <div className={`flex h-12 w-12 items-center justify-center rounded-2xl transition-all duration-300 ${
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-all duration-300 ${
                         gender === g ? 'bg-primary/10 scale-110' : 'bg-slate-100 group-hover:bg-primary/10'
                       }`}>
-                        <span className="text-2xl">
+                        <span className="text-xl">
                           {g === "male" ? "👨" : g === "female" ? "👩" : "🧑"}
                         </span>
                       </div>
@@ -367,7 +367,7 @@ export default function OnboardingPage() {
                         {g === "male" ? "Male" : g === "female" ? "Female" : "Neutral"}
                       </span>
                       {gender === g && (
-                        <CheckCircle2 className="h-5 w-5 text-primary" />
+                        <CheckCircle2 className="h-4 w-4 text-primary" />
                       )}
                     </button>
                   ))}
@@ -376,33 +376,33 @@ export default function OnboardingPage() {
 
               {/* Enhanced Avatar grid */}
               <div>
-                <p className="text-base text-slate-900 mb-4" style={{ fontWeight: 700 }}>
+                <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>
                   Pick your avatar
                 </p>
-                <div className="grid grid-cols-3 gap-3">
-                  {currentAvatars.map(a => (
+                <div className="grid grid-cols-4 gap-2">
+                  {currentAvatars.slice(0, 7).map(a => (
                     <button key={a.id} type="button" onClick={() => { setAvatarId(a.id); setCustomPhoto(null); }}
-                      className={`group flex flex-col items-center gap-2 rounded-2xl border-2 p-3 transition-all duration-300 ${
+                      className={`group flex flex-col items-center gap-1 rounded-xl border-2 p-2 transition-all duration-300 ${
                         avatarId === a.id && !customPhoto
                           ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 shadow-lg scale-105"
                           : "border-slate-200 bg-white hover:border-primary hover:bg-primary/5 hover:scale-105"
                       }`}>
-                      <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-slate-100 ring-2 ring-white shadow-sm">
+                      <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-slate-100 ring-2 ring-white shadow-sm">
                         <img src={a.src} alt={a.label} className="h-full w-full" loading="lazy" />
                         {avatarId === a.id && !customPhoto && (
                           <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                            <CheckCircle2 className="h-6 w-6 text-primary" />
+                            <CheckCircle2 className="h-4 w-4 text-primary" />
                           </div>
                         )}
                       </div>
-                      <span className="text-xs text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
-                        {a.label}
+                      <span className="text-[10px] text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
+                        {a.label.split(' ')[0]}
                       </span>
                     </button>
                   ))}
 
                   {/* Enhanced Upload custom photo */}
-                  <label className={`group flex flex-col items-center gap-2 rounded-2xl border-2 p-3 cursor-pointer transition-all duration-300 ${
+                  <label className={`group flex flex-col items-center gap-1 rounded-xl border-2 p-2 cursor-pointer transition-all duration-300 ${
                     customPhoto
                       ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 shadow-lg scale-105"
                       : "border-dashed border-slate-300 bg-slate-50 hover:border-primary hover:bg-primary/5 hover:scale-105"
@@ -417,65 +417,65 @@ export default function OnboardingPage() {
                         reader.onload = ev => setCustomPhoto(ev.target?.result as string);
                         reader.readAsDataURL(file);
                       }} />
-                    <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-slate-200 flex items-center justify-center ring-2 ring-white shadow-sm">
+                    <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-slate-200 flex items-center justify-center ring-2 ring-white shadow-sm">
                       {customPhoto ? (
                         <>
                           <img src={customPhoto} alt="custom" className="h-full w-full object-cover" />
                           <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                            <CheckCircle2 className="h-6 w-6 text-primary" />
+                            <CheckCircle2 className="h-4 w-4 text-primary" />
                           </div>
                         </>
                       ) : (
-                        <span className="text-2xl">📷</span>
+                        <span className="text-xl">📷</span>
                       )}
                     </div>
-                    <span className="text-xs text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
-                      {customPhoto ? "Your Photo" : "Upload Photo"}
+                    <span className="text-[10px] text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
+                      {customPhoto ? "Custom" : "Upload"}
                     </span>
                   </label>
                 </div>
               </div>
 
               <Button onClick={() => goTo(2)} data-testid="begin-journey-btn"
-                className="w-full h-14 rounded-2xl text-base gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3 group" style={{ fontWeight: 700 }}>
+                className="w-full h-12 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3 group" style={{ fontWeight: 700 }}>
                 Continue Your Journey
-                <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
               </Button>
             </div>
           )}
 
           {/* STEP 2: Details */}
           {step === 2 && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div>
-                <label className="mb-1.5 block text-sm text-slate-700" style={{ fontWeight: 600 }}>
+                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
                   Username <span className="text-slate-400 text-xs">(optional — stays anonymous)</span>
                 </label>
                 <Input value={displayName} onChange={e => setDisplayName(e.target.value)}
                   placeholder="e.g. calm_butterfly"
                   maxLength={30}
-                  className="h-12 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
+                  className="h-10 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm text-slate-700" style={{ fontWeight: 600 }}>
+                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
                   Email <span className="text-slate-400 text-xs">(optional — for booking confirmations)</span>
                 </label>
                 <Input type="email" value={email} onChange={e => setEmail(e.target.value)}
                   placeholder="your@email.com"
-                  className="h-12 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
+                  className="h-10 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm text-slate-700" style={{ fontWeight: 600 }}>
+                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
                   Mobile Number <span className="text-slate-400 text-xs">(optional — for OTP login)</span>
                 </label>
                 <Input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
                   placeholder="+91 98765 43210"
-                  className="h-12 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
+                  className="h-10 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Age group</label>
+                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Age group</label>
                 <select value={ageGroup} onChange={e => setAgeGroup(e.target.value)}
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary">
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary">
                   <option value="under18">Under 18</option>
                   <option value="18-24">18–24</option>
                   <option value="25-34">25–34</option>
@@ -484,9 +484,9 @@ export default function OnboardingPage() {
                 </select>
               </div>
               <div className="flex gap-3 pt-1">
-                <Button variant="outline" onClick={() => goTo(1)} className="h-12 flex-1 rounded-xl text-sm border-slate-200" style={{ fontWeight: 600 }}>Back</Button>
-                <Button onClick={() => goTo(3)} className="h-12 flex-1 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
-                  Continue <ArrowRight className="h-4 w-4" />
+                <Button variant="outline" onClick={() => goTo(1)} className="h-10 flex-1 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>Back</Button>
+                <Button onClick={() => goTo(3)} className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+                  Continue <ArrowRight className="h-3 w-3" />
                 </Button>
               </div>
             </div>
@@ -494,10 +494,10 @@ export default function OnboardingPage() {
 
           {/* STEP 3: Password */}
           {step === 3 && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {/* Preview */}
-              <div className="flex items-center gap-3 rounded-xl border-2 border-primary/20 bg-primary/5 px-4 py-3">
-                <div className="h-12 w-12 shrink-0 rounded-xl overflow-hidden bg-slate-100">
+              <div className="flex items-center gap-3 rounded-xl border-2 border-primary/20 bg-primary/5 px-3 py-2">
+                <div className="h-10 w-10 shrink-0 rounded-xl overflow-hidden bg-slate-100">
                   {customPhoto ? (
                     <img src={customPhoto} alt="avatar" className="h-full w-full object-cover" />
                   ) : (
@@ -505,41 +505,41 @@ export default function OnboardingPage() {
                   )}
                 </div>
                 <div>
-                  <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{displayName || "Anonymous"}</p>
-                  <p className="text-xs text-slate-500">{ageGroup} · {email || "No email"}</p>
+                  <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{displayName || "Anonymous"}</p>
+                  <p className="text-[10px] text-slate-500">{ageGroup} · {email || "No email"}</p>
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Password *</label>
+                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Password *</label>
                 <div className="relative">
                   <Input type={showPass ? "text" : "password"} value={password}
                     onChange={e => setPassword(e.target.value)} placeholder="Min 6 characters" required
-                    className="h-12 rounded-xl border-slate-200 bg-white pr-11 text-sm focus:border-primary" />
+                    className="h-10 rounded-xl border-slate-200 bg-white pr-10 text-sm focus:border-primary" />
                   <button type="button" onClick={() => setShowPass(s => !s)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    {showPass ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   </button>
                 </div>
                 {password && (
-                  <div className="mt-2 space-y-2">
+                  <div className="mt-1 space-y-1">
                     <div className="flex items-center gap-2">
                       <div className="flex flex-1 gap-1">
                         {[1,2,3,4].map(i => (
-                          <div key={i} className={`h-1.5 flex-1 rounded-full transition-all ${i <= strength.score ? strength.color : "bg-slate-200"}`} />
+                          <div key={i} className={`h-1 flex-1 rounded-full transition-all ${i <= strength.score ? strength.color : "bg-slate-200"}`} />
                         ))}
                       </div>
-                      <span className="text-xs text-slate-500" style={{ fontWeight: 600 }}>{strength.label}</span>
+                      <span className="text-[10px] text-slate-500" style={{ fontWeight: 600 }}>{strength.label}</span>
                     </div>
-                    <div className="flex gap-4">
+                    <div className="flex gap-3">
                       {[
                         { label: "6+ chars", test: password.length >= 6 },
                         { label: "Uppercase", test: /[A-Z]/.test(password) },
                         { label: "Number", test: /[0-9]/.test(password) },
                       ].map(r => (
                         <div key={r.label} className="flex items-center gap-1">
-                          {r.test ? <CheckCircle2 className="h-3 w-3 text-emerald-500" /> : <XCircle className="h-3 w-3 text-slate-300" />}
-                          <span className={`text-xs ${r.test ? "text-emerald-600" : "text-slate-400"}`}>{r.label}</span>
+                          {r.test ? <CheckCircle2 className="h-2.5 w-2.5 text-emerald-500" /> : <XCircle className="h-2.5 w-2.5 text-slate-300" />}
+                          <span className={`text-[9px] ${r.test ? "text-emerald-600" : "text-slate-400"}`}>{r.label}</span>
                         </div>
                       ))}
                     </div>
@@ -548,37 +548,37 @@ export default function OnboardingPage() {
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Confirm Password *</label>
+                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Confirm Password *</label>
                 <div className="relative">
                   <Input type={showConfirm ? "text" : "password"} value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)} placeholder="Repeat password" required
-                    className={`h-12 rounded-xl border-slate-200 bg-white pr-11 text-sm focus:border-primary ${
+                    className={`h-10 rounded-xl border-slate-200 bg-white pr-10 text-sm focus:border-primary ${
                       confirmPassword && confirmPassword !== password ? "border-red-300" : ""
                     }`} />
                   <button type="button" onClick={() => setShowConfirm(s => !s)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    {showConfirm ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   </button>
                 </div>
                 {confirmPassword && confirmPassword !== password && (
-                  <p className="mt-1 text-xs text-red-500">Passwords do not match</p>
+                  <p className="mt-1 text-[10px] text-red-500">Passwords do not match</p>
                 )}
               </div>
 
-              {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-600">{error}</p>}
+              {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-600">{error}</p>}
 
               <div className="flex gap-3 pt-1">
-                <Button variant="outline" onClick={() => goTo(2)} className="h-12 flex-1 rounded-xl text-sm border-slate-200" style={{ fontWeight: 600 }}>Back</Button>
+                <Button variant="outline" onClick={() => goTo(2)} className="h-10 flex-1 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>Back</Button>
                 <Button onClick={handleSubmit} disabled={loading || password.length < 6 || password !== confirmPassword}
-                  className="h-12 flex-1 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:opacity-90 gap-2 disabled:opacity-40" style={{ fontWeight: 700 }}>
+                  className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2 disabled:opacity-40" style={{ fontWeight: 700 }}>
                   {loading ? "Creating..." : "Create Account"}
                 </Button>
               </div>
 
-              <p className="text-center text-[10px] text-slate-400">
+              <p className="text-center text-[9px] text-slate-400">
                 By creating an account, you agree to our Privacy Policy. Protected under DPDP Act 2023.
               </p>
-              <div className="flex items-center gap-2 text-[10px] text-slate-400 justify-center">
+              <div className="flex items-center gap-2 text-[9px] text-slate-400 justify-center">
                 <span>🔒 AES-256 Encrypted</span>
                 <span>·</span>
                 <span>👤 Anonymous by default</span>
