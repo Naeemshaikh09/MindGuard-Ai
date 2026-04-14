@@ -10,10 +10,10 @@ const LOCKOUT_TTL = 30 * 60; // 30 minutes in seconds
 const REFRESH_TTL = 30 * 24 * 60 * 60; // 30 days
 
 const generateToken = (id, tokenVersion = 0, role = 'doctor') =>
-  jwt.sign({ id, tokenVersion, role }, process.env.JWT_SECRET, { expiresIn: '1h' }); // 1h for doctors
+  jwt.sign({ id, tokenVersion, role }, process.env.JWT_SECRET, { expiresIn: '1h', algorithm: 'HS256' });
 
 const generateRefreshToken = (id) =>
-  jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', { expiresIn: '30d' });
+  jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', { expiresIn: '30d', algorithm: 'HS256' });
 
 async function storeRefreshToken(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');

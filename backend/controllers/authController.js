@@ -15,13 +15,15 @@ const REFRESH_TTL = 30 * 24 * 60 * 60; // 30 days in seconds
 
 const generateToken = (id, tokenVersion = 0) => {
   return jwt.sign({ id, tokenVersion }, process.env.JWT_SECRET, {
-    expiresIn: '15m', // reduced from 7d — critical security fix
+    expiresIn: '15m',
+    algorithm: 'HS256',
   });
 };
 
 const generateRefreshToken = (id) => {
   return jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', {
     expiresIn: '30d',
+    algorithm: 'HS256',
   });
 };
 
@@ -800,7 +802,7 @@ async function refreshToken(req, res) {
     if (!token) return res.status(400).json({ success: false, message: 'Refresh token required' });
 
     const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh';
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
     if (decoded.type !== 'refresh') throw new Error('Invalid token type');
 
     // Validate hash against Redis — prevents use of stolen/logged-out tokens
