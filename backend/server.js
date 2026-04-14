@@ -200,6 +200,7 @@ app.use('/api/intake', require('./routes/intakeRoutes'));
 app.use('/api/messages', require('./routes/messageRoutes'));
 app.use('/api/care-path', require('./routes/carePathRoutes'));
 app.use('/api/programs', require('./routes/recoveryRoutes'));
+app.use('/api/admin/worker', require('./routes/workerRoutes'));
 app.use('/whatsapp', require('./routes/whatsappRoutes'));
 
 // ─── Health + Readiness endpoints ────────────────────────────────────────────
