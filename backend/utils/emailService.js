@@ -59,10 +59,22 @@ async function sendOTPEmail(toEmail, displayName, otp) {
 async function sendBookingConfirmationEmail(toEmail, { patientName, doctorName, date, time, duration, mode, sessionLink, invoiceId, amount }) {
   if (!isEmailConfigured() || !toEmail) return;
   const transporter = createTransporter();
+  // Escape all user-controlled fields to prevent HTML injection
+  const safePatient = escapeHtml(patientName);
+  const safeDoctor = escapeHtml(doctorName);
+  const safeDate = escapeHtml(date);
+  const safeTime = escapeHtml(time);
+  const safeDuration = escapeHtml(String(duration));
+  const safeMode = escapeHtml(mode);
+  const safeInvoiceId = escapeHtml(invoiceId);
+  const safeAmount = escapeHtml(String(amount));
+  // sessionLink must be a valid https URL — reject anything else
+  const safeSessionLink = (typeof sessionLink === 'string' && /^https?:\/\//.test(sessionLink))
+    ? sessionLink : '#';
   await transporter.sendMail({
     from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
     to: toEmail,
-    subject: `Session Confirmed — ${doctorName} on ${date}`,
+    subject: `Session Confirmed — ${safeDoctor} on ${safeDate}`,
     html: `
       <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:0;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
         <div style="background:linear-gradient(135deg,#6c63ff,#8b5cf6);padding:28px 32px;">
@@ -70,19 +82,19 @@ async function sendBookingConfirmationEmail(toEmail, { patientName, doctorName, 
           <p style="color:rgba(255,255,255,0.85);margin:4px 0 0;font-size:13px;">Your session is confirmed</p>
         </div>
         <div style="padding:28px 32px;">
-          <p style="color:#1e293b;font-size:15px;margin-bottom:20px;">Hi <strong>${patientName}</strong>, your therapy session has been booked successfully!</p>
+          <p style="color:#1e293b;font-size:15px;margin-bottom:20px;">Hi <strong>${safePatient}</strong>, your therapy session has been booked successfully!</p>
           <div style="background:#f8fafc;border-radius:12px;padding:20px;margin-bottom:20px;">
             <table style="width:100%;border-collapse:collapse;">
-              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Therapist</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${doctorName}</td></tr>
-              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Date</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${date}</td></tr>
-              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Time</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${time}</td></tr>
-              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Duration</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${duration} minutes</td></tr>
-              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Mode</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;text-transform:capitalize;">${mode}</td></tr>
-              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Amount Paid</td><td style="color:#16a34a;font-size:13px;font-weight:700;text-align:right;">₹${amount}</td></tr>
-              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Invoice ID</td><td style="color:#6c63ff;font-size:12px;text-align:right;">${invoiceId}</td></tr>
+              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Therapist</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${safeDoctor}</td></tr>
+              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Date</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${safeDate}</td></tr>
+              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Time</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${safeTime}</td></tr>
+              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Duration</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;">${safeDuration} minutes</td></tr>
+              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Mode</td><td style="color:#1e293b;font-size:13px;font-weight:700;text-align:right;text-transform:capitalize;">${safeMode}</td></tr>
+              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Amount Paid</td><td style="color:#16a34a;font-size:13px;font-weight:700;text-align:right;">₹${safeAmount}</td></tr>
+              <tr><td style="color:#64748b;font-size:13px;padding:6px 0;">Invoice ID</td><td style="color:#6c63ff;font-size:12px;text-align:right;">${safeInvoiceId}</td></tr>
             </table>
           </div>
-          <a href="${sessionLink}" style="display:block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;text-align:center;padding:14px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;margin-bottom:16px;">Join Session →</a>
+          <a href="${safeSessionLink}" style="display:block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;text-align:center;padding:14px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;margin-bottom:16px;">Join Session →</a>
           <p style="color:#94a3b8;font-size:12px;text-align:center;">You'll receive a reminder 1 hour before your session.</p>
         </div>
         <div style="background:#f8fafc;padding:16px 32px;border-top:1px solid #e2e8f0;">

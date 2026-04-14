@@ -36,5 +36,6 @@ subscriptionSchema.statics.PLAN_CONFIG = {
 // Indexes for expiry cron and subscription lookup
 subscriptionSchema.index({ status: 1, endDate: 1 });           // expiry cron query
 subscriptionSchema.index({ plan: 1, status: 1, endDate: 1 });  // downgrade cron query
+subscriptionSchema.index({ userId: 1, status: 1 });            // per-user active plan lookup
 
 module.exports = mongoose.model('Subscription', subscriptionSchema);

@@ -23,6 +23,16 @@ async function sendDoctorEmail(to, subject, html) {
   } catch { /* non-blocking */ }
 }
 
+// Escape HTML to prevent injection in admin email templates
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
 // ─── Verification event helper ────────────────────────────────────────────────
 // Writes to BOTH the embedded verificationHistory array (backward compat) AND
 // the separate DoctorVerificationEvent collection (unbounded growth protection).
@@ -358,7 +368,7 @@ async function updateDoctorVerificationLayer(req, res) {
               from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
               to: doctor.email,
               subject: `Verification Update — ${layerLabel}`,
-              html: `<p>Hi Dr. ${doctor.name},</p><p>Your <strong>${layerLabel}</strong> has been updated: <strong>${statusLabel}</strong></p>${notes ? `<p>Note: ${notes}</p>` : ''}<p>Log in to your dashboard to view your verification status.</p>`,
+              html: `<p>Hi Dr. ${escapeHtml(doctor.name)},</p><p>Your <strong>${layerLabel}</strong> has been updated: <strong>${statusLabel}</strong></p>${notes ? `<p>Note: ${escapeHtml(notes)}</p>` : ''}<p>Log in to your dashboard to view your verification status.</p>`,
             }).catch(() => {});
           }
         }
@@ -419,7 +429,7 @@ async function approveLayer1(req, res) {
     setImmediate(() => sendDoctorEmail(
       doctor.email,
       'Verification Update — Identity Verified',
-      `<p>Hi Dr. ${doctor.name},</p><p>Your <strong>Identity Verification (Layer 1)</strong> has been approved. ✅</p>${notes ? `<p>Note: ${notes}</p>` : ''}<p>Our team will now review your credentials.</p>`
+      `<p>Hi Dr. ${escapeHtml(doctor.name)},</p><p>Your <strong>Identity Verification (Layer 1)</strong> has been approved. ✅</p>${notes ? `<p>Note: ${escapeHtml(notes)}</p>` : ''}<p>Our team will now review your credentials.</p>`
     ));
 
     return res.json({ success: true, message: 'Layer 1 (Identity) approved', data: { verificationStatus: doctor.verificationStatus } });
@@ -476,7 +486,7 @@ async function approveLayer2(req, res) {
     setImmediate(() => sendDoctorEmail(
       doctor.email,
       'Verification Update — Credentials Verified',
-      `<p>Hi Dr. ${doctor.name},</p><p>Your <strong>Credential Verification (Layer 2)</strong> has been approved. ✅</p>${notes ? `<p>Note: ${notes}</p>` : ''}<p>Final platform review is in progress.</p>`
+      `<p>Hi Dr. ${escapeHtml(doctor.name)},</p><p>Your <strong>Credential Verification (Layer 2)</strong> has been approved. ✅</p>${notes ? `<p>Note: ${escapeHtml(notes)}</p>` : ''}<p>Final platform review is in progress.</p>`
     ));
 
     return res.json({ success: true, message: 'Layer 2 (Credentials) approved', data: { verificationStatus: doctor.verificationStatus } });
@@ -540,7 +550,7 @@ async function approveDoctor(req, res) {
       doctor.email,
       '🎉 Your MindGuard Care profile is approved!',
       `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
-        <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${doctor.name}! 🧠</h2>
+        <h2 style="color:#6c63ff;">Welcome to MindGuard Care, Dr. ${escapeHtml(doctor.name)}! 🧠</h2>
         <p style="color:#475569;">Your identity, credentials, and profile have been verified. You are now live on our platform.</p>
         <p style="color:#475569;"><strong>Next steps:</strong> Set up 2FA, configure your availability, and add bank details for payouts.</p>
         <a href="${process.env.FRONTEND_URL}/doctor-login" style="display:inline-block;background:linear-gradient(135deg,#6c63ff,#8b5cf6);color:white;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700;margin-top:16px;">Login to Your Dashboard →</a>
@@ -602,7 +612,7 @@ async function rejectDoctor(req, res) {
     setImmediate(() => sendDoctorEmail(
       doctor.email,
       'MindGuard Care — Verification Update',
-      `<p>Hi Dr. ${doctor.name},</p><p>Unfortunately, your application has been <strong>rejected</strong>.</p><p><strong>Reason:</strong> ${reason}</p><p>If you believe this is an error, please contact support.</p>`
+      `<p>Hi Dr. ${escapeHtml(doctor.name)},</p><p>Unfortunately, your application has been <strong>rejected</strong>.</p><p><strong>Reason:</strong> ${escapeHtml(reason)}</p><p>If you believe this is an error, please contact support.</p>`
     ));
 
     return res.json({ success: true, message: 'Doctor rejected', data: { verificationStatus: 'rejected' } });
@@ -658,7 +668,7 @@ async function requestCorrection(req, res) {
     setImmediate(() => sendDoctorEmail(
       doctor.email,
       'MindGuard Care — Corrections Required',
-      `<p>Hi Dr. ${doctor.name},</p><p>Your application requires corrections before it can be approved.</p><p><strong>What needs to be corrected:</strong></p><p>${correctionRequest}</p><p>Please log in and resubmit the required documents.</p><a href="${process.env.FRONTEND_URL}/doctor-login">Login to Dashboard →</a>`
+      `<p>Hi Dr. ${escapeHtml(doctor.name)},</p><p>Your application requires corrections before it can be approved.</p><p><strong>What needs to be corrected:</strong></p><p>${escapeHtml(correctionRequest)}</p><p>Please log in and resubmit the required documents.</p><a href="${process.env.FRONTEND_URL}/doctor-login">Login to Dashboard →</a>`
     ));
 
     return res.json({ success: true, message: 'Correction request sent to doctor', data: { verificationStatus: 'needs_correction' } });
