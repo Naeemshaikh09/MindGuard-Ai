@@ -158,3 +158,277 @@ jobs:
 
       - name: Build worker Docker image
         run: docker build -f ./mindguard-ai/backend/Dockerfile.worker -t mindguard-worker:ci ./mindguard-ai/backend
+
+      - name: Test API container health check
+        run: |
+          docker run -d --name api-test \
+            -e NODE_ENV=test \
+            -e JWT_SECRET=test_secret_for_ci_only_min_32_chars_padding \
+            -e JWT_REFRESH_SECRET=test_refresh_secret_for_ci_only_min_32_chars \
+            -e MONGODB_URI=mongodb://localhost:27017/test \
+            -e ENCRYPTION_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            -e FRONTEND_URL=http://localhost:3000 \
+            -e GEMINI_API_KEY=test \
+            mindguard-api:ci
+          
+          # Wait for container to start
+          sleep 10
+          
+          # Check if container is still running
+          if ! docker ps | grep -q api-test; then
+            echo "Container exited unexpectedly"
+            docker logs api-test
+            exit 1
+          fi
+          
+          echo "✓ API container started successfully"
+          docker stop api-test
+          docker rm api-test
+
+      - name: Test worker container health check
+        run: |
+          docker run -d --name worker-test \
+            -e NODE_ENV=test \
+            -e JWT_SECRET=test_secret_for_ci_only_min_32_chars_padding \
+            -e MONGODB_URI=mongodb://localhost:27017/test \
+            -e ENCRYPTION_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            -e GEMINI_API_KEY=test \
+            -e WORKER_ENABLED=true \
+            -e WORKER_HEALTH_PORT=5001 \
+            mindguard-worker:ci
+          
+          # Wait for container to start
+          sleep 10
+          
+          # Check if container is still running
+          if ! docker ps | grep -q worker-test; then
+            echo "Container exited unexpectedly"
+            docker logs worker-test
+            exit 1
+          fi
+          
+          echo "✓ Worker container started successfully"
+          docker stop worker-test
+          docker rm worker-test
+
+  # ─── Production readiness validation ───────────────────────────────────────
+  production-readiness:
+    name: Production Readiness Check
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate production environment template
+        run: |
+          cd mindguard-ai/backend
+          
+          # Check that .env.production.template exists and has all required variables
+          if [ ! -f .env.production.template ]; then
+            echo "❌ .env.production.template not found"
+            exit 1
+          fi
+          
+          REQUIRED_VARS=(
+            "MONGODB_URI"
+            "JWT_SECRET"
+            "JWT_REFRESH_SECRET"
+            "ENCRYPTION_KEY"
+            "GEMINI_API_KEY"
+            "RAZORPAY_KEY_ID"
+            "RAZORPAY_KEY_SECRET"
+            "RAZORPAY_WEBHOOK_SECRET"
+            "CLOUDINARY_CLOUD_NAME"
+            "CLOUDINARY_API_KEY"
+            "CLOUDINARY_API_SECRET"
+            "TWILIO_ACCOUNT_SID"
+            "TWILIO_AUTH_TOKEN"
+            "DAILY_API_KEY"
+            "FRONTEND_URL"
+            "REDIS_URL"
+          )
+          
+          MISSING=()
+          for var in "${REQUIRED_VARS[@]}"; do
+            if ! grep -q "^$var=" .env.production.template; then
+              MISSING+=("$var")
+            fi
+          done
+          
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            echo "❌ Missing variables in .env.production.template:"
+            printf '   - %s\n' "${MISSING[@]}"
+            exit 1
+          fi
+          
+          echo "✓ .env.production.template contains all required variables"
+
+      - name: Check deployment documentation exists
+        run: |
+          cd mindguard-ai/backend
+          
+          if [ ! -f DEPLOYMENT.md ]; then
+            echo "❌ DEPLOYMENT.md not found"
+            exit 1
+          fi
+          
+          if [ ! -f PRODUCTION-CHECKLIST.md ]; then
+            echo "❌ PRODUCTION-CHECKLIST.md not found"
+            exit 1
+          fi
+          
+          echo "✓ Deployment documentation exists"
+
+      - name: Validate Dockerfiles
+        run: |
+          cd mindguard-ai/backend
+          
+          # Check Dockerfile exists and has required stages
+          if ! grep -q "FROM node:20-alpine AS deps" Dockerfile; then
+            echo "❌ Dockerfile missing deps stage"
+            exit 1
+          fi
+          
+          if ! grep -q "FROM node:20-alpine AS runner" Dockerfile; then
+            echo "❌ Dockerfile missing runner stage"
+            exit 1
+          fi
+          
+          if ! grep -q "USER appuser" Dockerfile; then
+            echo "❌ Dockerfile not running as non-root user"
+            exit 1
+          fi
+          
+          # Check Dockerfile.worker
+          if ! grep -q "FROM node:20-alpine AS deps" Dockerfile.worker; then
+            echo "❌ Dockerfile.worker missing deps stage"
+            exit 1
+          fi
+          
+          if ! grep -q "USER appuser" Dockerfile.worker; then
+            echo "❌ Dockerfile.worker not running as non-root user"
+            exit 1
+          fi
+          
+          echo "✓ Dockerfiles are production-ready"
+
+      - name: Check startup scripts exist and are valid
+        run: |
+          cd mindguard-ai/backend
+          
+          if [ ! -f scripts/start-production.sh ]; then
+            echo "❌ scripts/start-production.sh not found"
+            exit 1
+          fi
+          
+          if [ ! -f scripts/start-worker.sh ]; then
+            echo "❌ scripts/start-worker.sh not found"
+            exit 1
+          fi
+          
+          # Check scripts have proper shebang
+          if ! head -n1 scripts/start-production.sh | grep -q "^#!/bin/bash"; then
+            echo "❌ start-production.sh missing shebang"
+            exit 1
+          fi
+          
+          if ! head -n1 scripts/start-worker.sh | grep -q "^#!/bin/bash"; then
+            echo "❌ start-worker.sh missing shebang"
+            exit 1
+          fi
+          
+          echo "✓ Startup scripts are valid"
+
+      - name: Validate nginx configuration
+        run: |
+          cd mindguard-ai
+          
+          if [ ! -f nginx/nginx.conf ]; then
+            echo "❌ nginx/nginx.conf not found"
+            exit 1
+          fi
+          
+          # Check for security headers
+          if ! grep -q "X-Frame-Options" nginx/nginx.conf; then
+            echo "❌ nginx.conf missing X-Frame-Options header"
+            exit 1
+          fi
+          
+          if ! grep -q "X-Content-Type-Options" nginx/nginx.conf; then
+            echo "❌ nginx.conf missing X-Content-Type-Options header"
+            exit 1
+          fi
+          
+          if ! grep -q "Strict-Transport-Security" nginx/nginx.conf; then
+            echo "❌ nginx.conf missing HSTS header"
+            exit 1
+          fi
+          
+          echo "✓ nginx configuration is production-ready"
+
+      - name: Check worker separation
+        run: |
+          cd mindguard-ai/backend
+          
+          # Verify server.js does NOT import cronJobs
+          if grep -q "require.*cronJobs" server.js; then
+            echo "❌ server.js still imports cronJobs - worker separation incomplete"
+            exit 1
+          fi
+          
+          # Verify worker/index.js exists and imports cronJobs
+          if [ ! -f worker/index.js ]; then
+            echo "❌ worker/index.js not found"
+            exit 1
+          fi
+          
+          if ! grep -q "require.*cronJobs" worker/index.js; then
+            echo "❌ worker/index.js does not import cronJobs"
+            exit 1
+          fi
+          
+          echo "✓ Worker separation is complete"
+
+      - name: Validate environment validation utility
+        run: |
+          cd mindguard-ai/backend
+          
+          if [ ! -f utils/validateEnv.js ]; then
+            echo "❌ utils/validateEnv.js not found"
+            exit 1
+          fi
+          
+          # Check that server.js uses validateEnv
+          if ! grep -q "validateEnv" server.js; then
+            echo "❌ server.js does not call validateEnv"
+            exit 1
+          fi
+          
+          echo "✓ Environment validation is implemented"
+
+      - name: Production readiness summary
+        run: |
+          echo ""
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "✓ Production Readiness Check PASSED"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo ""
+          echo "All deployment hardening requirements validated:"
+          echo "  ✓ Environment configuration templates"
+          echo "  ✓ Deployment documentation"
+          echo "  ✓ Production-ready Dockerfiles"
+          echo "  ✓ Startup scripts"
+          echo "  ✓ Nginx configuration"
+          echo "  ✓ Worker separation"
+          echo "  ✓ Environment validation"
+          echo ""
+          echo "Ready for production deployment!"
+          echo ""
+
