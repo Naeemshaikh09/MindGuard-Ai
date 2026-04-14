@@ -13,7 +13,9 @@ type Props = {
 
 export default function PhotoUpload({ currentPhoto, doctorName, onUploaded }: Props) {
   const [uploading, setUploading] = useState(false);
-  const [preview, setPreview] = useState(currentPhoto || "");
+  // Only use currentPhoto as initial preview if it's a valid HTTP(S) URL
+  const safeInitialPhoto = currentPhoto && (currentPhoto.startsWith("http://") || currentPhoto.startsWith("https://")) ? currentPhoto : "";
+  const [preview, setPreview] = useState(safeInitialPhoto);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,7 +56,7 @@ export default function PhotoUpload({ currentPhoto, doctorName, onUploaded }: Pr
       toast.success("Photo updated successfully!");
     } catch (err: any) {
       toast.error(err.message || "Upload failed. Please try again.");
-      setPreview(currentPhoto || "");
+      setPreview(safeInitialPhoto);
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";

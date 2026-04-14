@@ -46,7 +46,8 @@ export default function InvoicePage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = `invoice-${invoice?.invoiceId}.pdf`; a.click();
-      URL.revokeObjectURL(url);
+      // Defer revocation — immediate revoke can cancel the download on some browsers
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch {
       toast.error("PDF download failed. Please try again.");
     }

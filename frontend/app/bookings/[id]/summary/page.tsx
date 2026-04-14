@@ -12,6 +12,8 @@ import {
   Brain, Heart, Target, AlertTriangle, Clock,
   ChevronLeft, Sparkles, CheckCircle2, ArrowRight, RefreshCw, Download
 } from "lucide-react";
+import { getToken } from "@/lib/storage";
+import { toast } from "@/lib/toast";
 
 type Summary = {
   summary: string;
@@ -75,6 +77,24 @@ export default function SessionSummaryPage() {
       setError("Failed to generate summary. Please try again.");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const downloadPDF = async () => {
+    try {
+      const token = getToken();
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/sessions/${id}/report/download`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) throw new Error("Download failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `session-report-${id}.pdf`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      toast.error("PDF download failed. Please try again.");
     }
   };
 
@@ -246,12 +266,9 @@ export default function SessionSummaryPage() {
                       View Invoice
                     </Button>
                   </Link>
-                  <a href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"}/sessions/${id}/report/download`}
-                    target="_blank" rel="noopener noreferrer">
-                    <Button variant="outline" className="h-9 rounded-xl px-4 text-sm border-slate-200 gap-1.5" style={{ fontWeight: 600 }}>
-                      <Download className="h-3.5 w-3.5" /> PDF
-                    </Button>
-                  </a>
+                  <Button variant="outline" onClick={downloadPDF} className="h-9 rounded-xl px-4 text-sm border-slate-200 gap-1.5" style={{ fontWeight: 600 }}>
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </Button>
                 </div>
               </div>
             ) : null}
