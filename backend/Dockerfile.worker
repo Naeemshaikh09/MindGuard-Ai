@@ -1,32 +1,46 @@
-# Dockerfile.worker — MindGuard background job worker
-# Shares the same source as the API but runs worker/index.js instead of server.js.
-# Build: docker build -f Dockerfile.worker -t mindguard-worker .
-# Run:   docker run --env-file .env mindguard-worker
+# MindGuard Worker - Production Dockerfile
+# Multi-stage build for minimal image size and security
 
+# ─── Stage 1: Dependencies ────────────────────────────────────────────────────
 FROM node:20-alpine AS deps
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --omit=dev
 
-FROM node:20-alpine AS runner
 WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+
+# Install production dependencies only
+RUN npm ci --omit=dev --legacy-peer-deps
+
+# ─── Stage 2: Runtime ─────────────────────────────────────────────────────────
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+# Set production environment
 ENV NODE_ENV=production
 
-# Non-root user for security
+# Create non-root user for security
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 
+# Copy dependencies from deps stage
 COPY --from=deps /app/node_modules ./node_modules
+
+# Copy application code
 COPY . .
 
-# Create logs directory with correct ownership
-RUN mkdir -p logs && chown -R appuser:appgroup /app
+# Change ownership to non-root user
+RUN chown -R appgroup:appuser /app
 
+# Switch to non-root user
 USER appuser
 
-# Worker exposes a health probe port (no public API)
+# Expose worker health check port
 EXPOSE 5001
 
-HEALTHCHECK --interval=60s --timeout=10s --retries=3 --start-period=30s \
+# Health check - verifies the worker is running
+HEALTHCHECK --interval=60s --timeout=10s --retries=3 \
   CMD wget -qO- http://localhost:5001/health || exit 1
 
+# Start the worker process
 CMD ["node", "worker/index.js"]
