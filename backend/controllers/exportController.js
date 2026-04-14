@@ -9,6 +9,7 @@ const Booking = require('../models/Booking');
 const redis = require('../utils/redisClient');
 
 const EXPORT_COOLDOWN_TTL = 24 * 60 * 60; // 24 hours in seconds
+const PDF_COOLDOWN_TTL = 60 * 60; // 1 hour for PDF reports
 
 // @route GET /api/export/my-data
 // Returns all user data as JSON (DPDP Act compliance)
@@ -154,5 +155,137 @@ const exportUserData = async (req, res) => {
   }
 };
 
-module.exports = { exportUserData };
+// @route POST /api/export/pdf-report
+// Enqueue PDF report generation (async)
+const requestPDFReport = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const userIdStr = userId.toString();
+
+    // Rate limit — 1 PDF report per hour per user
+    const cooldownKey = `pdf_cooldown:${userIdStr}`;
+    const lastPDF = await redis.get(cooldownKey);
+    if (lastPDF) {
+      const ttl = await redis.ttl(cooldownKey);
+      const minutesLeft = Math.ceil(ttl / 60);
+      return res.status(429).json({ 
+        success: false, 
+        message: `PDF report generation is limited to once per hour. Try again in ${minutesLeft} minute(s).` 
+      });
+    }
+
+    // Check if Redis and BullMQ are available
+    if (!process.env.REDIS_URL) {
+      return res.status(503).json({ 
+        success: false, 
+        message: 'PDF report generation is temporarily unavailable. Please try data export instead.' 
+      });
+    }
+
+    // Enqueue PDF generation job
+    const { addPDFReportJob } = require('../queues/jobProducers');
+    const job = await addPDFReportJob(userId);
+
+    // Set cooldown
+    await redis.set(cooldownKey, '1', 'EX', PDF_COOLDOWN_TTL);
+
+    // Log to AuditLog
+    const AuditLog = require('../models/AuditLog');
+    AuditLog.create({
+      userId,
+      action: 'REQUEST_PDF_REPORT',
+      resource: 'export',
+      resourceId: job.id,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    }).catch(() => {});
+
+    logger.info(`PDF report requested by user ${userIdStr}, jobId: ${job.id}`);
+
+    return res.status(202).json({
+      success: true,
+      message: 'PDF report generation started. Check status using the jobId.',
+      data: {
+        jobId: job.id,
+        statusUrl: `/api/export/pdf-report/${job.id}`,
+        estimatedTime: '30-60 seconds',
+      },
+    });
+  } catch (error) {
+    logger.error('PDF REPORT REQUEST ERROR:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @route GET /api/export/pdf-report/:jobId
+// Check PDF report status and download when ready
+const getPDFReportStatus = async (req, res) => {
+  try {
+    const { jobId } = req.params;
+    const userId = req.user._id;
+
+    // Get queue and check job
+    const { getQueues } = require('../queues/queueConfig');
+    const { reportQueue } = getQueues();
+    const job = await reportQueue.getJob(jobId);
+
+    if (!job) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Job not found. It may have expired (jobs are kept for 24 hours).' 
+      });
+    }
+
+    // Verify ownership
+    if (job.data.userId !== userId.toString()) {
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Access denied. This report belongs to another user.' 
+      });
+    }
+
+    // Check job state
+    const state = await job.getState();
+
+    if (state === 'completed') {
+      // Check if PDF is available in Redis
+      const resultKey = `report:result:${jobId}`;
+      const pdfBase64 = await redis.get(resultKey);
+
+      if (pdfBase64) {
+        const pdfBuffer = Buffer.from(pdfBase64, 'base64');
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="mindguard-report-${Date.now()}.pdf"`);
+        return res.send(pdfBuffer);
+      } else {
+        return res.status(410).json({ 
+          success: false, 
+          message: 'Report has expired. Please request a new one.' 
+        });
+      }
+    } else if (state === 'failed') {
+      return res.status(500).json({ 
+        success: false, 
+        message: 'Report generation failed. Please try again.',
+        error: job.failedReason,
+      });
+    } else {
+      // Still processing
+      return res.status(202).json({
+        success: true,
+        data: {
+          status: state,
+          progress: job.progress || 0,
+          jobId,
+          message: 'Report is being generated. Please check again in a few seconds.',
+        },
+      });
+    }
+  } catch (error) {
+    logger.error('PDF REPORT STATUS ERROR:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+module.exports = { exportUserData, requestPDFReport, getPDFReportStatus };
 

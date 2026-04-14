@@ -61,11 +61,16 @@ function createReportWorker() {
       
       try {
         if (type === 'pdf') {
-          const { generatePDF } = require('../utils/pdfGenerator');
-          const pdfBuffer = await generatePDF(userId);
+          const { generateUserReportPDF } = require('../utils/pdfGenerator');
+          const pdfBuffer = await generateUserReportPDF(userId);
           
-          logger.info(`PDF generated successfully`, { jobId: job.id, size: pdfBuffer.length });
-          return { success: true, size: pdfBuffer.length, generatedAt: new Date() };
+          logger.info(`User report PDF generated successfully`, { jobId: job.id, size: pdfBuffer.length });
+          
+          // Store in Redis with 1-hour TTL
+          const resultKey = `report:result:${job.id}`;
+          await require('../utils/redisClient').set(resultKey, pdfBuffer.toString('base64'), 'EX', 3600);
+          
+          return { success: true, size: pdfBuffer.length, resultKey, generatedAt: new Date() };
         } else if (type === 'data_export') {
           const { exportUserData } = require('../controllers/exportController');
           const data = await exportUserData(userId);

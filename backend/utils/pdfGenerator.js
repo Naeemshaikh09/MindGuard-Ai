@@ -166,4 +166,124 @@ function generateSessionReportPDF(summary, booking) {
   });
 }
 
-module.exports = { generateInvoicePDF, generateSessionReportPDF };
+module.exports = { generateInvoicePDF, generateSessionReportPDF, generateUserReportPDF };
+
+
+// ─── Generate User Report PDF ─────────────────────────────────────────────────
+async function generateUserReportPDF(userId) {
+  const User = require('../models/User');
+  const MoodLog = require('../models/MoodLog');
+  const Assessment = require('../models/Assessment');
+  const JournalEntry = require('../models/JournalEntry');
+
+  // Fetch user data
+  const [user, moods, assessments, journals] = await Promise.all([
+    User.findById(userId).select('-password').lean(),
+    MoodLog.find({ userId }).sort('-createdAt').limit(30).lean(),
+    Assessment.find({ userId }).sort('-createdAt').limit(10).lean(),
+    JournalEntry.find({ userId }).sort('-createdAt').limit(10).lean(),
+  ]);
+
+  if (!user) {
+    throw new Error('User not found');
+  }
+
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 50, size: 'A4' });
+    const chunks = [];
+    doc.on('data', c => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    // Header
+    doc.rect(0, 0, doc.page.width, 80).fill('#6c63ff');
+    doc.fillColor('white').fontSize(22).font('Helvetica-Bold').text('MindGuard AI', 50, 25);
+    doc.fontSize(10).font('Helvetica').text('Mental Health Progress Report', 50, 52);
+    doc.text('DPDP Act 2023 Compliant', doc.page.width - 200, 52, { align: 'right' });
+
+    doc.fillColor('#1e293b').moveDown(2);
+
+    // Report title
+    doc.fontSize(18).font('Helvetica-Bold').text('Progress Report', 50, 100);
+    doc.fontSize(10).font('Helvetica').fillColor('#64748b');
+    doc.text(`Generated: ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}`, 50, 125);
+    doc.text(`User: ${user.displayName}`, 50, 140);
+
+    // Divider
+    doc.moveTo(50, 165).lineTo(doc.page.width - 50, 165).strokeColor('#e2e8f0').stroke();
+
+    // Summary section
+    doc.fillColor('#1e293b').fontSize(14).font('Helvetica-Bold').text('Summary', 50, 180);
+    doc.fontSize(10).font('Helvetica').fillColor('#475569');
+    doc.text(`Wellness Score: ${user.wellnessScore || 'N/A'}`, 50, 205);
+    doc.text(`Current Risk Level: ${user.currentRiskLevel || 'N/A'}`, 50, 220);
+    doc.text(`Streak Days: ${user.streakDays || 0}`, 50, 235);
+    doc.text(`Total Mood Logs: ${moods.length}`, 50, 250);
+    doc.text(`Total Assessments: ${assessments.length}`, 50, 265);
+    doc.text(`Total Journal Entries: ${journals.length}`, 50, 280);
+
+    // Mood trends section
+    doc.fillColor('#1e293b').fontSize(14).font('Helvetica-Bold').text('Recent Mood Trends', 50, 310);
+    
+    let yPos = 335;
+    moods.slice(0, 10).forEach((mood, index) => {
+      if (yPos > doc.page.height - 100) {
+        doc.addPage();
+        yPos = 50;
+      }
+      
+      doc.fontSize(9).font('Helvetica').fillColor('#475569');
+      const date = new Date(mood.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      doc.text(`${date}: ${mood.mood} (Score: ${mood.moodScore || 'N/A'})`, 60, yPos);
+      
+      if (mood.note) {
+        doc.fontSize(8).fillColor('#94a3b8');
+        doc.text(mood.note.substring(0, 80) + (mood.note.length > 80 ? '...' : ''), 60, yPos + 12);
+        yPos += 30;
+      } else {
+        yPos += 18;
+      }
+    });
+
+    // Assessment results section
+    if (assessments.length > 0) {
+      if (yPos > doc.page.height - 200) {
+        doc.addPage();
+        yPos = 50;
+      } else {
+        yPos += 20;
+      }
+
+      doc.fillColor('#1e293b').fontSize(14).font('Helvetica-Bold').text('Assessment Results', 50, yPos);
+      yPos += 25;
+
+      assessments.slice(0, 5).forEach((assessment) => {
+        if (yPos > doc.page.height - 100) {
+          doc.addPage();
+          yPos = 50;
+        }
+
+        doc.fontSize(10).font('Helvetica-Bold').fillColor('#475569');
+        const date = new Date(assessment.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        doc.text(`${assessment.type} - ${date}`, 60, yPos);
+        
+        doc.fontSize(9).font('Helvetica').fillColor('#64748b');
+        doc.text(`Score: ${assessment.totalScore}, Severity: ${assessment.severity}`, 60, yPos + 15);
+        doc.text(`Risk Level: ${assessment.riskLevel}`, 60, yPos + 28);
+        
+        yPos += 50;
+      });
+    }
+
+    // Footer
+    doc.fontSize(8).fillColor('#94a3b8');
+    doc.text(
+      'This report is confidential and intended for personal use only. MindGuard AI - DPDP Act 2023 Compliant',
+      50,
+      doc.page.height - 50,
+      { align: 'center', width: doc.page.width - 100 }
+    );
+
+    doc.end();
+  });
+}
