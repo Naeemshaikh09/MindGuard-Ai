@@ -83,7 +83,7 @@ export default function StudentPage() {
                   <Textarea value={message} onChange={e => setMessage(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(message); setMessage(""); } }}
                     placeholder="Tell me what's going on with your studies or life..."
-                    rows={3} className="mb-3 resize-none rounded-xl border-slate-200 bg-slate-50 text-sm focus:bg-white" />
+                    rows={3} maxLength={2000} className="mb-3 resize-none rounded-xl border-slate-200 bg-slate-50 text-sm focus:bg-white" />
                   <Button onClick={() => { handleSend(message); setMessage(""); }} disabled={loading || !message.trim()}
                     className="w-full h-9 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
                     {loading ? "Getting response..." : "Get Support"}

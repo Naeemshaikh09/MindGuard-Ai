@@ -111,7 +111,7 @@ export default function GroupsPage() {
                       <div key={m.id} className={`flex items-end gap-2 ${isMe ? "justify-end" : "justify-start"}`}>
                         {!isMe && (
                           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-sm overflow-hidden">
-                            {m.avatar && (m.avatar.startsWith("http") || m.avatar.startsWith("data:")) ? (
+                            {m.avatar && (m.avatar.startsWith("http://") || m.avatar.startsWith("https://")) ? (
                               <img src={m.avatar} alt="" className="h-full w-full object-cover" />
                             ) : (
                               m.avatar || "🦋"
@@ -136,6 +136,7 @@ export default function GroupsPage() {
                   <input value={input} onChange={e => setInput(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter") sendMessage(); }}
                     placeholder="Share something gently..."
+                    maxLength={500}
                     className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs outline-none focus:bg-white focus:border-primary transition-colors" />
                   <Button onClick={sendMessage} disabled={!input.trim()} size="icon" className="h-9 w-9 rounded-xl gradient-brand border-0 shrink-0">
                     <Send className="h-3.5 w-3.5" />

@@ -143,16 +143,16 @@ export default function ForInstitutionsPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="mb-1.5 block text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 600 }}>Your Name</label>
-                    <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="[name]" required className="h-10 rounded-xl border-slate-200 bg-slate-50 text-sm" />
+                    <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="[name]" required maxLength={100} className="h-10 rounded-xl border-slate-200 bg-slate-50 text-sm" />
                   </div>
                   <div>
                     <label className="mb-1.5 block text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 600 }}>Organization</label>
-                    <Input value={form.org} onChange={e => setForm(f => ({ ...f, org: e.target.value }))} placeholder="Company / College name" required className="h-10 rounded-xl border-slate-200 bg-slate-50 text-sm" />
+                    <Input value={form.org} onChange={e => setForm(f => ({ ...f, org: e.target.value }))} placeholder="Company / College name" required maxLength={200} className="h-10 rounded-xl border-slate-200 bg-slate-50 text-sm" />
                   </div>
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 600 }}>Work Email</label>
-                  <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="[email]" required className="h-10 rounded-xl border-slate-200 bg-slate-50 text-sm" />
+                  <Input type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="[email]" required maxLength={200} className="h-10 rounded-xl border-slate-200 bg-slate-50 text-sm" />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 600 }}>Team Size</label>
@@ -168,6 +168,7 @@ export default function ForInstitutionsPage() {
                 <div>
                   <label className="mb-1.5 block text-xs text-slate-700 uppercase tracking-wide" style={{ fontWeight: 600 }}>Message <span className="text-slate-400 normal-case">(optional)</span></label>
                   <textarea value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} rows={3}
+                    maxLength={1000}
                     placeholder="Tell us about your needs..."
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-primary resize-none" />
                 </div>

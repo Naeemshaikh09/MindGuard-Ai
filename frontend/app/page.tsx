@@ -58,7 +58,7 @@ function FeaturedTherapists() {
           {doctors.map(doc => (
             <div key={doc._id} className="rounded-2xl border border-slate-100 bg-white p-5 text-center">
               <div className="relative mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 overflow-hidden">
-                {doc.photo ? (
+                {doc.photo && (doc.photo.startsWith("http://") || doc.photo.startsWith("https://")) ? (
                   <img src={doc.photo} alt={doc.name} className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-2xl text-slate-400" style={{ fontWeight: 800 }}>{doc.name?.charAt(0)}</span>
