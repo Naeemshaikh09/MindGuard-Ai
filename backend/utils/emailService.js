@@ -5,7 +5,7 @@ const redis = require('./redisClient');
 const OTP_TTL = 600; // 10 minutes in seconds
 
 function generateOTP() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return require('crypto').randomInt(100000, 1000000).toString();
 }
 
 function isEmailConfigured() {

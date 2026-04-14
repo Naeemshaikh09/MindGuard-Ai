@@ -569,7 +569,7 @@ async function sendPhoneOTP(req, res) {
       });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = require('crypto').randomInt(100000, 1000000).toString();
 
     // Store OTP in Redis with 10-minute TTL
     await redis.set(`otp:${cleanPhone}`, otp, 'EX', 600);

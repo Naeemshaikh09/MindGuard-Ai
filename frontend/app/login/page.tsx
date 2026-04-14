@@ -58,9 +58,12 @@ function LoginForm() {
           const { token, refreshToken, user } = res.data.data;
           setToken(token); if (refreshToken) setRefreshToken(refreshToken); setStoredUser(user);
           const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
+          // Validate redirect — only allow relative paths starting with /
+          const rawRedirect = searchParams.get("redirect") || "";
+          const safeRedirect = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/dashboard";
           if (user?.role === "doctor") router.push("/doctor-dashboard");
           else if (ADMIN_ROLES.has(user?.role)) router.push("/admin");
-          else router.push(searchParams.get("redirect") || "/dashboard");
+          else router.push(safeRedirect);
         } catch (err: any) { setError(err?.response?.data?.message || "Google sign-in failed."); }
         finally { setGoogleLoading(false); }
       },
@@ -74,9 +77,12 @@ function LoginForm() {
       const res = await loginUser({ displayName: identifier, password });
       const role = res.data?.user?.role;
       const ADMIN_ROLES = new Set(['admin', 'super_admin', 'verification_admin', 'support_admin', 'moderation_admin', 'finance_admin', 'developer_ops', 'developer']);
+      // Validate redirect — only allow relative paths starting with /
+      const rawRedirect = searchParams.get("redirect") || "";
+      const safeRedirect = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/dashboard";
       if (role === "doctor") router.push("/doctor-dashboard");
       else if (ADMIN_ROLES.has(role)) router.push("/admin");
-      else router.push(searchParams.get("redirect") || "/dashboard");
+      else router.push(safeRedirect);
     } catch (err: any) { setError(err?.response?.data?.message || "Invalid credentials."); }
     finally { setLoading(false); }
   };
@@ -102,7 +108,10 @@ function LoginForm() {
       const res = await api.post("/auth/verify-otp", { phone: phone.trim(), otp: otp.trim() });
       const { token, refreshToken: rt, user } = res.data.data;
       setToken(token); if (rt) setRefreshToken(rt); setStoredUser(user);
-      router.push(res.data.data.isNew ? "/onboarding" : (searchParams.get("redirect") || "/dashboard"));
+      // Validate redirect — only allow relative paths starting with /
+      const rawRedirect = searchParams.get("redirect") || "";
+      const safeRedirect = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/dashboard";
+      router.push(res.data.data.isNew ? "/onboarding" : safeRedirect);
     } catch (err: any) { setError(err?.response?.data?.message || "Invalid OTP."); }
     finally { setLoading(false); }
   };
