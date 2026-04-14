@@ -25,14 +25,15 @@ async function welcomeEmailJob() {
 
   for (const user of newUsers) {
     try {
+      const safeName = String(user.displayName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       await transporter.sendMail({
         from: `"MindGuard AI" <${process.env.ALERT_EMAIL}>`,
         to: user.email,
-        subject: `Welcome to MindGuard AI, ${user.displayName}! 🧠`,
+        subject: `Welcome to MindGuard AI, ${safeName}! 🧠`,
         html: `
           <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
             <h2 style="color:#6366f1;">Welcome to MindGuard AI 🧠</h2>
-            <p style="color:#475569;">Hi <strong>${user.displayName}</strong>, we're so glad you're here.</p>
+            <p style="color:#475569;">Hi <strong>${safeName}</strong>, we're so glad you're here.</p>
             <p style="color:#475569;">MindGuard is your private mental wellness companion — available 24/7 in Hindi, Marathi, and English.</p>
             <div style="background:#fff;border-radius:12px;padding:20px;margin:16px 0;border:1px solid #e2e8f0;">
               <p style="margin:0 0 12px;color:#1e293b;font-weight:700;">Get started:</p>

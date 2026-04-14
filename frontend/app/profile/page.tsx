@@ -197,7 +197,21 @@ export default function ProfilePage() {
   const saveProfile = async () => {
     setSavingProfile(true);
     try {
-      await api.put("/auth/profile", { displayName: displayName.trim(), avatar, emergencyContact, phone: phone.trim() || undefined });
+      // If avatar is a local data: URI (from FileReader), upload it first to get a real URL
+      let avatarToSave = avatar;
+      if (avatar && avatar.startsWith("data:")) {
+        try {
+          const blob = await fetch(avatar).then(r => r.blob());
+          const fd = new FormData();
+          fd.append("photo", blob, "avatar.jpg");
+          const uploadRes = await api.post("/upload/profile-photo", fd, { headers: { "Content-Type": "multipart/form-data" } });
+          avatarToSave = uploadRes.data.data.url || avatar;
+        } catch {
+          // Upload failed — fall back to not saving the avatar change
+          avatarToSave = user?.avatar || "🦋";
+        }
+      }
+      await api.put("/auth/profile", { displayName: displayName.trim(), avatar: avatarToSave, emergencyContact, phone: phone.trim() || undefined });
       toast.success("Profile updated.");
       setMsg("Profile saved.");
     } catch { toast.error("Failed to save profile."); }
@@ -280,7 +294,7 @@ export default function ProfilePage() {
             {/* Header */}
             <div className="mb-6 flex items-center gap-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 overflow-hidden">
-                {avatar && (avatar.startsWith("http") || avatar.startsWith("data:")) ? (
+                {avatar && (avatar.startsWith("http://") || avatar.startsWith("https://") || avatar.startsWith("data:image/")) ? (
                   <img src={avatar} alt="avatar" className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-3xl">{avatar || "🦋"}</span>
@@ -349,7 +363,7 @@ export default function ProfilePage() {
                       {/* Current avatar preview */}
                       <div className="flex items-center gap-3 mb-4">
                         <div className="h-16 w-16 rounded-2xl overflow-hidden bg-slate-100 border-2 border-primary/20">
-                          {avatar && (avatar.startsWith("http") || avatar.startsWith("data:")) ? (
+                          {avatar && (avatar.startsWith("http://") || avatar.startsWith("https://") || avatar.startsWith("data:image/")) ? (
                             <img src={avatar} alt="avatar" className="h-full w-full object-cover" />
                           ) : (
                             <div className="h-full w-full flex items-center justify-center text-3xl">{avatar || "🦋"}</div>

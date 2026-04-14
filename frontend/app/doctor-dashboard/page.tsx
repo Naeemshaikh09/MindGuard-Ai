@@ -533,7 +533,7 @@ export default function DoctorDashboardPage() {
                         <div className="card p-4 hover:shadow-md transition-shadow cursor-pointer">
                           <div className="flex items-center gap-3">
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
-                              {doctor?.photo ? (
+                              {doctor?.photo && (doctor.photo.startsWith("http://") || doctor.photo.startsWith("https://")) ? (
                                 <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" />
                               ) : (
                                 <span className="text-lg text-slate-400" style={{ fontWeight: 800 }}>{doctor?.name?.charAt(0) || "D"}</span>

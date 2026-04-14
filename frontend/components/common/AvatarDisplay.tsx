@@ -19,7 +19,7 @@ export default function AvatarDisplay({
     lg: "h-14 w-14 text-xl",
   };
 
-  const isUrl = avatar && (avatar.startsWith("http") || avatar.startsWith("data:"));
+  const isUrl = avatar && (avatar.startsWith("http://") || avatar.startsWith("https://") || avatar.startsWith("data:image/"));
   const fallback = name?.charAt(0)?.toUpperCase() || "?";
 
   return (

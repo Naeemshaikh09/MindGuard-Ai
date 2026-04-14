@@ -42,7 +42,10 @@ async function monthlyReconciliationJob() {
       <p><strong>Doctor Payouts (80%):</strong> ₹${doctorPayouts.toLocaleString()}</p>
       <hr/>
       <h3>Pending Payouts (${pendingPayouts.length} doctors)</h3>
-      ${pendingPayouts.map(d => `<p>${d.name} — ₹${d.payoutLedger?.pendingPayout || 0}</p>`).join('')}
+      ${pendingPayouts.map(d => {
+        const safeName = String(d.name || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        return `<p>${safeName} — ₹${d.payoutLedger?.pendingPayout || 0}</p>`;
+      }).join('')}
       <p><em>Please verify against Razorpay dashboard and process pending payouts.</em></p>
     `,
   });
