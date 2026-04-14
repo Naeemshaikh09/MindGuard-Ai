@@ -244,6 +244,87 @@ const getCrisisAlerts = async (req, res) => {
   }
 };
 
+// ─── GET /api/admin/doctors/:id/documents/:docType/signed-url ────────────────
+// Generate signed URL for viewing doctor documents
+// Spec: Phase 2 - Doctor Verification Pipeline
+async function getDocumentSignedUrl(req, res) {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+  
+  try {
+    const { id, docType } = req.params;
+    
+    // Validate docType
+    const validDocTypes = ['degreeCertificate', 'registrationProof', 'governmentId', 'panCard', 'selfiePhoto'];
+    if (!validDocTypes.includes(docType)) {
+      return res.status(400).json({ 
+        success: false, 
+        message: `Invalid document type. Must be one of: ${validDocTypes.join(', ')}` 
+      });
+    }
+    
+    // Find doctor
+    const doctor = await Doctor.findById(id);
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+    
+    // Get document public_id
+    const publicId = doctor.documents[docType];
+    if (!publicId) {
+      return res.status(404).json({ 
+        success: false, 
+        message: `${docType} not found for this doctor` 
+      });
+    }
+    
+    // Generate signed URL with 15-minute expiry
+    const cloudinary = require('cloudinary').v2;
+    const expiresAt = Math.floor(Date.now() / 1000) + 900; // 15 minutes from now
+    
+    // Determine resource type based on file extension
+    const resourceType = publicId.toLowerCase().endsWith('.pdf') ? 'raw' : 'image';
+    
+    const signedUrl = cloudinary.utils.private_download_url(publicId, resourceType, {
+      expires_at: expiresAt,
+      attachment: false // View in browser, not download
+    });
+    
+    // Log document access to AuditLog
+    await AuditLog.create({
+      userId: req.user._id,
+      action: 'VIEW_DOCTOR_DOCUMENT',
+      resource: 'doctor',
+      resourceId: id,
+      metadata: { 
+        docType,
+        adminId: req.user._id,
+        adminRole: req.user.role,
+        doctorName: doctor.name,
+        doctorEmail: doctor.email
+      },
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development'
+    }).catch(() => {}); // Non-blocking
+    
+    return res.json({ 
+      success: true, 
+      data: { 
+        signedUrl, 
+        expiresIn: 900, // seconds
+        expiresAt: new Date(expiresAt * 1000).toISOString(),
+        docType,
+        doctorName: doctor.name
+      } 
+    });
+  } catch (error) {
+    const logger = require('../utils/logger');
+    logger.error('getDocumentSignedUrl error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+}
+
 module.exports = {
   getAdminStats, getUsers, deleteForumPost, getCrisisAlerts,
   getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail,
@@ -254,6 +335,8 @@ module.exports = {
   verifyUserEmail, verifyUserPhone, getUserNotes, addUserNote, updateUserFeatureFlags,
   // New verification queue export
   getVerificationQueue, bulkAssignVerification,
+  // Phase 2: Document access
+  getDocumentSignedUrl,
 };
 
 // ─── GET /api/admin/recent-activity ──────────────────────────────────────────
