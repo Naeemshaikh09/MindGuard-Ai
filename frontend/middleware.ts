@@ -48,10 +48,13 @@ export function middleware(request: NextRequest) {
 
   if (!isProtected) return NextResponse.next();
 
-  // Check for auth cookie (set by frontend on login alongside localStorage)
-  const token = request.cookies.get("mindguard_auth")?.value;
+  // Check HttpOnly JWT cookie (set by backend) first — strongest signal
+  // Fall back to presence flag cookie (set by frontend JS on login)
+  const hasToken =
+    request.cookies.get("mg_token")?.value ||
+    request.cookies.get("mindguard_auth")?.value;
 
-  if (!token) {
+  if (!hasToken) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);

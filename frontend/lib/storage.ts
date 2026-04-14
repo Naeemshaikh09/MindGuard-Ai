@@ -6,11 +6,9 @@ export const TOTP_KEY = "mindguard_totp"; // admin 2FA token (session-scoped)
 // Cookie name read by Next.js middleware for edge-level auth redirect
 const AUTH_COOKIE = "mindguard_auth";
 
-/** Set a short-lived cookie so Next.js middleware can detect auth state at the edge */
-function setAuthCookie(token: string) {
+/** Set a short-lived presence cookie so Next.js middleware can detect auth state at the edge */
+function setAuthCookie() {
   if (typeof document === "undefined") return;
-  // SameSite=Strict prevents CSRF; Secure is set in production by the browser when on HTTPS
-  // Max-Age matches the access token lifetime (15 min = 900s) — middleware only needs presence check
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   document.cookie = `${AUTH_COOKIE}=1; Path=/; Max-Age=900; SameSite=Strict${secure}`;
 }
@@ -22,8 +20,10 @@ function clearAuthCookie() {
 
 export function setToken(token: string) {
   if (typeof window !== "undefined") {
+    // Keep in localStorage as fallback for service workers (sw.js) and offline sync
+    // The actual auth uses the HttpOnly mg_token cookie set by the backend
     localStorage.setItem(TOKEN_KEY, token);
-    setAuthCookie(token);
+    setAuthCookie();
   }
 }
 

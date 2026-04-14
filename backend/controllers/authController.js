@@ -60,6 +60,9 @@ function clearAuthCookies(res) {
   res.clearCookie('mg_refresh', opts);
   res.clearCookie('mindguard_auth', { ...opts, httpOnly: false });
 }
+
+// Store SHA-256 hash of refresh token in Redis
+async function storeRefreshToken(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
   await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
 }
