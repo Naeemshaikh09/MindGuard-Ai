@@ -7,7 +7,7 @@ const Assessment = require('../models/Assessment');
 const JournalEntry = require('../models/JournalEntry');
 const ForumPost = require('../models/ForumPost');
 const { generateOTP, sendOTPEmail, isEmailConfigured } = require('../utils/emailService');
-const redis = require('../utils/redisClient');
+const redisClient = require('../utils/redisClient');
 const logger = require('../utils/logger');
 const { logAuthFailure } = require('../middleware/securityLogger');
 
@@ -81,12 +81,12 @@ function clearAuthCookies(res) {
 // Store SHA-256 hash of refresh token in Redis
 async function storeRefreshToken(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
+  await redisClient.storeRefreshToken(userId, hash, REFRESH_TTL).catch(() => {});
 }
 
 // Delete refresh token from Redis on logout
 async function deleteRefreshToken(userId) {
-  await redis.del(`rt:${userId}`).catch(() => {});
+  await redisClient.deleteRefreshToken(userId).catch(() => {});
 }
 
 const register = async (req, res) => {
@@ -427,19 +427,22 @@ const requestPasswordReset = async (req, res) => {
     const otp = generateOTP();
 
     // Store OTP in Redis keyed by userId — survives server restarts and horizontal scaling
-    await redis.set(`otp:email:${user._id}`, otp, 'EX', 600);
+    await redisClient.storeOTP(`email:${user._id}`, otp, 600);
 
     if (!isEmailConfigured()) {
       logger.debug(`DEV OTP for ${user.displayName}: ${otp}`);
       if (process.env.NODE_ENV === 'production') {
         return res.status(503).json({ success: false, message: 'Email service not configured. Contact support.' });
       }
-      return res.json({
-        success: true,
-        message: 'Email not configured — OTP shown below for development testing.',
-        devOTP: otp,
-        devNote: 'Set ALERT_EMAIL and ALERT_EMAIL_PASSWORD (Gmail App Password) in .env to send real emails.',
-      });
+      // SECURITY: devOTP only exposed in non-production environments
+      if (process.env.NODE_ENV !== 'production') {
+        return res.json({
+          success: true,
+          message: 'Email not configured — OTP shown below for development testing.',
+          devOTP: otp,
+          devNote: 'Set ALERT_EMAIL and ALERT_EMAIL_PASSWORD (Gmail App Password) in .env to send real emails.',
+        });
+      }
     }
 
     try {
@@ -449,12 +452,15 @@ const requestPasswordReset = async (req, res) => {
       if (process.env.NODE_ENV === 'production') {
         return res.status(503).json({ success: false, message: 'Email delivery failed. Please try again or contact support.' });
       }
-      return res.json({
-        success: true,
-        message: 'Email delivery failed — OTP shown below. Fix email credentials in .env to send real emails.',
-        devOTP: otp,
-        devNote: emailErr.message,
-      });
+      // SECURITY: devOTP only exposed in non-production environments
+      if (process.env.NODE_ENV !== 'production') {
+        return res.json({
+          success: true,
+          message: 'Email delivery failed — OTP shown below. Fix email credentials in .env to send real emails.',
+          devOTP: otp,
+          devNote: emailErr.message,
+        });
+      }
     }
 
     res.set('Cache-Control', 'no-store');
@@ -484,12 +490,12 @@ const verifyOTPAndReset = async (req, res) => {
     }
 
     // Validate OTP from Redis (keyed by userId — consistent with requestPasswordReset)
-    const storedOTP = await redis.get(`otp:email:${user._id}`);
+    const storedOTP = await redisClient.getOTP(`email:${user._id}`);
     if (!storedOTP || storedOTP !== otp.trim()) {
       return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
     // Single-use: delete immediately
-    await redis.del(`otp:email:${user._id}`);
+    await redisClient.deleteOTP(`email:${user._id}`);
 
     user.password = newPassword;
     user.tokenVersion = (user.tokenVersion || 0) + 1; // invalidate all existing sessions
@@ -615,20 +621,18 @@ async function sendPhoneOTP(req, res) {
 
     // Rate limit: max 3 OTP requests per phone per 15-minute window
     const rateKey = `otp_rate:${cleanPhone}`;
-    const count = await redis.incr(rateKey);
-    if (count === 1) await redis.expire(rateKey, 900); // 15 min TTL on first hit
+    const count = await redisClient.incrementRateLimit(rateKey, 900); // 15 min TTL
     if (count > 3) {
-      const ttl = await redis.ttl(rateKey);
       return res.status(429).json({
         success: false,
-        message: `Too many OTP requests. Try again in ${Math.ceil(ttl / 60)} minutes.`,
+        message: `Too many OTP requests. Try again in 15 minutes.`,
       });
     }
 
     const otp = require('crypto').randomInt(100000, 1000000).toString();
 
     // Store OTP in Redis with 10-minute TTL
-    await redis.set(`otp:${cleanPhone}`, otp, 'EX', 600);
+    await redisClient.storeOTP(cleanPhone, otp, 600);
 
     // Try Twilio SMS first
     const twilioSid = process.env.TWILIO_ACCOUNT_SID;
@@ -680,7 +684,7 @@ async function sendPhoneOTP(req, res) {
       }
     }
 
-    // Dev mode only — never expose OTP in production
+    // SECURITY: devOTP only exposed in non-production environments
     if (process.env.NODE_ENV !== 'production') {
       logger.info(`DEV PHONE OTP for ${cleanPhone}: ${otp}`);
       return res.json({ success: true, message: 'OTP sent (dev mode)', devOTP: otp });
@@ -701,12 +705,12 @@ async function verifyPhoneOTP(req, res) {
     const cleanPhone = phone.trim().replace(/\s+/g, '');
 
     // Validate OTP from Redis
-    const storedOTP = await redis.get(`otp:${cleanPhone}`);
+    const storedOTP = await redisClient.getOTP(cleanPhone);
     if (!storedOTP || storedOTP !== otp.trim()) {
       return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
     // Single-use: delete immediately after match
-    await redis.del(`otp:${cleanPhone}`);
+    await redisClient.deleteOTP(cleanPhone);
 
     // Find or create user by phone
     let user = await User.findOne({ phone: cleanPhone });
@@ -868,24 +872,23 @@ async function refreshToken(req, res) {
     if (decoded.type !== 'refresh') throw new Error('Invalid token type');
 
     // Validate hash against Redis — prevents use of stolen/logged-out tokens
-    const storedHash = await redis.get(`rt:${decoded.id}`);
-    if (storedHash) {
-      const incomingHash = crypto.createHash('sha256').update(token).digest('hex');
-      if (incomingHash !== storedHash) {
-        // Possible replay attack — log it
-        const AuditLog = require('../models/AuditLog');
-        AuditLog.create({
-          userId: decoded.id,
-          action: 'SUSPICIOUS_TOKEN_REUSE',
-          resource: 'auth',
-          metadata: { type: 'refresh_token_replay' },
-        }).catch(() => {});
-        return res.status(401).json({ success: false, message: 'Refresh token revoked. Please log in again.' });
-      }
+    const incomingHash = crypto.createHash('sha256').update(token).digest('hex');
+    const isValid = await redisClient.verifyRefreshToken(decoded.id, incomingHash);
+    
+    if (!isValid) {
+      // Possible replay attack — log it
+      const AuditLog = require('../models/AuditLog');
+      AuditLog.create({
+        userId: decoded.id,
+        action: 'SUSPICIOUS_TOKEN_REUSE',
+        resource: 'auth',
+        metadata: { type: 'refresh_token_replay' },
+      }).catch(() => {});
+      return res.status(401).json({ success: false, message: 'Refresh token revoked. Please log in again.' });
     }
 
     // Token rotation: delete old hash, issue new tokens
-    await redis.del(`rt:${decoded.id}`);
+    await redisClient.deleteRefreshToken(decoded.id);
 
     const user = await User.findById(decoded.id).select('tokenVersion');
     const newAccessToken = generateToken(decoded.id, user?.tokenVersion || 0);
@@ -911,13 +914,16 @@ async function requestEmailVerification(req, res) {
     const otp = generateOTP();
 
     // Store OTP in Redis keyed by userId — consistent with password reset flow
-    await redis.set(`otp:email_verify:${req.user._id}`, otp, 'EX', 600);
+    await redisClient.storeOTP(`email_verify:${req.user._id}`, otp, 600);
 
     if (!isEmailConfigured()) {
       if (process.env.NODE_ENV === 'production') {
         return res.status(503).json({ success: false, message: 'Email service not configured. Contact support.' });
       }
-      return res.json({ success: true, message: 'Email not configured — OTP shown for dev.', devOTP: otp });
+      // SECURITY: devOTP only exposed in non-production environments
+      if (process.env.NODE_ENV !== 'production') {
+        return res.json({ success: true, message: 'Email not configured — OTP shown for dev.', devOTP: otp });
+      }
     }
 
     await sendOTPEmail(email, req.user.displayName, otp);
@@ -934,11 +940,11 @@ async function verifyEmail(req, res) {
     if (!email || !otp) return res.status(400).json({ success: false, message: 'Email and OTP required' });
 
     // Validate OTP from Redis — consistent with requestEmailVerification
-    const storedOTP = await redis.get(`otp:email_verify:${req.user._id}`);
+    const storedOTP = await redisClient.getOTP(`email_verify:${req.user._id}`);
     if (!storedOTP || storedOTP !== otp.trim()) {
       return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
     }
-    await redis.del(`otp:email_verify:${req.user._id}`);
+    await redisClient.deleteOTP(`email_verify:${req.user._id}`);
 
     await User.findByIdAndUpdate(req.user._id, { email: email.trim().toLowerCase(), emailVerified: true });
     return res.json({ success: true, message: 'Email verified successfully!' });

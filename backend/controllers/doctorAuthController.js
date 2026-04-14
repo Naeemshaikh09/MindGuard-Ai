@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const Doctor = require('../models/Doctor');
 const User = require('../models/User');
-const redis = require('../utils/redisClient');
+const redisClient = require('../utils/redisClient');
 const logger = require('../utils/logger');
 
 const LOCKOUT_MAX = 5;
@@ -17,7 +17,7 @@ const generateRefreshToken = (id) =>
 
 async function storeRefreshToken(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
+  await redisClient.storeRefreshToken(userId, hash, REFRESH_TTL).catch(() => {});
 }
 
 // Set HttpOnly cookies for doctor auth — mirrors authController.setAuthCookies
@@ -93,28 +93,19 @@ const doctorLogin = async (req, res) => {
 
     // Check lockout
     const lockKey = `doctor_lockout:${emailKey}`;
-    const attempts = parseInt(await redis.get(lockKey) || '0', 10);
+    const attempts = await redisClient.getRateLimitCount(lockKey);
     if (attempts >= LOCKOUT_MAX) {
-      const ttl = await redis.ttl(lockKey);
       return res.status(429).json({
         success: false,
-        message: `Account locked due to too many failed attempts. Try again in ${Math.ceil(ttl / 60)} minutes.`,
+        message: `Account locked due to too many failed attempts. Try again in 30 minutes.`,
       });
     }
 
     // Find doctor by email
     const doctor = await Doctor.findOne({ email: emailKey });
     if (!doctor) {
-      // Atomic increment with expiry — avoids race condition between incr and expire
-      const pipeline = redis.pipeline ? redis.pipeline() : null;
-      if (pipeline) {
-        pipeline.incr(lockKey);
-        pipeline.expire(lockKey, LOCKOUT_TTL);
-        await pipeline.exec().catch(() => {});
-      } else {
-        await redis.incr(lockKey).catch(() => {});
-        await redis.expire(lockKey, LOCKOUT_TTL).catch(() => {});
-      }
+      // Increment lockout counter
+      await redisClient.incrementRateLimit(lockKey, LOCKOUT_TTL);
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
@@ -131,16 +122,8 @@ const doctorLogin = async (req, res) => {
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
-      // Atomic increment with expiry
-      const pipeline = redis.pipeline ? redis.pipeline() : null;
-      let newAttempts;
-      if (pipeline) {
-        const results = await pipeline.incr(lockKey).expire(lockKey, LOCKOUT_TTL).exec().catch(() => [[null, 1]]);
-        newAttempts = results?.[0]?.[1] ?? 1;
-      } else {
-        newAttempts = await redis.incr(lockKey).catch(() => 1);
-        await redis.expire(lockKey, LOCKOUT_TTL).catch(() => {});
-      }
+      // Increment lockout counter
+      const newAttempts = await redisClient.incrementRateLimit(lockKey, LOCKOUT_TTL);
       const remaining = LOCKOUT_MAX - newAttempts;
       if (remaining <= 0) {
         logger.warn(`Doctor account locked: ${emailKey}`);
@@ -149,8 +132,8 @@ const doctorLogin = async (req, res) => {
       return res.status(401).json({ success: false, message: `Invalid email or password. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.` });
     }
 
-    // Successful login — clear lockout counter
-    await redis.del(lockKey).catch(() => {});
+    // Successful login — clear lockout counter (delete the key)
+    await redisClient.getRedisClient()?.del(lockKey).catch(() => {});
 
     const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
