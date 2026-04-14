@@ -368,11 +368,12 @@ async function razorpayBookingWebhook(req, res) {
                 if (isEmailConfigured()) {
                   const nodemailer = require('nodemailer');
                   const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+                  const safeName = String(user.displayName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
                   await transporter.sendMail({
                     from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
                     to: user.email,
                     subject: 'Refund Processed — MindGuard Care',
-                    html: `<p>Hi ${user.displayName},</p><p>Your refund of <strong>₹${booking.amount}</strong> has been processed. It will reflect in your account within 5-7 business days.</p><p>MindGuard Care Team</p>`,
+                    html: `<p>Hi ${safeName},</p><p>Your refund of <strong>₹${booking.amount}</strong> has been processed. It will reflect in your account within 5-7 business days.</p><p>MindGuard Care Team</p>`,
                   });
                 }
               }

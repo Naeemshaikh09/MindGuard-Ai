@@ -283,11 +283,12 @@ const cancelBooking = async (req, res) => {
           try {
             const nodemailer = require('nodemailer');
             const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD } });
+            const safeName = String(req.user.displayName || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             await transporter.sendMail({
               from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
               to: req.user.email,
               subject: 'Session Cancellation Confirmed',
-              html: `<p>Hi ${req.user.displayName},</p><p>Your session on <strong>${booking.date} at ${booking.time}</strong> has been cancelled.</p>${refundEligible ? '<p>Your refund will be processed within 5-7 business days.</p>' : ''}<p>MindGuard Care Team</p>`,
+              html: `<p>Hi ${safeName},</p><p>Your session on <strong>${booking.date} at ${booking.time}</strong> has been cancelled.</p>${refundEligible ? '<p>Your refund will be processed within 5-7 business days.</p>' : ''}<p>MindGuard Care Team</p>`,
             });
           } catch { /* non-blocking */ }
         });

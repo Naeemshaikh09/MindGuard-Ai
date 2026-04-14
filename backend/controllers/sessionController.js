@@ -294,6 +294,15 @@ async function generateAISummary(booking, additionalNotes = '') {
     if (existing?.transcript) transcript = existing.transcript;
   } catch { /* non-blocking */ }
 
+  // Sanitize user-controlled fields before inserting into AI prompt
+  // Prevents prompt injection via booking reason or doctor notes
+  function sanitizeForPrompt(str) {
+    return String(str || '').replace(/[<>]/g, '').slice(0, 500);
+  }
+  const safeReason = sanitizeForPrompt(booking.reason);
+  const safeNotes = sanitizeForPrompt(additionalNotes);
+  const safeTranscript = transcript ? transcript.slice(0, 3000).replace(/[<>]/g, '') : '';
+
   const prompt = `You are an AI clinical assistant for MindGuard Care, a mental health platform.
 
 Generate a structured post-session summary for a therapy session.
@@ -304,9 +313,9 @@ Session Details:
 - Date: ${booking.date} at ${booking.time}
 - Duration: ${booking.duration} minutes
 - Mode: ${booking.mode}
-- Reason given: ${booking.reason || 'Not specified'}
-- Additional notes: ${additionalNotes || 'None'}
-${transcript ? `- Session transcript:\n${transcript.slice(0, 3000)}` : ''}
+- Reason given: ${safeReason}
+- Additional notes: ${safeNotes || 'None'}
+${safeTranscript ? `- Session transcript:\n${safeTranscript}` : ''}
 
 Generate a JSON response with this exact structure:
 {
@@ -326,7 +335,7 @@ Rules:
 - Keep recommendations practical and actionable
 - riskLevel must be: low, moderate, high, or critical
 - overallSentiment must be: positive, negative, neutral, or mixed
-${transcript ? '- Use the transcript to generate a more accurate, specific summary' : ''}
+${safeTranscript ? '- Use the transcript to generate a more accurate, specific summary' : ''}
 - Return ONLY valid JSON, no markdown`;
 
   let summaryData = {

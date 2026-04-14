@@ -72,6 +72,13 @@ async function sendWeeklyReportEmail(toEmail, report) {
     ? `${'█'.repeat(Math.round(report.stats.avgMood))}${'░'.repeat(10 - Math.round(report.stats.avgMood))} ${report.stats.avgMood}/10`
     : 'No mood logs this week';
 
+  // Escape user-controlled fields before inserting into HTML
+  function esc(str) {
+    return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  const safeName = esc(report.user);
+  const safeAiSummary = esc(report.aiSummary);
+
   await transporter.sendMail({
     from: `"MindGuard AI" <${process.env.ALERT_EMAIL}>`,
     to: toEmail,
@@ -79,7 +86,7 @@ async function sendWeeklyReportEmail(toEmail, report) {
     html: `
       <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f8fafc;border-radius:16px;">
         <h2 style="color:#6366f1;">MindGuard AI 🧠 — Weekly Report</h2>
-        <p style="color:#475569;">Hi <strong>${report.user}</strong>, here's your week in review:</p>
+        <p style="color:#475569;">Hi <strong>${safeName}</strong>, here's your week in review:</p>
         
         <div style="background:#fff;border-radius:12px;padding:20px;margin:16px 0;border:1px solid #e2e8f0;">
           <p style="margin:0 0 8px;color:#64748b;font-size:13px;font-weight:bold;text-transform:uppercase;">Average Mood</p>
@@ -104,7 +111,7 @@ async function sendWeeklyReportEmail(toEmail, report) {
         </div>
 
         <div style="background:#eef2ff;border-radius:12px;padding:20px;margin:16px 0;">
-          <p style="margin:0;color:#4338ca;font-size:14px;line-height:1.6;">${report.aiSummary}</p>
+          <p style="margin:0;color:#4338ca;font-size:14px;line-height:1.6;">${safeAiSummary}</p>
         </div>
 
         <p style="color:#94a3b8;font-size:12px;text-align:center;margin-top:24px;">

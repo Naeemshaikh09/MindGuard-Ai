@@ -346,11 +346,12 @@ async function requestPayout(req, res) {
       const maskedAccount = decryptedAccount.length >= 4
         ? `****${decryptedAccount.slice(-4)}`
         : '****';
+      const safeDoctorName = String(doctor.name || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       await transporter.sendMail({
         from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
         to: process.env.ALERT_EMAIL,
-        subject: `Payout Request — Dr. ${doctor.name}`,
-        html: `<p>Dr. ${doctor.name} has requested a payout of <strong>₹${net}</strong> for ${monthStr}.</p><p>Account ending: ${maskedAccount} | UPI: ${doctor.bankDetails?.upiId || 'N/A'}</p>`,
+        subject: `Payout Request — Dr. ${safeDoctorName}`,
+        html: `<p>Dr. ${safeDoctorName} has requested a payout of <strong>₹${net}</strong> for ${monthStr}.</p><p>Account ending: ${maskedAccount} | UPI: ${doctor.bankDetails?.upiId || 'N/A'}</p>`,
       }).catch(() => {});
     }
 
