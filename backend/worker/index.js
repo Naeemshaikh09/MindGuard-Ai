@@ -1,101 +1,93 @@
-// worker/index.js — standalone worker process entry point
-// Run independently: node worker/index.js
-// Or via npm: npm run worker
-// Set WORKER_ENABLED=false to disable all background jobs (e.g. staging env)
+/**
+ * MindGuard Worker Process
+ * 
+ * Handles all background jobs (cron jobs, scheduled tasks) separately from the API server.
+ * This prevents cron-induced API latency and duplicate execution under horizontal scaling.
+ * 
+ * Part of: Deployment Hardening (deployment-infrastructure-blueprint.md Section 3)
+ * 
+ * Jobs handled:
+ * - Weekly reports (heavy I/O - loops 200+ users)
+ * - Welcome emails (Nodemailer calls in loop)
+ * - Monthly reconciliation (aggregation + email)
+ * - Forum AI screening (Gemini API calls every 5 min)
+ * - Relapse detection (MongoDB aggregation pipeline)
+ * - Database backups (file I/O + DB dump)
+ * - Session reminders
+ * - Subscription expiry checks
+ * - Follow-up reminders
+ * - AI check-ins
+ * - Data retention cleanup
+ */
 
-require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+require('dotenv').config();
 
-// Validate environment before anything else
 const { validateEnv } = require('../utils/validateEnv');
-validateEnv();
+const { connectDB, disconnectDB } = require('../config/db');
+const { startAllCronJobs } = require('../utils/cronJobs');
+const { ensureIndexes } = require('../utils/ensureIndexes');
+const logger = require('../utils/logger');
 
-const logger = require('./logger');
+// Validate environment before starting
+try {
+  validateEnv();
+} catch (err) {
+  logger.error('Environment validation failed:', err.message);
+  process.exit(1);
+}
 
+// Check if worker is enabled
 if (process.env.WORKER_ENABLED === 'false') {
-  logger.warn('Worker disabled via WORKER_ENABLED=false. Exiting.');
+  logger.info('Worker is disabled (WORKER_ENABLED=false), exiting');
   process.exit(0);
 }
 
-const { connectDB, disconnectDB } = require('../config/db');
-const { ensureIndexes } = require('../utils/ensureIndexes');
-const { startScheduler } = require('./scheduler');
-const { startEmailWorker } = require('./queues/emailProcessor');
-const { startReportWorker } = require('./queues/reportProcessor');
+/**
+ * Initialize worker heartbeat
+ * Writes a Redis key every 5 minutes to indicate the worker is alive
+ */
+async function initHeartbeat() {
+  if (!process.env.REDIS_URL) {
+    logger.warn('Redis not configured - worker heartbeat disabled');
+    return;
+  }
 
-// Global worker heartbeat — written every 5 minutes so monitors can detect a dead worker
-const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000;
-let heartbeatTimer = null;
-
-async function writeWorkerHeartbeat() {
   try {
     const redis = require('../utils/redisClient');
-    await redis.set('worker:heartbeat', new Date().toISOString(), 'EX', 15 * 60); // 15-min TTL
-  } catch { /* Redis unavailable — heartbeat is best-effort */ }
+    
+    // Initial heartbeat
+    await redis.set('worker:heartbeat', Date.now(), 'EX', 600); // 10 min TTL
+    logger.info('Worker heartbeat initialized');
+
+    // Update heartbeat every 5 minutes
+    setInterval(async () => {
+      try {
+        await redis.set('worker:heartbeat', Date.now(), 'EX', 600);
+        logger.debug('Worker heartbeat updated');
+      } catch (err) {
+        logger.error('Failed to update worker heartbeat:', err.message);
+      }
+    }, 5 * 60 * 1000);
+  } catch (err) {
+    logger.error('Failed to initialize worker heartbeat:', err.message);
+  }
 }
 
-async function startWorker() {
-  logger.info('MindGuard Worker starting...');
-
-  try {
-    await connectDB();
-    logger.info('Worker DB connected');
-  } catch (err) {
-    logger.error('Worker DB connection failed: ' + err.message);
-    process.exit(1);
-  }
-
-  // Sync indexes (non-blocking, best-effort)
-  setImmediate(() => ensureIndexes().catch(err =>
-    logger.warn('Worker index sync failed: ' + err.message)
-  ));
-
-  startScheduler();
-
-  // Start BullMQ queue workers (gracefully skipped if Redis not configured)
-  let bullConnection = null;
-  if (process.env.REDIS_URL) {
-    try {
-      const { Redis } = require('ioredis');
-      bullConnection = new Redis(process.env.REDIS_URL, {
-        maxRetriesPerRequest: null,
-        enableReadyCheck: false,
-      });
-      startEmailWorker(bullConnection);
-      startReportWorker(bullConnection);
-    } catch (err) {
-      logger.warn('BullMQ workers not started: ' + err.message);
-    }
-  } else {
-    logger.warn('REDIS_URL not set — BullMQ workers disabled. PDF generation will run synchronously in API process.');
-  }
-
-  // Write initial heartbeat immediately, then every 5 minutes
-  await writeWorkerHeartbeat();
-  heartbeatTimer = setInterval(writeWorkerHeartbeat, HEARTBEAT_INTERVAL_MS);
-  heartbeatTimer.unref(); // don't prevent process exit
-
-  // Minimal health HTTP server for deployment readiness probes
-  const WORKER_HEALTH_PORT = process.env.WORKER_HEALTH_PORT || 5001;
+/**
+ * Health check HTTP server for worker
+ * Used by load balancers and deployment platforms to verify worker is running
+ */
+function startHealthServer() {
   const http = require('http');
-  const mongoose = require('mongoose');
-  http.createServer(async (req, res) => {
-    if (req.url === '/health') {
-      const dbReady = mongoose.connection.readyState === 1;
+  const port = process.env.WORKER_HEALTH_PORT || 5001;
 
-      // Check worker heartbeat freshness
-      let heartbeatAge = null;
-      try {
-        const redis = require('../utils/redisClient');
-        const hb = await redis.get('worker:heartbeat');
-        if (hb) heartbeatAge = Math.floor((Date.now() - new Date(hb).getTime()) / 1000);
-      } catch { /* ignore */ }
-
-      res.writeHead(dbReady ? 200 : 503, { 'Content-Type': 'application/json' });
+  const server = http.createServer((req, res) => {
+    if (req.url === '/health' || req.url === '/') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
-        status: dbReady ? 'ok' : 'degraded',
+        status: 'ok',
         service: 'mindguard-worker',
-        db: dbReady ? 'connected' : 'disconnected',
-        heartbeatAgeSeconds: heartbeatAge,
+        env: process.env.NODE_ENV || 'development',
         uptime: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
       }));
@@ -103,53 +95,82 @@ async function startWorker() {
       res.writeHead(404);
       res.end();
     }
-  }).listen(WORKER_HEALTH_PORT, () => {
-    logger.info(`Worker health endpoint listening on port ${WORKER_HEALTH_PORT}`);
   });
 
-  logger.info('MindGuard Worker started successfully');
+  server.listen(port, () => {
+    logger.info(`Worker health server listening on port ${port}`);
+  });
+
+  return server;
 }
 
-async function shutdown(signal) {
-  logger.info(`Worker received ${signal}, shutting down gracefully...`);
-  if (heartbeatTimer) clearInterval(heartbeatTimer);
-
-  // Drain BullMQ queues — wait for in-flight jobs to complete (max 10s)
+/**
+ * Main worker initialization
+ */
+async function startWorker() {
   try {
-    const { getEmailQueue, getReportQueue } = require('./queues/index');
-    const emailQ = getEmailQueue();
-    const reportQ = getReportQueue();
-    const drainPromises = [];
-    if (emailQ) drainPromises.push(emailQ.close());
-    if (reportQ) drainPromises.push(reportQ.close());
-    if (drainPromises.length) {
-      await Promise.race([
-        Promise.all(drainPromises),
-        new Promise(r => setTimeout(r, 10000)), // 10s max drain
-      ]);
-      logger.info('BullMQ queues drained');
-    }
-  } catch (err) {
-    logger.warn('Queue drain error: ' + err.message);
-  }
+    logger.info('Starting MindGuard Worker...');
+    logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
 
-  await disconnectDB();
-  process.exit(0);
+    // Connect to database
+    await connectDB();
+    logger.info('Database connected');
+
+    // Ensure indexes (non-blocking)
+    setImmediate(() => {
+      ensureIndexes()
+        .then(() => logger.info('Database indexes verified'))
+        .catch(err => logger.error('Index verification failed:', err.message));
+    });
+
+    // Initialize heartbeat
+    await initHeartbeat();
+
+    // Start all cron jobs
+    startAllCronJobs();
+    logger.info('All cron jobs started');
+
+    // Start health check server
+    const healthServer = startHealthServer();
+
+    logger.info('✓ MindGuard Worker started successfully');
+
+    // Graceful shutdown handlers
+    const shutdown = async (signal) => {
+      logger.info(`Received ${signal}, shutting down worker...`);
+      
+      // Close health server
+      healthServer.close();
+      
+      // Disconnect from database
+      await disconnectDB();
+      
+      logger.info('Worker shutdown complete');
+      process.exit(0);
+    };
+
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+    // Error handlers
+    process.on('unhandledRejection', (reason) => {
+      logger.error('Unhandled rejection in worker:', reason?.message || reason);
+      if (process.env.NODE_ENV === 'production') {
+        // In production, exit so the process manager restarts cleanly
+        process.exit(1);
+      }
+    });
+
+    process.on('uncaughtException', (err) => {
+      logger.error('Uncaught exception in worker:', err.message);
+      process.exit(1);
+    });
+
+  } catch (err) {
+    logger.error('Failed to start worker:', err.message);
+    process.exit(1);
+  }
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-
-// Catch unhandled rejections — log but do not crash (a single bad job should not kill all jobs)
-process.on('unhandledRejection', (reason) => {
-  logger.error('Worker unhandledRejection: ' + (reason?.message || reason));
-});
-
-// uncaughtException in the worker is fatal — log and exit so PM2/Docker restarts cleanly
-// (unlike API server, worker has no in-flight HTTP requests to drain)
-process.on('uncaughtException', (err) => {
-  logger.error('Worker uncaughtException (fatal): ' + err.message);
-  process.exit(1);
-});
-
+// Start the worker
 startWorker();
