@@ -120,7 +120,19 @@ const updateCoupon = async (req, res) => {
     if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
       return res.status(400).json({ success: false, message: 'Invalid coupon ID' });
     }
-    const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after' });
+    // Allowlist updatable fields — prevent mass assignment
+    const { code, discountType, discountValue, maxUses, expiresAt, description, minAmount, applicableTo, isActive } = req.body;
+    const update = {};
+    if (code !== undefined) update.code = String(code).toUpperCase().trim();
+    if (discountType !== undefined) update.discountType = discountType;
+    if (discountValue !== undefined) update.discountValue = Number(discountValue);
+    if (maxUses !== undefined) update.maxUses = Number(maxUses);
+    if (expiresAt !== undefined) update.expiresAt = expiresAt;
+    if (description !== undefined) update.description = description;
+    if (minAmount !== undefined) update.minAmount = Number(minAmount);
+    if (applicableTo !== undefined) update.applicableTo = applicableTo;
+    if (isActive !== undefined) update.isActive = Boolean(isActive);
+    const coupon = await Coupon.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' });
     if (!coupon) return res.status(404).json({ success: false, message: 'Coupon not found' });
     return res.json({ success: true, data: { coupon } });
   } catch (err) {

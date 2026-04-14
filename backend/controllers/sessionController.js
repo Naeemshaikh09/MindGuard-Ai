@@ -463,7 +463,8 @@ const downloadSessionReport = async (req, res) => {
     const pdfBuffer = await generateSessionReportPDF(fullSummary, booking);
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="session-report-${bookingId}.pdf"`);
+    const safeBookingId = (bookingId || 'report').replace(/[^a-zA-Z0-9_-]/g, '');
+    res.setHeader('Content-Disposition', `attachment; filename="session-report-${safeBookingId}.pdf"`);
     return res.send(pdfBuffer);
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });

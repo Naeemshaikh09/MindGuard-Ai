@@ -456,7 +456,8 @@ const downloadInvoicePDF = async (req, res) => {
     const { generateInvoicePDF } = require('../utils/pdfGenerator');
     const pdfBuffer = await generateInvoicePDF(invoice);
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="invoice-${booking.invoiceId}.pdf"`);
+    const safeInvoiceId = (booking.invoiceId || 'invoice').replace(/[^a-zA-Z0-9_-]/g, '');
+    res.setHeader('Content-Disposition', `attachment; filename="invoice-${safeInvoiceId}.pdf"`);
     return res.send(pdfBuffer);
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -474,7 +475,8 @@ const getReportStatus = async (req, res) => {
     const buffer = await getReportResult(jobId);
     if (buffer) {
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="report-${jobId}.pdf"`);
+      const safeJobId = (jobId || 'report').replace(/[^a-zA-Z0-9_-]/g, '');
+      res.setHeader('Content-Disposition', `attachment; filename="report-${safeJobId}.pdf"`);
       return res.send(buffer);
     }
 
