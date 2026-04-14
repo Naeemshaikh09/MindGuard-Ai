@@ -206,6 +206,7 @@ export default function ProgramDayPage() {
                       Reflection notes <span className="text-slate-400 normal-case">(optional)</span>
                     </label>
                     <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3}
+                      maxLength={1000}
                       placeholder="How did today go? What did you notice?"
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-primary resize-none" />
                   </div>
