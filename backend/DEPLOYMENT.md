@@ -1,557 +1,341 @@
-# MindGuard Backend - Deployment Guide
+# MindGuard AI - Production Deployment Guide
 
-This document covers production deployment, environment configuration, and operational procedures for the MindGuard backend.
+This guide walks you through deploying MindGuard AI to production.
 
-## Table of Contents
+## Prerequisites
 
-- [Architecture Overview](#architecture-overview)
-- [Environment Configuration](#environment-configuration)
-- [Deployment Options](#deployment-options)
-- [Health Checks](#health-checks)
-- [Worker Process](#worker-process)
-- [Production Checklist](#production-checklist)
-- [Monitoring](#monitoring)
-- [Troubleshooting](#troubleshooting)
+- [ ] Domain registered (`mindguard.care`)
+- [ ] MongoDB Atlas account (M10+ cluster recommended)
+- [ ] Redis instance (Upstash/Redis Cloud/self-hosted)
+- [ ] Cloudinary account for file storage
+- [ ] Razorpay account (KYC completed)
+- [ ] Twilio account for WhatsApp/SMS
+- [ ] Daily.co account for video calls
+- [ ] Gemini API key from Google AI Studio
 
-## Architecture Overview
+## Quick Start (Railway/Render)
 
-The MindGuard backend consists of two separate processes:
-
-### 1. API Server (`server.js`)
-- Handles all HTTP API requests
-- WebSocket connections (Socket.io)
-- Real-time messaging
-- **Does NOT run cron jobs** (moved to worker)
-
-### 2. Worker Process (`worker/index.js`)
-- Runs all background cron jobs
-- Scheduled tasks (reports, emails, cleanup)
-- Database backups
-- **Does NOT handle HTTP requests** (except health check)
-
-**Why separate?** This architecture prevents:
-- Cron jobs blocking API requests
-- Duplicate job execution under horizontal scaling
-- Worker crashes affecting API availability
-
-## Environment Configuration
-
-### Required Variables (All Environments)
+### 1. Backend API Deployment
 
 ```bash
-# Database
-MONGODB_URI=mongodb+srv://...
+# 1. Fork/clone the repository
+git clone https://github.com/yourusername/mindguard-ai
+cd mindguard-ai/backend
 
-# Authentication
-JWT_SECRET=<64-char-hex-string>
-JWT_REFRESH_SECRET=<64-char-hex-string>
+# 2. Create production environment
+cp .env.production.template .env
+# Fill in all the values in .env
 
-# AI
-GEMINI_API_KEY=<your-gemini-key>
+# 3. Deploy to Railway
+railway login
+railway new mindguard-api
+railway add
+railway up
+
+# Or deploy to Render
+# Connect your GitHub repo to Render dashboard
+# Set environment variables in Render dashboard
 ```
 
-### Required Variables (Production Only)
+### 2. Worker Process Deployment
 
 ```bash
-# Server
-NODE_ENV=production
-FRONTEND_URL=https://app.mindguard.care
-PORT=5000
-
-# Worker
-WORKER_ENABLED=true
-WORKER_HEALTH_PORT=5001
-
-# Payments
-RAZORPAY_KEY_ID=rzp_live_...
-RAZORPAY_KEY_SECRET=<secret>
-RAZORPAY_WEBHOOK_SECRET=<webhook-secret>
-
-# Storage
-CLOUDINARY_CLOUD_NAME=<name>
-CLOUDINARY_API_KEY=<key>
-CLOUDINARY_API_SECRET=<secret>
-
-# Security
-ENCRYPTION_KEY=<64-char-hex-string>
-
-# Communications
-TWILIO_ACCOUNT_SID=<sid>
-TWILIO_AUTH_TOKEN=<token>
-TWILIO_PHONE_NUMBER=<number>
-
-# Video
-DAILY_API_KEY=<key>
-NEXT_PUBLIC_DAILY_DOMAIN=<domain>
+# Deploy worker as separate service
+railway new mindguard-worker
+# Set same environment variables + WORKER_ENABLED=true
+# Set start command: node worker/index.js
+railway up
 ```
 
-### Recommended Variables
+### 3. Frontend Deployment (Vercel)
 
 ```bash
-# Redis (required for multi-instance deployment)
-REDIS_URL=redis://...
+cd ../frontend
 
-# Email
-ALERT_EMAIL=alerts@mindguard.care
-ALERT_EMAIL_PASSWORD=<app-password>
-
-# OAuth
-GOOGLE_CLIENT_ID=<client-id>
+# Deploy to Vercel
+vercel --prod
+# Set environment variables in Vercel dashboard:
+# NEXT_PUBLIC_API_URL=https://your-api-domain.railway.app/api
+# NEXT_PUBLIC_SOCKET_URL=https://your-api-domain.railway.app
+# NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_live_...
 ```
 
-### Generating Secrets
+## Docker Deployment
+
+### 1. Build and Push Images
 
 ```bash
-# JWT secrets (64 bytes = 128 hex chars)
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+# Build backend image
+docker build -t mindguard-api:latest ./backend
 
-# Encryption key (32 bytes = 64 hex chars for AES-256)
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# Build worker image  
+docker build -f ./backend/Dockerfile.worker -t mindguard-worker:latest ./backend
+
+# Build frontend image
+docker build -t mindguard-frontend:latest ./frontend
+
+# Push to registry (Docker Hub/GHCR)
+docker push yourusername/mindguard-api:latest
+docker push yourusername/mindguard-worker:latest
+docker push yourusername/mindguard-frontend:latest
 ```
 
-## Deployment Options
-
-### Option 1: Railway / Render (Recommended for MVP)
-
-**API Server:**
-```bash
-# Build Command: npm install
-# Start Command: npm start
-# Environment: Add all variables via platform UI
-```
-
-**Worker Process:**
-```bash
-# Build Command: npm install
-# Start Command: npm run worker
-# Environment: Same as API server
-```
-
-**Advantages:**
-- Zero-config deployment
-- Automatic HTTPS
-- Built-in monitoring
-- Easy rollback
-
-### Option 2: Docker (Self-Hosted)
-
-See `Dockerfile` and `docker-compose.yml` in the project root.
+### 2. Deploy with Docker Compose
 
 ```bash
-# Build images
-docker-compose build
+# Copy production compose file
+cp docker-compose.prod.yml docker-compose.yml
 
-# Start all services
+# Set environment variables
+export MONGODB_URI="mongodb+srv://..."
+export REDIS_URL="redis://..."
+# ... set all other variables
+
+# Deploy
 docker-compose up -d
-
-# View logs
-docker-compose logs -f backend
-docker-compose logs -f worker
 ```
 
-### Option 3: VPS (DigitalOcean, AWS EC2)
+## Environment Setup
 
+### 1. MongoDB Atlas
+
+1. Create M10+ cluster in Mumbai (ap-south-1)
+2. Create database user with strong password
+3. Configure IP allowlist (backend server IPs only)
+4. Enable Continuous Cloud Backup
+5. Set up Atlas alerts for connection/disk usage
+
+### 2. Redis Setup
+
+**Option A: Upstash (Recommended for startups)**
 ```bash
-# Install Node.js 20+
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-# Install PM2
-sudo npm install -g pm2
-
-# Clone and install
-git clone <repo>
-cd backend
-npm install --production
-
-# Start API server
-pm2 start server.js --name mindguard-api
-
-# Start worker
-pm2 start worker/index.js --name mindguard-worker
-
-# Save PM2 config
-pm2 save
-pm2 startup
+# Sign up at upstash.com
+# Create Redis database
+# Copy REDIS_URL to environment
 ```
 
-## Health Checks
+**Option B: Redis Cloud**
+```bash
+# Sign up at redis.com
+# Create subscription
+# Copy connection string to REDIS_URL
+```
 
-### API Server Health Endpoints
+### 3. Domain & SSL
 
-#### `/api/health` - Liveness Probe
-Returns 200 as long as the process is alive.
+1. Point DNS to your deployment:
+   ```
+   api.mindguard.care → Railway/Render app URL
+   app.mindguard.care → Vercel deployment
+   ```
+
+2. Enable Cloudflare proxy (orange cloud)
+3. Set SSL mode to "Full (Strict)"
+4. Enable "Always Use HTTPS"
+
+## Production Validation
+
+### 1. Run Health Checks
 
 ```bash
+# API health
 curl https://api.mindguard.care/api/health
+
+# Worker health  
+curl https://api.mindguard.care:5001/health
+
+# Frontend
+curl https://app.mindguard.care
 ```
 
-Response:
-```json
-{
-  "status": "ok",
-  "service": "mindguard-api",
-  "env": "production",
-  "db": "connected",
-  "uptime": 3600,
-  "timestamp": "2026-04-14T10:30:00.000Z"
-}
-```
-
-**Use for:** Uptime monitors, load balancer health checks
-
-#### `/api/ready` - Readiness Probe
-Returns 200 only when all dependencies are ready.
+### 2. Run Test Suite
 
 ```bash
-curl https://api.mindguard.care/api/ready
+cd backend
+
+# Run all production tests
+npm run test:phase12
+npm run test:phase6  # Security tests
+npm run test:phase11 # Compliance tests
+
+# Run load test
+k6 run tests/load/k6-smoke.js --env BASE_URL=https://api.mindguard.care
 ```
 
-Response (healthy):
-```json
-{
-  "status": "ready",
-  "service": "mindguard-api",
-  "checks": {
-    "db": { "status": "ok", "state": "connected" },
-    "redis": { "status": "ok" }
-  },
-  "timestamp": "2026-04-14T10:30:00.000Z"
-}
-```
+### 3. Manual Validation
 
-Response (degraded):
-```json
-{
-  "status": "not_ready",
-  "service": "mindguard-api",
-  "checks": {
-    "db": { "status": "not_ready", "state": "disconnected" },
-    "redis": { "status": "ok" }
-  },
-  "timestamp": "2026-04-14T10:30:00.000Z"
-}
-```
+1. **User Registration**: Create test account
+2. **AI Chat**: Send message, verify response
+3. **Doctor Listing**: Browse doctors
+4. **Admin Panel**: Login with admin credentials
+5. **Payment Flow**: Test in Razorpay test mode first
 
-**Use for:** Kubernetes readiness probes, deployment smoke tests
+## Monitoring Setup
 
-### Worker Health Endpoint
+### 1. Uptime Monitoring
 
 ```bash
-curl http://localhost:5001/health
+# UptimeRobot setup
+# Monitor: https://api.mindguard.care/api/health (1 min)
+# Monitor: https://app.mindguard.care (5 min)
+# Alert: Email + WhatsApp on 2 consecutive failures
 ```
 
-Response:
-```json
-{
-  "status": "ok",
-  "service": "mindguard-worker",
-  "env": "production",
-  "uptime": 7200,
-  "timestamp": "2026-04-14T10:30:00.000Z"
-}
-```
-
-### Worker Heartbeat (Redis)
-
-The worker writes a heartbeat to Redis every 5 minutes:
+### 2. Error Tracking
 
 ```bash
-# Check worker heartbeat
-redis-cli GET worker:heartbeat
+# Sentry setup
+# Add SENTRY_DSN to environment variables
+# Verify error reporting works
 ```
 
-If the key doesn't exist or is older than 15 minutes, the worker may be down.
-
-## Worker Process
-
-### What Runs in the Worker
-
-- **Weekly reports** - Loops 200+ users, sends emails
-- **Welcome emails** - Nodemailer calls in loop
-- **Monthly reconciliation** - Aggregation + email
-- **Forum AI screening** - Gemini API calls every 5 min
-- **Relapse detection** - MongoDB aggregation pipeline
-- **Database backups** - File I/O + DB dump
-- **Session reminders** - WhatsApp notifications
-- **Subscription expiry checks**
-- **Follow-up reminders**
-- **AI check-ins**
-- **Data retention cleanup**
-
-### Disabling the Worker
-
-Set `WORKER_ENABLED=false` to disable all background jobs. Useful for:
-- Staging environments
-- Preview deployments
-- Testing without side effects
-
-### Worker Logs
+### 3. Performance Monitoring
 
 ```bash
-# Railway/Render: View logs in platform UI
-# Docker: docker-compose logs -f worker
-# PM2: pm2 logs mindguard-worker
+# Railway/Render built-in metrics
+# Monitor: Response time, error rate, memory usage
+# Set up alerts for high error rate (>5%)
 ```
 
-## Production Checklist
+## Security Checklist
 
-Before deploying to production, verify:
+- [ ] All secrets in environment variables (not code)
+- [ ] JWT tokens expire in 15 minutes
+- [ ] HTTPS enforced on all domains
+- [ ] CORS configured for frontend domain only
+- [ ] Rate limiting enabled (300 req/15min)
+- [ ] File upload size limited to 5MB
+- [ ] Database IP allowlist configured
+- [ ] Admin 2FA enforced
+- [ ] Doctor verification workflow active
 
-### Infrastructure
-- [ ] MongoDB Atlas M10+ cluster provisioned (Mumbai region)
-- [ ] Redis instance provisioned (Upstash or Redis Cloud)
-- [ ] Cloudflare configured for all domains
-- [ ] SSL certificates valid and auto-renewing
-- [ ] Load balancer configured (if multi-instance)
+## Backup & Recovery
 
-### Environment
-- [ ] All required environment variables set
-- [ ] JWT secrets are 64+ characters
-- [ ] Encryption key is exactly 64 hex characters
-- [ ] `NODE_ENV=production` set
-- [ ] `WORKER_ENABLED=true` set
-- [ ] `REDIS_URL` configured (required for scaling)
-- [ ] Razorpay webhook secret matches dashboard
-- [ ] Cloudinary folders have correct access modes
+### 1. Database Backups
 
-### Security
-- [ ] MongoDB Atlas IP allowlist configured
-- [ ] Redis password set (if not using TLS)
-- [ ] No secrets in git history
-- [ ] Admin username changed from default
-- [ ] 2FA enabled for all admin accounts
-- [ ] HTTPS enforced (no HTTP traffic)
-
-### Monitoring
-- [ ] UptimeRobot monitoring `/api/health`
-- [ ] Sentry configured for error tracking
-- [ ] Log shipping configured (Logtail/Datadog)
-- [ ] Atlas alerts configured (connections, disk)
-- [ ] Worker heartbeat monitor configured
-
-### Testing
-- [ ] All phase tests passing against staging
-- [ ] E2E tests passing against staging
-- [ ] Load smoke test passing
-- [ ] Production smoke test ready
-
-### Backup
 - [ ] Atlas Continuous Cloud Backup enabled
-- [ ] Backup retention policy configured (7d/4w/12m)
-- [ ] Restore procedure tested
-- [ ] Backup encryption enabled
+- [ ] Point-in-time recovery configured (7 days)
+- [ ] Monthly restore drill scheduled
 
-## Monitoring
+### 2. File Storage Backups
 
-### Key Metrics to Track
+- [ ] Cloudinary backup enabled (paid plans)
+- [ ] Doctor documents backed up to S3
 
-**API Server:**
-- Request rate (requests/sec)
-- Response time (p50, p95, p99)
-- Error rate (4xx, 5xx)
-- Active connections
-- Memory usage
-- CPU usage
-
-**Worker:**
-- Cron job execution time
-- Cron job success/failure rate
-- Queue depth (if using BullMQ)
-- Memory usage
-
-**Database:**
-- Connection count
-- Query latency
-- Disk usage
-- Replication lag
-
-**Redis:**
-- Hit/miss ratio
-- Memory usage
-- Connection count
-
-### Alerts to Configure
-
-| Condition | Severity | Action |
-|-----------|----------|--------|
-| `/api/health` returns non-200 for 2 min | Critical | Page on-call |
-| Error rate > 5% for 5 min | High | Email + Slack |
-| MongoDB disconnected | Critical | Page on-call |
-| Worker heartbeat missing > 15 min | High | Email |
-| Disk > 80% | High | Email |
-| Memory > 90% | High | Email |
-| SSL cert expiry < 14 days | High | Email |
-
-### Log Levels
+### 3. Application Backups
 
 ```bash
-# Development
-LOG_LEVEL=debug
-
-# Staging
-LOG_LEVEL=info
-
-# Production
-LOG_LEVEL=info
+# Daily backup cron (already configured)
+# Runs at 2 AM IST, stores in backend/backups/
+# Upload to S3/Cloudinary for redundancy
 ```
+
+## Rollback Plan
+
+### 1. Application Rollback
+
+```bash
+# Railway: Click "Rollback" in dashboard
+# Render: Redeploy previous commit
+# Docker: Deploy previous image tag
+```
+
+### 2. Database Rollback
+
+```bash
+# Atlas point-in-time restore
+# Create temporary cluster from backup
+# Switch connection string
+```
+
+## Go-Live Checklist
+
+### Pre-Launch (24 hours before)
+
+- [ ] All environment variables configured
+- [ ] SSL certificates valid
+- [ ] Monitoring alerts configured
+- [ ] Team briefed on launch plan
+- [ ] Rollback plan tested
+
+### Launch Day
+
+- [ ] Deploy during low-traffic hours (2-4 AM IST)
+- [ ] Monitor error rate for first 30 minutes
+- [ ] Run post-deployment smoke test
+- [ ] Verify all critical flows work
+- [ ] Announce launch after validation
+
+### Post-Launch (First 24 hours)
+
+- [ ] Monitor error rate continuously
+- [ ] Check database connection stability
+- [ ] Verify worker processing jobs
+- [ ] Check email/WhatsApp delivery
+- [ ] Review logs for anomalies
+
+## Support & Maintenance
+
+### Daily Tasks
+
+- [ ] Check error rate in monitoring dashboard
+- [ ] Review application logs for warnings
+- [ ] Verify backup completion
+- [ ] Monitor database performance
+
+### Weekly Tasks
+
+- [ ] Review user feedback and bug reports
+- [ ] Check security alerts
+- [ ] Review performance metrics
+- [ ] Update dependencies if needed
+
+### Monthly Tasks
+
+- [ ] Security audit and penetration testing
+- [ ] Performance optimization review
+- [ ] Backup restore drill
+- [ ] Team retrospective and improvements
 
 ## Troubleshooting
 
-### API Server Won't Start
+### Common Issues
 
-**Symptom:** Process exits immediately after start
-
-**Check:**
-1. Environment variables: `npm run test:env` (if available)
-2. Database connection: Can you connect to MongoDB Atlas?
-3. Port availability: Is port 5000 already in use?
-4. Logs: Check `backend/logs/` or platform logs
-
-**Common causes:**
-- Missing required environment variables
-- Invalid MongoDB URI
-- Port conflict
-- Insufficient memory
-
-### Worker Won't Start
-
-**Symptom:** Worker process exits or doesn't run cron jobs
-
-**Check:**
-1. `WORKER_ENABLED=true` is set
-2. Database connection works
-3. Worker logs for errors
-4. Worker heartbeat in Redis
-
-**Common causes:**
-- `WORKER_ENABLED=false`
-- Database connection failure
-- Missing cron job dependencies
-- Memory limit exceeded
-
-### Health Check Returns 503
-
-**Symptom:** `/api/ready` returns `{ "status": "not_ready" }`
-
-**Check:**
-1. MongoDB connection state
-2. Redis connection (if configured)
-3. Network connectivity
-4. Atlas IP allowlist
-
-**Fix:**
-- Verify MongoDB URI is correct
-- Check Atlas cluster is running
-- Verify IP allowlist includes server IP
-- Check Redis connection string
-
-### Cron Jobs Not Running
-
-**Symptom:** No weekly reports, no session reminders
-
-**Check:**
-1. Worker process is running
-2. Worker logs show cron job start messages
-3. `WORKER_ENABLED=true`
-4. Worker heartbeat exists in Redis
-
-**Fix:**
-- Restart worker process
-- Check worker logs for errors
-- Verify database connection
-- Check email/WhatsApp credentials
-
-### OTP Not Received
-
-**Symptom:** Users don't receive OTP emails/SMS
-
-**Check:**
-1. Email credentials configured
-2. Twilio credentials configured
-3. Gmail sending limits (500/day)
-4. Twilio balance
-5. Worker logs for email send failures
-
-**Fix:**
-- Verify `ALERT_EMAIL` and `ALERT_EMAIL_PASSWORD`
-- Check Gmail App Password is valid
-- Verify Twilio credentials
-- Check Twilio console for delivery status
-
-### High Memory Usage
-
-**Symptom:** Process crashes with "out of memory"
-
-**Check:**
-1. Memory limit on platform (Railway/Render)
-2. Number of concurrent requests
-3. Memory leaks in cron jobs
-4. Large PDF generation
-
-**Fix:**
-- Increase memory limit
-- Move PDF generation to async queue
-- Optimize cron job memory usage
-- Add memory monitoring
-
-### Database Connection Lost
-
-**Symptom:** API returns 500, logs show "MongoNetworkError"
-
-**Check:**
-1. Atlas cluster is running
-2. IP allowlist includes server IP
-3. Connection string is correct
-4. Network connectivity
-
-**Fix:**
-- Mongoose auto-reconnects (wait 30s)
-- Check Atlas cluster status
-- Verify IP allowlist
-- Restart API server if reconnect fails
-
-## Rollback Procedure
-
-If a deployment causes issues:
-
-### Railway/Render
-1. Go to deployment history
-2. Click "Rollback" on previous working deployment
-3. Wait for rollback to complete (~2 min)
-4. Verify `/api/health` returns 200
-
-### Docker
+**API returns 500 errors**
 ```bash
-# Redeploy previous image tag
-docker-compose down
-docker-compose up -d --build <previous-tag>
+# Check logs: railway logs or render logs
+# Verify environment variables set
+# Check database connection
 ```
 
-### PM2
+**Worker not processing jobs**
 ```bash
-# Pull previous git commit
-git checkout <previous-commit>
-npm install
-pm2 restart all
+# Check worker health: curl worker-url:5001/health
+# Verify WORKER_ENABLED=true
+# Check Redis connection
 ```
 
-### Database Rollback
-**Only if a migration was applied:**
-1. Stop all API and worker processes
-2. Restore from Atlas point-in-time backup
-3. Redeploy previous application version
-4. Verify data integrity
+**Frontend not loading**
+```bash
+# Check Vercel deployment logs
+# Verify API_URL environment variable
+# Check CORS configuration
+```
 
-## Support
+**Database connection issues**
+```bash
+# Verify MongoDB Atlas IP allowlist
+# Check connection string format
+# Verify database user permissions
+```
 
-For deployment issues:
-- Check logs first
-- Review this guide
-- Check deployment blueprint: `docs/deployment-infrastructure-blueprint.md`
-- Check security blueprint: `docs/security-scale-blueprint.md`
+## Contact & Support
+
+- **Technical Issues**: Create GitHub issue
+- **Production Emergencies**: [Your emergency contact]
+- **Documentation**: See `/docs` folder for detailed blueprints
 
 ---
 
-**Last Updated:** April 2026  
-**Version:** 1.0.0
+**Last Updated**: April 2026  
+**Version**: 1.0.0

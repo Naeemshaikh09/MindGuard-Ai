@@ -9,6 +9,8 @@ import MoodReminder from "../components/MoodReminder";
 import BottomNav from "../components/layout/BottomNav";
 import { Toaster } from "sonner";
 import PushNotificationPrompt from "../components/common/PushNotificationPrompt";
+import ErrorBoundary from "../components/common/ErrorBoundary";
+import ChunkErrorHandler from "../components/common/ChunkErrorHandler";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -49,24 +51,28 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#6c63ff" />
+        <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="MindGuard AI" />
         <link rel="apple-touch-icon" href="/icon-192.svg" />
       </head>
       <body style={{ fontFamily: "var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" }}>
-        <LanguageProvider>
-          <ThemeProvider>
-          <SocketProvider>
-            <PWARegister />
-            <MoodReminder />
-            <BottomNav />
-            <PushNotificationPrompt />
-            {children}
-            <Toaster position="bottom-right" richColors closeButton />
-          </SocketProvider>
-          </ThemeProvider>
-        </LanguageProvider>
+        <ChunkErrorHandler />
+        <ErrorBoundary>
+          <LanguageProvider>
+            <ThemeProvider>
+              <SocketProvider>
+                <PWARegister />
+                <MoodReminder />
+                <BottomNav />
+                <PushNotificationPrompt />
+                {children}
+                <Toaster position="bottom-right" richColors closeButton />
+              </SocketProvider>
+            </ThemeProvider>
+          </LanguageProvider>
+        </ErrorBoundary>
       </body>
     </html>
   );

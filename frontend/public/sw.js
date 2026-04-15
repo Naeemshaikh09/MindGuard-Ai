@@ -43,8 +43,10 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           if (request.mode === 'navigate') {
-            return caches.match(OFFLINE_URL) || caches.match('/');
+            return caches.match(OFFLINE_URL).then(offline => offline || caches.match('/'));
           }
+          // Return a basic response for non-navigation requests that fail
+          return new Response('', { status: 200, statusText: 'OK' });
         });
     })
   );

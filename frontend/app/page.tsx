@@ -34,9 +34,9 @@ const FEATURES = [
 ];
 
 const TESTIMONIALS = [
-  { text: "MindGuard helped me understand my anxiety and find the right therapist. The Hindi support made it so much easier.", name: "Priya S.", role: "Student, Mumbai", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Priya&backgroundColor=ffd5dc&clotheType=BlazerSweater&hairColor=BrownDark&topType=LongHairStraight" },
-  { text: "The AI chat is available at 2am when I need it most. It actually understands Hinglish!", name: "Rahul M.", role: "Software Engineer, Bangalore", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Rahul&backgroundColor=b6e3f4&clotheType=Hoodie&hairColor=Black&facialHairType=BeardLight" },
-  { text: "As a therapist, the AI intake summaries save me 20 minutes per session. My patients love it too.", name: "Dr. Ananya K.", role: "Psychologist, Chennai", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Ananya&backgroundColor=c1f0c8&clotheType=BlazerShirt&hairColor=BrownDark&topType=LongHairCurvy&accessoriesType=Prescription01" },
+  { text: "MindGuard helped me understand my anxiety and find the right therapist. The Hindi support made it so much easier.", name: "Priya S.", role: "Student, Mumbai", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Priya&backgroundColor=ffd5dc" },
+  { text: "The AI chat is available at 2am when I need it most. It actually understands Hinglish!", name: "Rahul M.", role: "Software Engineer, Bangalore", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Rahul&backgroundColor=b6e3f4" },
+  { text: "As a therapist, the AI intake summaries save me 20 minutes per session. My patients love it too.", name: "Dr. Ananya K.", role: "Psychologist, Chennai", avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ananya&backgroundColor=c1f0c8" },
 ];
 
 // Featured therapists — loads from API
@@ -219,7 +219,7 @@ export default function Home() {
       {/* Trust bar - Enhanced with better visual design */}
       <section className="py-8 bg-gradient-to-r from-emerald-50 via-blue-50 to-purple-50 border-y border-slate-200/60">
         <PageContainer>
-          <TrustBar variant="default" className="max-w-5xl mx-auto" />
+          <TrustBar className="max-w-5xl mx-auto" />
         </PageContainer>
       </section>
 

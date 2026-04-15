@@ -28,7 +28,7 @@ const securityHeaders = [
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://checkout.razorpay.com", // unsafe-eval needed for Next.js dev
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
-      `img-src 'self' blob: https://res.cloudinary.com https://*.cloudinary.com https://lh3.googleusercontent.com https://api.dicebear.com https://images.unsplash.com`,
+      `img-src 'self' blob: data: https://res.cloudinary.com https://*.cloudinary.com https://lh3.googleusercontent.com https://api.dicebear.com https://images.unsplash.com`,
       `connect-src 'self' ${API_ORIGIN} ${SOCKET_ORIGIN} wss://localhost:5000 ws://localhost:5000 wss://localhost:* ws://localhost:* https://*.daily.co https://accounts.google.com https://api.dicebear.com`,
       `frame-src 'self' ${DAILY_URL}`, // Daily.co video iframe
       "frame-ancestors 'none'",
@@ -58,6 +58,31 @@ const nextConfig: NextConfig = {
       'socket.io-client',
       '@radix-ui/react-slot',
     ],
+  },
+  // Fix chunk loading issues
+  webpack: (config, { dev, isServer }) => {
+    if (dev && !isServer) {
+      // Increase chunk loading timeout in development
+      config.output.chunkLoadTimeout = 30000; // 30 seconds
+      
+      // Optimize chunk splitting for better loading
+      config.optimization = {
+        ...config.optimization,
+        splitChunks: {
+          ...config.optimization.splitChunks,
+          cacheGroups: {
+            ...config.optimization.splitChunks?.cacheGroups,
+            vendor: {
+              test: /[\\/]node_modules[\\/]/,
+              name: 'vendors',
+              chunks: 'all',
+              maxSize: 244000, // 244KB chunks
+            },
+          },
+        },
+      };
+    }
+    return config;
   },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];

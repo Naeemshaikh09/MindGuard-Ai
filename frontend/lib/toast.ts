@@ -1,9 +1,19 @@
-// Toast system — uses sonner
 import { toast as sonnerToast } from "sonner";
 
 export const toast = {
-  success: (msg: string) => sonnerToast.success(msg),
-  error:   (msg: string) => sonnerToast.error(msg),
-  info:    (msg: string) => sonnerToast.info(msg),
-  warning: (msg: string) => sonnerToast.warning(msg),
+  success: (message: string) => sonnerToast.success(message),
+  error: (message: string) => sonnerToast.error(message),
+  info: (message: string) => sonnerToast.info(message),
+  warning: (message: string) => sonnerToast.warning(message),
+  
+  // Chunk loading specific toast
+  chunkError: () => {
+    sonnerToast.error("Application updated. Refreshing...", {
+      duration: 2000,
+      action: {
+        label: "Refresh Now",
+        onClick: () => window.location.reload(),
+      },
+    });
+  },
 };

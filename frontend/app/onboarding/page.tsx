@@ -14,30 +14,30 @@ import Stepper from "@/components/common/Stepper";
 
 // Cartoon-style SVG avatars — gender-based
 const MALE_AVATARS = [
-  { id: "m1", label: "Casual Guy",    src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4&clotheType=Hoodie&hairColor=BrownDark&facialHairType=BeardLight" },
-  { id: "m2", label: "Smart Guy",     src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede&clotheType=ShirtCrewNeck&hairColor=Black&accessoriesType=Prescription02" },
-  { id: "m3", label: "Cool Guy",      src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9&clotheType=GraphicShirt&hairColor=Auburn&facialHairType=MoustacheFancy" },
-  { id: "m4", label: "Sporty Guy",    src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc&clotheType=ShirtScoopNeck&hairColor=Blonde&topType=ShortHairShortFlat" },
-  { id: "m5", label: "Nerdy Guy",     src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8&clotheType=BlazerShirt&hairColor=BrownDark&accessoriesType=Round" },
-  { id: "m6", label: "Chill Guy",     src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7&clotheType=Overall&hairColor=SilverGray&topType=ShortHairDreads01" },
+  { id: "m1", label: "Casual Guy",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4" },
+  { id: "m2", label: "Smart Guy",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede" },
+  { id: "m3", label: "Cool Guy",      src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9" },
+  { id: "m4", label: "Sporty Guy",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc" },
+  { id: "m5", label: "Nerdy Guy",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8" },
+  { id: "m6", label: "Chill Guy",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7" },
 ];
 
 const FEMALE_AVATARS = [
-  { id: "f1", label: "Casual Girl",   src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4&clotheType=BlazerSweater&hairColor=BrownDark&topType=LongHairStraight" },
-  { id: "f2", label: "Smart Girl",    src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Lily&backgroundColor=c0aede&clotheType=Hoodie&hairColor=Black&topType=LongHairCurvy&accessoriesType=Prescription01" },
-  { id: "f3", label: "Cool Girl",     src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9&clotheType=ShirtCrewNeck&hairColor=Auburn&topType=LongHairBob" },
-  { id: "f4", label: "Sporty Girl",   src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc&clotheType=GraphicShirt&hairColor=Blonde&topType=LongHairStraight2" },
-  { id: "f5", label: "Nerdy Girl",    src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8&clotheType=BlazerShirt&hairColor=Red&topType=LongHairCurly&accessoriesType=Round" },
-  { id: "f6", label: "Chill Girl",    src: "https://api.dicebear.com/9.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7&clotheType=Overall&hairColor=Platinum&topType=LongHairFrida" },
+  { id: "f1", label: "Casual Girl",   src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4" },
+  { id: "f2", label: "Smart Girl",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lily&backgroundColor=c0aede" },
+  { id: "f3", label: "Cool Girl",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9" },
+  { id: "f4", label: "Sporty Girl",   src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc" },
+  { id: "f5", label: "Nerdy Girl",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8" },
+  { id: "f6", label: "Chill Girl",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7" },
 ];
 
 const NEUTRAL_AVATARS = [
-  { id: "n1", label: "Adventurer",    src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
-  { id: "n2", label: "Explorer",      src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
-  { id: "n3", label: "Dreamer",       src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
-  { id: "n4", label: "Thinker",       src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
-  { id: "n5", label: "Creator",       src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
-  { id: "n6", label: "Wanderer",      src: "https://api.dicebear.com/9.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
+  { id: "n1", label: "Adventurer",    src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
+  { id: "n2", label: "Explorer",      src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
+  { id: "n3", label: "Dreamer",       src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
+  { id: "n4", label: "Thinker",       src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
+  { id: "n5", label: "Creator",       src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
+  { id: "n6", label: "Wanderer",      src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
 ];
 
 const STORAGE_KEY = ONBOARDING_STEP_KEY;
