@@ -4,19 +4,47 @@ const AuditLog = require('../models/AuditLog');
 // ─── POST /api/consent/record ─────────────────────────────────────────────────
 const recordConsent = async (req, res) => {
   try {
-    const { consentType, granted } = req.body;
-    if (!consentType) return res.status(400).json({ success: false, message: 'consentType required' });
+    const { consentType, granted, purpose, details, withdrawalReason } = req.body;
+    
+    if (!consentType) {
+      return res.status(400).json({ success: false, message: 'consentType is required' });
+    }
+    
+    if (granted === undefined || granted === null) {
+      return res.status(400).json({ success: false, message: 'granted field is required' });
+    }
 
-    await ConsentLog.create({
+    // Validate consent type
+    const validConsentTypes = [
+      'data_processing',
+      'session_recording', 
+      'data_sharing',
+      'marketing_communications',
+      'research_participation'
+    ];
+    
+    if (!validConsentTypes.includes(consentType)) {
+      return res.status(400).json({ success: false, message: 'Invalid consent type' });
+    }
+
+    const consent = await ConsentLog.create({
       userId: req.user._id,
       consentType,
-      granted: granted !== false,
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
+      granted: Boolean(granted),
+      purpose: purpose || '',
+      details: details || '',
+      withdrawalReason: withdrawalReason || '',
+      ipAddress: req.ip || req.connection.remoteAddress || 'unknown',
+      userAgent: req.headers['user-agent'] || 'unknown',
     });
 
-    return res.json({ success: true, message: 'Consent recorded' });
+    return res.status(201).json({ 
+      success: true, 
+      message: 'Consent recorded successfully',
+      data: { consent }
+    });
   } catch (err) {
+    console.error('Error recording consent:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -24,9 +52,47 @@ const recordConsent = async (req, res) => {
 // ─── GET /api/consent/my ──────────────────────────────────────────────────────
 const getMyConsents = async (req, res) => {
   try {
-    const consents = await ConsentLog.find({ userId: req.user._id }).sort('-createdAt').limit(50);
-    return res.json({ success: true, data: { consents } });
+    const { type } = req.query;
+    
+    let query = { userId: req.user._id };
+    if (type) {
+      query.consentType = type;
+    }
+    
+    const consents = await ConsentLog.find(query).sort({ createdAt: -1 }).limit(50);
+    return res.json({ 
+      success: true, 
+      data: { consents } 
+    });
   } catch (err) {
+    console.error('Error fetching consents:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/consent/latest/:type ────────────────────────────────────────────
+const getLatestConsent = async (req, res) => {
+  try {
+    const { type } = req.params;
+    
+    const consent = await ConsentLog.findOne({ 
+      userId: req.user._id, 
+      consentType: type 
+    }).sort({ createdAt: -1 });
+    
+    if (!consent) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'No consent found for this type' 
+      });
+    }
+    
+    return res.json({ 
+      success: true, 
+      data: { consent } 
+    });
+  } catch (err) {
+    console.error('Error fetching latest consent:', err);
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -84,4 +150,4 @@ const auditLog = (action, resource) => async (req, res, next) => {
   next();
 };
 
-module.exports = { recordConsent, getMyConsents, triggerEmergency, auditLog };
+module.exports = { recordConsent, getMyConsents, getLatestConsent, triggerEmergency, auditLog };

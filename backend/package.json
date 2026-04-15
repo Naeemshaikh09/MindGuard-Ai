@@ -25,6 +25,9 @@
     "test:phase10": "cross-env NODE_ENV=test jest tests/phase10_payment_notification.test.js --forceExit --detectOpenHandles",
     "test:phase11": "cross-env NODE_ENV=test jest tests/phase11_compliance.test.js --forceExit --detectOpenHandles",
     "test:phase12": "cross-env NODE_ENV=test jest tests/phase12_production_readiness.test.js --forceExit --detectOpenHandles",
+    "test:phase9": "cross-env NODE_ENV=test jest tests/phase9_smoke.test.js --forceExit --detectOpenHandles",
+    "test:phase7": "cross-env NODE_ENV=test jest tests/phase7_booking_integration.test.js --forceExit --detectOpenHandles",
+    "test:phase8": "cross-env NODE_ENV=test jest tests/phase8_consent_integration.test.js --forceExit --detectOpenHandles",
     "test:security": "cross-env NODE_ENV=test jest tests/phase6_security.test.js tests/phase11_compliance.test.js --forceExit --detectOpenHandles",
     "test:all": "cross-env NODE_ENV=test jest --testPathPattern=tests/ --forceExit --detectOpenHandles --verbose"
   },

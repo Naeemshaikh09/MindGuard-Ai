@@ -140,6 +140,12 @@ describe('DPDP Act 2023 Compliance', () => {
       .set('Authorization', `Bearer ${userToken}`);
     expect([200, 401, 404, 429]).toContain(res.status);
     expect(res.status).not.toBe(500);
+    
+    // If successful, should return user data
+    if (res.status === 200) {
+      expect(res.body.exportedAt).toBeDefined();
+      expect(res.body.user).toBeDefined();
+    }
   });
 });
 

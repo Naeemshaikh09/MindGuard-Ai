@@ -54,16 +54,11 @@ journalEntrySchema.index({ userId: 1, title: 'text' });
 // ─── Pre-save: encrypt content ────────────────────────────────────────────────
 // Encrypts content field with AES-256-GCM before writing to MongoDB.
 // Idempotent: skips if already encrypted (contentEncrypted flag is true).
-journalEntrySchema.pre('save', function (next) {
-  try {
-    if (this.isModified('content') && !this.contentEncrypted) {
-      const { encrypt } = require('../utils/encrypt');
-      this.content = encrypt(this.content);
-      this.contentEncrypted = true;
-    }
-    next();
-  } catch (err) {
-    next(err);
+journalEntrySchema.pre('save', function () {
+  if (this.isModified('content') && !this.contentEncrypted) {
+    const { encrypt } = require('../utils/encrypt');
+    this.content = encrypt(this.content);
+    this.contentEncrypted = true;
   }
 });
 

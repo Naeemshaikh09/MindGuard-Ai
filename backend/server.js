@@ -208,17 +208,21 @@ const DB_STATES = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disc
 
 /**
  * GET /api/health — liveness probe
- * Returns 200 as long as the process is alive and the event loop is running.
+ * Returns 200 when healthy, 503 when degraded (DB disconnected).
  * Used by: load balancers, uptime monitors (UptimeRobot, Pingdom).
- * Does NOT check DB — a slow DB should not kill the process.
+ * Checks DB state and returns degraded status if DB is not connected.
  */
 app.get('/api/health', (req, res) => {
   const dbState = mongoose.connection.readyState;
-  res.status(200).json({
-    status: 'ok',
+  // dbState: 0=disconnected, 1=connected, 2=connecting, 3=disconnecting
+  const isHealthy = dbState === 1;
+  
+  res.status(isHealthy ? 200 : 503).json({
+    status: isHealthy ? 'ok' : 'degraded',
     service: 'mindguard-api',
     env: process.env.NODE_ENV || 'development',
     db: DB_STATES[dbState] || 'unknown',
+    dbState: dbState,
     uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
     ...(req.traceId && { traceId: req.traceId }),
@@ -289,44 +293,44 @@ app.use((req, res) => {
 // Start server
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
-  logger.logStartup('api', {
-    port: PORT,
-    env: process.env.NODE_ENV,
-    redis: process.env.REDIS_URL ? 'configured' : 'not configured',
-    trustProxy: app.get('trust proxy'),
-  });
+  console.log(`🚀 MindGuard API listening on port ${PORT}`);
+  console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`🗄️  Database: ${mongoose.connection.readyState === 1 ? 'connected' : 'connecting'}`);
+  console.log(`🔧 Redis: ${process.env.REDIS_URL ? 'configured' : 'not configured (in-memory fallback)'}`);
+  console.log(`✅ Server ready for requests`);
   
   // Sync MongoDB indexes after startup (non-blocking)
   setImmediate(() => {
+    const { ensureIndexes } = require('./utils/ensureIndexes');
     ensureIndexes()
-      .then(() => logger.logDatabase('indexes_synced', { success: true }))
-      .catch((err) => logger.logDatabase('indexes_sync_failed', { success: false, error: err.message }));
+      .then(() => console.log('📋 Database indexes synced successfully'))
+      .catch((err) => console.log('⚠️  Index sync failed:', err.message));
   });
 }).on('error', (err) => {
-  logger.error('Server startup error: ' + err.message);
+  console.error('❌ Server startup error:', err.message);
 });
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
-  logger.logShutdown('api', 'SIGINT');
+  console.log('🛑 Received SIGINT, shutting down gracefully...');
   await disconnectDB();
   server.close(() => process.exit(0));
 });
 
 process.on('SIGTERM', async () => {
-  logger.logShutdown('api', 'SIGTERM');
+  console.log('🛑 Received SIGTERM, shutting down gracefully...');
   await disconnectDB();
   server.close(() => process.exit(0));
 });
 
 // Catch unhandled promise rejections — log and exit so the process manager can restart
 process.on('unhandledRejection', (reason) => {
-  logger.error('Unhandled rejection: ' + (reason?.message || reason));
+  console.error('❌ Unhandled rejection:', reason?.message || reason);
   // In production, exit so the process manager (PM2/Heroku/Railway) restarts cleanly
   if (process.env.NODE_ENV === 'production') process.exit(1);
 });
 
 process.on('uncaughtException', (err) => {
-  logger.error('Uncaught exception: ' + err.message);
+  console.error('❌ Uncaught exception:', err.message);
   process.exit(1);
 });
