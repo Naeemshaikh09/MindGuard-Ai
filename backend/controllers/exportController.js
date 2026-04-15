@@ -19,14 +19,17 @@ const exportUserData = async (req, res) => {
     const userIdStr = userId.toString();
 
     // Rate limit — 1 export per 24 hours per user (Redis-backed, survives restarts)
-    const cooldownKey = `export_cooldown:${userIdStr}`;
-    const lastExport = await redis.get(cooldownKey);
-    if (lastExport) {
-      const ttl = await redis.ttl(cooldownKey);
-      const hoursLeft = Math.ceil(ttl / 3600);
-      return res.status(429).json({ success: false, message: `Data export is limited to once per 24 hours. Try again in ${hoursLeft} hour(s).` });
+    // Gracefully degrade if Redis is not available (test environment)
+    if (redis && redis.status === 'ready') {
+      const cooldownKey = `export_cooldown:${userIdStr}`;
+      const lastExport = await redis.get(cooldownKey);
+      if (lastExport) {
+        const ttl = await redis.ttl(cooldownKey);
+        const hoursLeft = Math.ceil(ttl / 3600);
+        return res.status(429).json({ success: false, message: `Data export is limited to once per 24 hours. Try again in ${hoursLeft} hour(s).` });
+      }
+      await redis.set(cooldownKey, '1', 'EX', EXPORT_COOLDOWN_TTL);
     }
-    await redis.set(cooldownKey, '1', 'EX', EXPORT_COOLDOWN_TTL);
 
     const ConsentLog = require('../models/ConsentLog');
     const SessionSummary = require('../models/SessionSummary');
@@ -163,15 +166,18 @@ const requestPDFReport = async (req, res) => {
     const userIdStr = userId.toString();
 
     // Rate limit — 1 PDF report per hour per user
-    const cooldownKey = `pdf_cooldown:${userIdStr}`;
-    const lastPDF = await redis.get(cooldownKey);
-    if (lastPDF) {
-      const ttl = await redis.ttl(cooldownKey);
-      const minutesLeft = Math.ceil(ttl / 60);
-      return res.status(429).json({ 
-        success: false, 
-        message: `PDF report generation is limited to once per hour. Try again in ${minutesLeft} minute(s).` 
-      });
+    // Gracefully degrade if Redis is not available (test environment)
+    if (redis && redis.status === 'ready') {
+      const cooldownKey = `pdf_cooldown:${userIdStr}`;
+      const lastPDF = await redis.get(cooldownKey);
+      if (lastPDF) {
+        const ttl = await redis.ttl(cooldownKey);
+        const minutesLeft = Math.ceil(ttl / 60);
+        return res.status(429).json({ 
+          success: false, 
+          message: `PDF report generation is limited to once per hour. Try again in ${minutesLeft} minute(s).` 
+        });
+      }
     }
 
     // Check if Redis and BullMQ are available
@@ -186,8 +192,10 @@ const requestPDFReport = async (req, res) => {
     const { addPDFReportJob } = require('../queues/jobProducers');
     const job = await addPDFReportJob(userId);
 
-    // Set cooldown
-    await redis.set(cooldownKey, '1', 'EX', PDF_COOLDOWN_TTL);
+    // Set cooldown (only if Redis is available)
+    if (redis && redis.status === 'ready') {
+      await redis.set(cooldownKey, '1', 'EX', PDF_COOLDOWN_TTL);
+    }
 
     // Log to AuditLog
     const AuditLog = require('../models/AuditLog');
@@ -248,19 +256,26 @@ const getPDFReportStatus = async (req, res) => {
     const state = await job.getState();
 
     if (state === 'completed') {
-      // Check if PDF is available in Redis
-      const resultKey = `report:result:${jobId}`;
-      const pdfBase64 = await redis.get(resultKey);
+      // Check if PDF is available in Redis (only if Redis is available)
+      if (redis && redis.status === 'ready') {
+        const resultKey = `report:result:${jobId}`;
+        const pdfBase64 = await redis.get(resultKey);
 
-      if (pdfBase64) {
-        const pdfBuffer = Buffer.from(pdfBase64, 'base64');
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="mindguard-report-${Date.now()}.pdf"`);
-        return res.send(pdfBuffer);
+        if (pdfBase64) {
+          const pdfBuffer = Buffer.from(pdfBase64, 'base64');
+          res.setHeader('Content-Type', 'application/pdf');
+          res.setHeader('Content-Disposition', `attachment; filename="mindguard-report-${Date.now()}.pdf"`);
+          return res.send(pdfBuffer);
+        } else {
+          return res.status(410).json({ 
+            success: false, 
+            message: 'Report has expired. Please request a new one.' 
+          });
+        }
       } else {
-        return res.status(410).json({ 
+        return res.status(503).json({ 
           success: false, 
-          message: 'Report has expired. Please request a new one.' 
+          message: 'PDF report storage is temporarily unavailable. Please try data export instead.' 
         });
       }
     } else if (state === 'failed') {
