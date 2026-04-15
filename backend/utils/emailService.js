@@ -1,6 +1,6 @@
 const nodemailer = require('nodemailer');
 const logger = require('./logger');
-const redis = require('./redisClient');
+const { OTP: RedisOTP, Cache } = require('./redisClient');
 
 const OTP_TTL = 600; // 10 minutes in seconds
 
@@ -156,36 +156,39 @@ async function sendSessionSummaryEmail(toEmail, { patientName, doctorName, date,
   });
 }
 
-function storeOTP(key, otp) {
-  // Store in Redis with 10-minute TTL (async, fire-and-forget)
-  redis.set(`otp:${key.toLowerCase()}`, otp, 'EX', OTP_TTL).catch(() => {});
-  // Reset failed attempt counter when a new OTP is issued
-  redis.del(`otp:fail:${key.toLowerCase()}`).catch(() => {});
+async function storeOTP(key, otp) {
+  // Store in Redis with 10-minute TTL
+  const success = await RedisOTP.set(key.toLowerCase(), otp, OTP_TTL);
+  if (success) {
+    // Reset failed attempt counter when a new OTP is issued
+    await Cache.delete(`otp:fail:${key.toLowerCase()}`);
+  }
+  return success;
 }
 
 async function verifyOTP(key, otp) {
   const normKey = key.toLowerCase();
-  const stored = await redis.get(`otp:${normKey}`);
+  const stored = await RedisOTP.get(normKey);
   if (!stored) return { valid: false, reason: 'OTP not found or expired' };
 
   // Brute-force protection — lock after 5 failed attempts
   const failKey = `otp:fail:${normKey}`;
-  const fails = parseInt(await redis.get(failKey) || '0', 10);
+  const fails = parseInt((await Cache.get(failKey)) || '0', 10);
   if (fails >= 5) {
     return { valid: false, reason: 'Too many incorrect attempts. Request a new OTP.' };
   }
 
   if (stored !== otp) {
     // Increment failure counter (TTL matches OTP TTL so it auto-expires)
-    await redis.incr(failKey).catch(() => {});
-    await redis.expire(failKey, OTP_TTL).catch(() => {});
+    await Cache.increment(failKey);
+    await Cache.set(failKey, fails + 1, OTP_TTL);
     const remaining = 5 - (fails + 1);
     return { valid: false, reason: `Invalid OTP. ${remaining} attempt(s) remaining.` };
   }
 
   // Valid — delete both OTP and failure counter
-  await redis.del(`otp:${normKey}`).catch(() => {});
-  await redis.del(failKey).catch(() => {});
+  await RedisOTP.delete(normKey);
+  await Cache.delete(failKey);
   return { valid: true };
 }
 
@@ -193,14 +196,19 @@ async function verifyOTP(key, otp) {
 async function checkOTPRateLimit(identifier) {
   const key = `otp:rate:${identifier.toLowerCase()}`;
   try {
-    const count = await redis.incr(key);
-    if (count === 1) await redis.expire(key, 15 * 60); // 15-minute window
+    const count = await Cache.increment(key);
+    if (count === 1) {
+      await Cache.set(key, 1, 15 * 60); // 15-minute window
+    }
     if (count > 3) {
-      const ttl = await redis.ttl(key);
-      const minutesLeft = Math.ceil(ttl / 60);
+      // Calculate minutes left (approximate)
+      const minutesLeft = 15;
       return { allowed: false, minutesLeft };
     }
-  } catch { /* Redis unavailable — allow */ }
+  } catch (error) {
+    logger.warn('OTP rate limit check failed, allowing request:', error.message);
+    // Redis unavailable — allow
+  }
   return { allowed: true };
 }
 

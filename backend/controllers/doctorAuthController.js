@@ -17,7 +17,7 @@ const generateRefreshToken = (id) =>
 
 async function storeRefreshToken(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await redisClient.storeRefreshToken(userId, hash, REFRESH_TTL).catch(() => {});
+  await redisClient.RefreshToken.set(userId, hash, REFRESH_TTL);
 }
 
 // Set HttpOnly cookies for doctor auth — mirrors authController.setAuthCookies

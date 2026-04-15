@@ -56,7 +56,8 @@ function setAuthCookies(res, token, refreshToken) {
 
 async function storeRefreshToken(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await redis.set(`rt:${userId}`, hash, 'EX', REFRESH_TTL).catch(() => {});
+  const redis = require('./redisClient');
+  await redis.RefreshToken.set(userId, hash, REFRESH_TTL);
 }
 
 // ─── FACEBOOK AUTH ────────────────────────────────────────────────────────────

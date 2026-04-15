@@ -81,12 +81,12 @@ function clearAuthCookies(res) {
 // Store SHA-256 hash of refresh token in Redis
 async function storeRefreshToken(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await redisClient.storeRefreshToken(userId, hash, REFRESH_TTL).catch(() => {});
+  await redisClient.RefreshToken.set(userId, hash, REFRESH_TTL);
 }
 
 // Delete refresh token from Redis on logout
 async function deleteRefreshToken(userId) {
-  await redisClient.deleteRefreshToken(userId).catch(() => {});
+  await redisClient.RefreshToken.delete(userId);
 }
 
 const register = async (req, res) => {
@@ -873,7 +873,7 @@ async function refreshToken(req, res) {
 
     // Validate hash against Redis — prevents use of stolen/logged-out tokens
     const incomingHash = crypto.createHash('sha256').update(token).digest('hex');
-    const isValid = await redisClient.verifyRefreshToken(decoded.id, incomingHash);
+    const isValid = await redisClient.RefreshToken.verify(decoded.id, incomingHash);
     
     if (!isValid) {
       // Possible replay attack — log it
@@ -888,7 +888,7 @@ async function refreshToken(req, res) {
     }
 
     // Token rotation: delete old hash, issue new tokens
-    await redisClient.deleteRefreshToken(decoded.id);
+    await redisClient.RefreshToken.delete(decoded.id);
 
     const user = await User.findById(decoded.id).select('tokenVersion');
     const newAccessToken = generateToken(decoded.id, user?.tokenVersion || 0);
