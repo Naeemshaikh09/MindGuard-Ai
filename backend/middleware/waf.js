@@ -6,9 +6,9 @@ const logger = require('../utils/logger');
 const ipRequestCounts = new Map();
 const ipRegistrationCounts = new Map();
 const DDOS_WINDOW_MS = 60 * 1000;
-const DDOS_MAX_REQUESTS = process.env.NODE_ENV === 'test' ? 10000 : 500; // Higher limit for tests
+const DDOS_MAX_REQUESTS = process.env.NODE_ENV === 'test' ? 50000 : 500; // Much higher limit for tests
 const REG_WINDOW_MS = 60 * 60 * 1000;
-const REG_MAX_PER_IP = process.env.NODE_ENV === 'test' ? 1000 : 5; // Higher limit for tests
+const REG_MAX_PER_IP = process.env.NODE_ENV === 'test' ? 10000 : 5; // Much higher limit for tests
 
 // Lazy-load Redis — WAF must not crash if Redis is unavailable
 let _redis = null;

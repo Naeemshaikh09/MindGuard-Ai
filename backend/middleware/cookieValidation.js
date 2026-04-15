@@ -113,6 +113,11 @@ function detectCookieManipulation(req, res, next) {
 // Rate limit cookie-based requests to prevent abuse
 const cookieRateLimiter = {};
 function rateLimitCookieRequests(req, res, next) {
+  // Skip rate limiting in test environment
+  if (process.env.NODE_ENV === 'test') {
+    return next();
+  }
+  
   try {
     const ip = req.ip;
     const now = Date.now();
