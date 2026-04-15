@@ -14,19 +14,30 @@
  */
 
 function makeStore(prefix) {
+  // For now, always use in-memory store since Redis is not set up
+  // TODO: Implement Redis store when Redis is properly configured
+  return undefined;
+  
+  /* 
+  // This will be enabled when Redis is properly set up
   if (!process.env.REDIS_URL) {
-    // No Redis — use default in-memory store (express-rate-limit built-in)
     return undefined;
   }
 
   const { RedisStore } = require('rate-limit-redis');
-  const redis = require('./redisClient');
+  const redisClient = require('./redisClient');
+
+  const client = redisClient.getRedisClient();
+  
+  if (!client || !redisClient.isRedisAvailable()) {
+    return undefined;
+  }
 
   return new RedisStore({
-    // sendCommand bridges ioredis to the interface rate-limit-redis expects
-    sendCommand: (...args) => redis.call(...args),
+    sendCommand: (...args) => client.sendCommand(...args),
     prefix: `rl:${prefix}:`,
   });
+  */
 }
 
 module.exports = { makeStore };

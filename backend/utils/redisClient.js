@@ -1,5 +1,5 @@
 /**
- * Redis Client Utility
+ * Redis Client Utility - Enhanced Version
  * Centralized Redis connection management for MindGuard AI
  * 
  * Used for:
@@ -7,6 +7,7 @@
  * - Refresh token hashes (30-day TTL)
  * - Rate limiting counters
  * - Session caching
+ * - Doctor login lockout
  * - Socket.io adapter (future)
  * - BullMQ queues (future)
  */
@@ -28,11 +29,18 @@ const connectRedis = () => {
   try {
     const redisUrl = process.env.REDIS_URL;
     
+    // In test environment, skip Redis connection if not available
+    if (process.env.NODE_ENV === 'test' && !redisUrl) {
+      logger.info('Redis skipped in test environment - using in-memory fallback');
+      return null;
+    }
+    
     if (redisUrl) {
       // Use connection string (Railway, Render, Upstash format)
       redisClient = new Redis(redisUrl, {
         maxRetriesPerRequest: 3,
         enableReadyCheck: true,
+        lazyConnect: true, // Don't connect immediately
         retryStrategy: (times) => {
           const delay = Math.min(times * 50, 2000);
           return delay;
@@ -55,6 +63,7 @@ const connectRedis = () => {
         db: parseInt(process.env.REDIS_DB || '0', 10),
         maxRetriesPerRequest: 3,
         enableReadyCheck: true,
+        lazyConnect: true, // Don't connect immediately
         retryStrategy: (times) => {
           const delay = Math.min(times * 50, 2000);
           return delay;
@@ -72,7 +81,11 @@ const connectRedis = () => {
     });
 
     redisClient.on('error', (err) => {
-      logger.error('Redis client error:', err);
+      logger.error('Redis client error:', err.message);
+      // In development, don't spam logs with connection errors
+      if (process.env.NODE_ENV === 'development') {
+        redisClient = null; // Reset to prevent retry spam
+      }
     });
 
     redisClient.on('close', () => {
@@ -85,7 +98,7 @@ const connectRedis = () => {
 
     return redisClient;
   } catch (error) {
-    logger.error('Failed to initialize Redis client:', error);
+    logger.error('Failed to initialize Redis client:', error.message);
     // Don't throw - allow app to start without Redis in development
     return null;
   }
@@ -209,6 +222,57 @@ const deleteRefreshToken = async (userId) => {
 };
 
 /**
+ * Doctor login lockout functionality
+ * @param {string} email - Doctor email
+ * @param {number} ttl - Lockout duration in seconds (default: 30 minutes)
+ */
+const incrementLoginAttempts = async (email, ttl = 30 * 60) => {
+  const client = getRedisClient();
+  if (!client) {
+    return 0; // Graceful degradation - no lockout without Redis
+  }
+
+  const key = `lockout:${email}`;
+  const count = await client.incr(key);
+  if (count === 1) {
+    // First attempt - set TTL
+    await client.expire(key, ttl);
+  }
+  return count;
+};
+
+/**
+ * Get current login attempt count
+ * @param {string} email - Doctor email
+ * @returns {number} Current attempt count
+ */
+const getLoginAttempts = async (email) => {
+  const client = getRedisClient();
+  if (!client) {
+    return 0; // Graceful degradation
+  }
+
+  const key = `lockout:${email}`;
+  const count = await client.get(key);
+  return parseInt(count || '0', 10);
+};
+
+/**
+ * Clear login attempts (on successful login)
+ * @param {string} email - Doctor email
+ */
+const clearLoginAttempts = async (email) => {
+  const client = getRedisClient();
+  if (!client) {
+    return; // Graceful degradation
+  }
+
+  const key = `lockout:${email}`;
+  await client.del(key);
+  logger.info(`Login attempts cleared for ${email}`);
+};
+
+/**
  * Increment rate limit counter
  * @param {string} key - Rate limit key (e.g., 'rl:ip:192.168.1.1')
  * @param {number} ttl - Time to live in seconds
@@ -244,6 +308,52 @@ const getRateLimitCount = async (key) => {
 };
 
 /**
+ * Store session data with TTL
+ * @param {string} sessionId - Session identifier
+ * @param {object} data - Session data
+ * @param {number} ttl - Time to live in seconds
+ */
+const storeSession = async (sessionId, data, ttl = 24 * 60 * 60) => {
+  const client = getRedisClient();
+  if (!client) {
+    return; // Graceful degradation
+  }
+
+  const key = `session:${sessionId}`;
+  await client.setex(key, ttl, JSON.stringify(data));
+};
+
+/**
+ * Retrieve session data
+ * @param {string} sessionId - Session identifier
+ * @returns {object|null} Session data or null if not found
+ */
+const getSession = async (sessionId) => {
+  const client = getRedisClient();
+  if (!client) {
+    return null; // Graceful degradation
+  }
+
+  const key = `session:${sessionId}`;
+  const data = await client.get(key);
+  return data ? JSON.parse(data) : null;
+};
+
+/**
+ * Delete session data
+ * @param {string} sessionId - Session identifier
+ */
+const deleteSession = async (sessionId) => {
+  const client = getRedisClient();
+  if (!client) {
+    return; // Graceful degradation
+  }
+
+  const key = `session:${sessionId}`;
+  await client.del(key);
+};
+
+/**
  * Close Redis connection (for graceful shutdown)
  */
 const disconnectRedis = async () => {
@@ -264,7 +374,13 @@ module.exports = {
   storeRefreshToken,
   verifyRefreshToken,
   deleteRefreshToken,
+  incrementLoginAttempts,
+  getLoginAttempts,
+  clearLoginAttempts,
   incrementRateLimit,
   getRateLimitCount,
+  storeSession,
+  getSession,
+  deleteSession,
   disconnectRedis,
 };

@@ -19,7 +19,12 @@ const TEST_USER = {
 
 beforeAll(async () => {
   const res = await request(BASE_URL).post('/api/auth/register').send(TEST_USER);
-  userToken = (res.body.data && res.body.data.token) || '';
+  if (res.status === 201 && res.body.data && res.body.data.token) {
+    userToken = res.body.data.token;
+  } else {
+    console.error('Phase 10 setup failed - registration unsuccessful:', res.status, res.body);
+    userToken = '';
+  }
 });
 
 // ─── Payment API ──────────────────────────────────────────────────────────────
