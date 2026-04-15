@@ -12,32 +12,32 @@ import { ONBOARDING_STEP_KEY } from "@/lib/storage";
 import api from "@/lib/api";
 import Stepper from "@/components/common/Stepper";
 
-// Cartoon-style SVG avatars — gender-based
+// Emoji avatars — gender-based (matching User model enum)
 const MALE_AVATARS = [
-  { id: "m1", label: "Casual Guy",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4" },
-  { id: "m2", label: "Smart Guy",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede" },
-  { id: "m3", label: "Cool Guy",      src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9" },
-  { id: "m4", label: "Sporty Guy",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc" },
-  { id: "m5", label: "Nerdy Guy",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8" },
-  { id: "m6", label: "Chill Guy",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7" },
+  { id: "m1", label: "Owl", emoji: "🦉", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4" },
+  { id: "m2", label: "Fox", emoji: "🦊", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede" },
+  { id: "m3", label: "Bear", emoji: "🐻", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9" },
+  { id: "m4", label: "Lion", emoji: "🦁", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc" },
+  { id: "m5", label: "Koala", emoji: "🐨", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8" },
+  { id: "m6", label: "Penguin", emoji: "🐧", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7" },
 ];
 
 const FEMALE_AVATARS = [
-  { id: "f1", label: "Casual Girl",   src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4" },
-  { id: "f2", label: "Smart Girl",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lily&backgroundColor=c0aede" },
-  { id: "f3", label: "Cool Girl",     src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9" },
-  { id: "f4", label: "Sporty Girl",   src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc" },
-  { id: "f5", label: "Nerdy Girl",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8" },
-  { id: "f6", label: "Chill Girl",    src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7" },
+  { id: "f1", label: "Cat", emoji: "🐱", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4" },
+  { id: "f2", label: "Rabbit", emoji: "🐰", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lily&backgroundColor=c0aede" },
+  { id: "f3", label: "Panda", emoji: "🐼", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9" },
+  { id: "f4", label: "Dolphin", emoji: "🐬", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc" },
+  { id: "f5", label: "Turtle", emoji: "🐢", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8" },
+  { id: "f6", label: "Deer", emoji: "🦌", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7" },
 ];
 
 const NEUTRAL_AVATARS = [
-  { id: "n1", label: "Adventurer",    src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
-  { id: "n2", label: "Explorer",      src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
-  { id: "n3", label: "Dreamer",       src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
-  { id: "n4", label: "Thinker",       src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
-  { id: "n5", label: "Creator",       src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
-  { id: "n6", label: "Wanderer",      src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
+  { id: "n1", label: "Butterfly", emoji: "🦋", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
+  { id: "n2", label: "Star", emoji: "🌟", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
+  { id: "n3", label: "Rainbow", emoji: "🌈", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
+  { id: "n4", label: "Mask", emoji: "🎭", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
+  { id: "n5", label: "Sunflower", emoji: "🌻", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
+  { id: "n6", label: "Moon", emoji: "🌙", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
 ];
 
 const STORAGE_KEY = ONBOARDING_STEP_KEY;
@@ -90,9 +90,9 @@ export default function OnboardingPage() {
     setCustomPhoto(null);
   };
 
-  // The avatar value sent to backend — use dicebear URL (never send data: URIs to backend)
-  // Custom photo is only used for local preview; the actual avatar stored is the dicebear URL
-  const avatarValue = selectedAvatar.src;
+  // The avatar value sent to backend — use emoji (matching User model enum)
+  // Custom photo is only used for local preview; the actual avatar stored is the emoji
+  const avatarValue = selectedAvatar.emoji || selectedAvatar.src;
 
   useEffect(() => {
     const url = new URL(window.location.href);

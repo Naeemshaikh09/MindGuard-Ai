@@ -28,28 +28,28 @@ const PLAN_COLOR: Record<string, string> = {
 };
 
 const MALE_AVATARS_PROFILE = [
-  { id: "m1", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4" },
-  { id: "m2", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede" },
-  { id: "m3", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9" },
-  { id: "m4", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc" },
-  { id: "m5", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8" },
-  { id: "m6", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7" },
+  { id: "m1", emoji: "🦉", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4" },
+  { id: "m2", emoji: "🦊", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede" },
+  { id: "m3", emoji: "🐻", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9" },
+  { id: "m4", emoji: "🦁", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc" },
+  { id: "m5", emoji: "🐨", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8" },
+  { id: "m6", emoji: "🐧", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7" },
 ];
 const FEMALE_AVATARS_PROFILE = [
-  { id: "f1", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4" },
-  { id: "f2", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lily&backgroundColor=c0aede" },
-  { id: "f3", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9" },
-  { id: "f4", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc" },
-  { id: "f5", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8" },
-  { id: "f6", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7" },
+  { id: "f1", emoji: "🐱", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4" },
+  { id: "f2", emoji: "🐰", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lily&backgroundColor=c0aede" },
+  { id: "f3", emoji: "🐼", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9" },
+  { id: "f4", emoji: "🐬", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc" },
+  { id: "f5", emoji: "🐢", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8" },
+  { id: "f6", emoji: "🦌", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7" },
 ];
 const NEUTRAL_AVATARS_PROFILE = [
-  { id: "n1", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
-  { id: "n2", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
-  { id: "n3", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
-  { id: "n4", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
-  { id: "n5", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
-  { id: "n6", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
+  { id: "n1", emoji: "🦋", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
+  { id: "n2", emoji: "🌟", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
+  { id: "n3", emoji: "🌈", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
+  { id: "n4", emoji: "🎭", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
+  { id: "n5", emoji: "🌻", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
+  { id: "n6", emoji: "🌙", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
 ];
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -401,9 +401,9 @@ export default function ProfilePage() {
                       {/* Avatar grid */}
                       <div className="grid grid-cols-6 gap-2">
                         {(avatarGender === "male" ? MALE_AVATARS_PROFILE : avatarGender === "female" ? FEMALE_AVATARS_PROFILE : NEUTRAL_AVATARS_PROFILE).map(a => (
-                          <button key={a.id} type="button" onClick={() => { setAvatar(a.src); setCustomAvatarFile(null); }}
+                          <button key={a.id} type="button" onClick={() => { setAvatar(a.emoji); setCustomAvatarFile(null); }}
                             className={`rounded-xl overflow-hidden border-2 transition-all ${
-                              avatar === a.src ? "border-primary scale-105 shadow-sm" : "border-slate-200 hover:border-slate-300"
+                              avatar === a.emoji ? "border-primary scale-105 shadow-sm" : "border-slate-200 hover:border-slate-300"
                             }`}>
                             <img src={a.src} alt="" className="h-12 w-full" loading="lazy" />
                           </button>
