@@ -243,4 +243,51 @@ doctorSchema.post('findOneAndUpdate', function (doc) {
   }
 });
 
+// ─── Encryption Hooks ─────────────────────────────────────────────────────────
+// Encrypt sensitive bank details before saving (DPDP Act 2023 compliance)
+const { encrypt, decrypt } = require('../utils/encrypt');
+
+doctorSchema.pre('save', function(next) {
+  // Encrypt accountNumber if modified and not already encrypted
+  if (this.isModified('bankDetails.accountNumber') && this.bankDetails.accountNumber) {
+    // Check if already encrypted (contains colons from iv:tag:ciphertext format)
+    if (!this.bankDetails.accountNumber.includes(':')) {
+      try {
+        this.bankDetails.accountNumber = encrypt(this.bankDetails.accountNumber);
+      } catch (error) {
+        return next(error);
+      }
+    }
+  }
+  
+  // Encrypt IFSC code if modified and not already encrypted
+  if (this.isModified('bankDetails.ifscCode') && this.bankDetails.ifscCode) {
+    if (!this.bankDetails.ifscCode.includes(':')) {
+      try {
+        this.bankDetails.ifscCode = encrypt(this.bankDetails.ifscCode);
+      } catch (error) {
+        return next(error);
+      }
+    }
+  }
+  
+  next();
+});
+
+// Helper method to get decrypted bank details
+doctorSchema.methods.getDecryptedBankDetails = function() {
+  try {
+    return {
+      accountNumber: this.bankDetails.accountNumber ? decrypt(this.bankDetails.accountNumber) : '',
+      ifscCode: this.bankDetails.ifscCode ? decrypt(this.bankDetails.ifscCode) : '',
+      accountName: this.bankDetails.accountName || '',
+      panNumber: this.bankDetails.panNumber || '',
+      upiId: this.bankDetails.upiId || '',
+      phonePeNumber: this.bankDetails.phonePeNumber || '',
+    };
+  } catch (error) {
+    throw new Error('Failed to decrypt bank details');
+  }
+};
+
 module.exports = mongoose.model('Doctor', doctorSchema);
