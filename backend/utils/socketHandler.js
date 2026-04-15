@@ -63,6 +63,18 @@ const initSocket = (server) => {
       const { Redis } = require('ioredis');
       const pubClient = new Redis(process.env.REDIS_URL);
       const subClient = pubClient.duplicate();
+      
+      // Add error handlers to prevent warnings
+      pubClient.on('error', (err) => {
+        const logger = require('./logger');
+        logger.error('Socket.io Redis pub client error:', err.message);
+      });
+      
+      subClient.on('error', (err) => {
+        const logger = require('./logger');
+        logger.error('Socket.io Redis sub client error:', err.message);
+      });
+      
       io.adapter(createAdapter(pubClient, subClient));
       pubClient.once('connect', () => {
         const logger = require('./logger');

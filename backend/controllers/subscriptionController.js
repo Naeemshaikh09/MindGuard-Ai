@@ -108,12 +108,36 @@ async function razorpayWebhook(req, res) {
     logger.info('Razorpay subscription webhook: ' + event);
 
     if (event === 'subscription.activated' || event === 'subscription.charged') {
-      const subId = payload?.payload?.subscription?.entity?.id;
+      const subEntity = payload?.payload?.subscription?.entity;
+      const subId = subEntity?.id;
+      const paymentId = payload?.payload?.payment?.entity?.id;
+      
       if (subId) {
+        // Idempotency check — prevent duplicate processing
+        const AuditLog = require('../models/AuditLog');
+        const alreadyProcessed = await AuditLog.findOne({
+          action: 'subscription_webhook_processed',
+          'metadata.subscriptionId': subId,
+          'metadata.event': event,
+          'metadata.paymentId': paymentId,
+        });
+        
+        if (alreadyProcessed) {
+          logger.info(`Subscription webhook duplicate skipped: subId=${subId}, event=${event}`);
+          return res.json({ success: true });
+        }
+        
         await Subscription.findOneAndUpdate(
           { razorpaySubscriptionId: subId },
           { status: 'active', lastRenewedAt: new Date() }
         );
+        
+        // Record processing
+        await AuditLog.create({
+          action: 'subscription_webhook_processed',
+          resource: 'subscription',
+          metadata: { subscriptionId: subId, event, paymentId },
+        }).catch(() => {});
       }
     }
 

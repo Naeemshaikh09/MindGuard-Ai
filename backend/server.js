@@ -16,6 +16,7 @@ const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
 const { connectDB, disconnectDB } = require('./config/db');
+const { initRedis, closeRedis } = require('./utils/redisClient');
 const { initSocket } = require('./utils/socketHandler');
 const { ensureIndexes } = require('./utils/ensureIndexes');
 // NOTE: Background jobs are handled by the separate worker process (worker/index.js).
@@ -25,6 +26,7 @@ const logger = require('./utils/logger');
 const { requestTracer } = require('./middleware/requestTracer');
 
 connectDB();
+initRedis(); // Initialize Redis connection (optional in dev, required in production)
 
 const app = express();
 const server = require('http').createServer(app);
@@ -314,12 +316,14 @@ server.listen(PORT, () => {
 process.on('SIGINT', async () => {
   console.log('🛑 Received SIGINT, shutting down gracefully...');
   await disconnectDB();
+  await closeRedis();
   server.close(() => process.exit(0));
 });
 
 process.on('SIGTERM', async () => {
   console.log('🛑 Received SIGTERM, shutting down gracefully...');
   await disconnectDB();
+  await closeRedis();
   server.close(() => process.exit(0));
 });
 

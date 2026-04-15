@@ -9,22 +9,36 @@ const LOCKOUT_MAX = 5;
 const LOCKOUT_TTL = 30 * 60; // 30 minutes in seconds
 const REFRESH_TTL = 30 * 24 * 60 * 60; // 30 days
 
+// User access token: 15 minutes (standard security)
 const generateToken = (id, tokenVersion = 0, role = 'doctor') =>
   jwt.sign({ id, tokenVersion, role }, process.env.JWT_SECRET, { expiresIn: '15m', algorithm: 'HS256' });
+
+// Doctor access token: 1 hour (longer sessions with patients)
+// Doctors need longer token validity because:
+// 1. They conduct 45-60 minute therapy sessions
+// 2. They review patient records during sessions
+// 3. They write session notes immediately after
+// 4. Frequent re-authentication disrupts clinical workflow
+const generateDoctorToken = (id, tokenVersion = 0, role = 'doctor') =>
+  jwt.sign({ id, tokenVersion, role }, process.env.JWT_SECRET, { expiresIn: '1h', algorithm: 'HS256' });
 
 const generateRefreshToken = (id) =>
   jwt.sign({ id, type: 'refresh' }, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh', { expiresIn: '30d', algorithm: 'HS256' });
 
-async function storeRefreshToken(userId, refreshToken) {
+async function storeRefreshTokenHash(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await redisClient.RefreshToken.set(userId, hash, REFRESH_TTL);
+  await redisClient.storeRefreshToken(userId, hash, REFRESH_TTL);
+}
+
+async function deleteRefreshTokenHash(userId) {
+  await redisClient.deleteRefreshToken(userId);
 }
 
 // Set HttpOnly cookies for doctor auth — mirrors authController.setAuthCookies
 function setDoctorAuthCookies(res, token, refreshToken) {
   const isProd = process.env.NODE_ENV === 'production';
   const cookieOpts = { httpOnly: true, secure: isProd, sameSite: 'strict', path: '/' };
-  res.cookie('mg_token', token, { ...cookieOpts, maxAge: 15 * 60 * 1000 }); // 15 min for doctors (matches user tokens)
+  res.cookie('mg_token', token, { ...cookieOpts, maxAge: 60 * 60 * 1000 }); // 1 hour for doctors (longer sessions)
   if (refreshToken) {
     res.cookie('mg_refresh', refreshToken, { ...cookieOpts, maxAge: 30 * 24 * 60 * 60 * 1000 });
   }
@@ -67,9 +81,9 @@ const doctorRegisterAuth = async (req, res) => {
       badges: [],
     });
 
-    const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
+    const token = generateDoctorToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
     setDoctorAuthCookies(res, token, refreshToken);
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
@@ -93,8 +107,8 @@ const doctorLogin = async (req, res) => {
 
     // Check lockout
     const lockKey = `doctor_lockout:${emailKey}`;
-    const attempts = await redisClient.getRateLimitCount(lockKey);
-    if (attempts >= LOCKOUT_MAX) {
+    const isLockedOut = await redisClient.isDoctorLockedOut(emailKey);
+    if (isLockedOut) {
       return res.status(429).json({
         success: false,
         message: `Account locked due to too many failed attempts. Try again in 30 minutes.`,
@@ -105,7 +119,7 @@ const doctorLogin = async (req, res) => {
     const doctor = await Doctor.findOne({ email: emailKey });
     if (!doctor) {
       // Increment lockout counter even for non-existent emails (prevent enumeration)
-      await redisClient.Lockout.increment(emailKey);
+      await redisClient.incrementLoginAttempts(emailKey);
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
@@ -123,9 +137,11 @@ const doctorLogin = async (req, res) => {
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       // Increment lockout counter
-      const newAttempts = await redisClient.Lockout.increment(emailKey);
+      const newAttempts = await redisClient.incrementLoginAttempts(emailKey);
       const remaining = LOCKOUT_MAX - newAttempts;
       if (remaining <= 0) {
+        // Set lockout
+        await redisClient.setDoctorLockout(emailKey, LOCKOUT_TTL);
         logger.warn(`Doctor account locked: ${emailKey}`);
         
         // Send lockout notification email
@@ -184,11 +200,11 @@ const doctorLogin = async (req, res) => {
     }
 
     // Successful login — clear lockout counter
-    await redisClient.Lockout.reset(emailKey);
+    await redisClient.resetLoginAttempts(emailKey);
 
-    const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
+    const token = generateDoctorToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     // v2 arch: track last login for account activity
     User.findByIdAndUpdate(user._id, {
@@ -264,9 +280,9 @@ const setupPassword = async (req, res) => {
       role: 'doctor', linkedDoctorId: doctorId, badges: [],
     });
 
-    const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
+    const token = generateDoctorToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
     setDoctorAuthCookies(res, token, refreshToken);
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');

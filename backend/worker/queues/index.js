@@ -19,6 +19,12 @@ function getConnection() {
       maxRetriesPerRequest: null, // required by BullMQ
       enableReadyCheck: false,
     });
+    
+    // Add error handler to prevent warnings
+    _connection.on('error', (err) => {
+      logger.error('BullMQ Redis connection error:', err.message);
+    });
+    
     return _connection;
   } catch (err) {
     logger.warn('BullMQ: Redis connection failed — queues disabled: ' + err.message);

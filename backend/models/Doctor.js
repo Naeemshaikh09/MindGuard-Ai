@@ -247,7 +247,7 @@ doctorSchema.post('findOneAndUpdate', function (doc) {
 // Encrypt sensitive bank details before saving (DPDP Act 2023 compliance)
 const { encrypt, decrypt } = require('../utils/encrypt');
 
-doctorSchema.pre('save', function(next) {
+doctorSchema.pre('save', async function() {
   // Encrypt accountNumber if modified and not already encrypted
   if (this.isModified('bankDetails.accountNumber') && this.bankDetails.accountNumber) {
     // Check if already encrypted (contains colons from iv:tag:ciphertext format)
@@ -255,7 +255,7 @@ doctorSchema.pre('save', function(next) {
       try {
         this.bankDetails.accountNumber = encrypt(this.bankDetails.accountNumber);
       } catch (error) {
-        return next(error);
+        throw error;
       }
     }
   }
@@ -266,12 +266,10 @@ doctorSchema.pre('save', function(next) {
       try {
         this.bankDetails.ifscCode = encrypt(this.bankDetails.ifscCode);
       } catch (error) {
-        return next(error);
+        throw error;
       }
     }
   }
-  
-  next();
 });
 
 // Helper method to get decrypted bank details

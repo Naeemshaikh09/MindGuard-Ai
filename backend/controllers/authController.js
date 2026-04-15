@@ -79,14 +79,14 @@ function clearAuthCookies(res) {
 }
 
 // Store SHA-256 hash of refresh token in Redis
-async function storeRefreshToken(userId, refreshToken) {
+async function storeRefreshTokenHash(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await redisClient.RefreshToken.set(userId, hash, REFRESH_TTL);
+  await redisClient.storeRefreshToken(userId, hash, REFRESH_TTL);
 }
 
 // Delete refresh token from Redis on logout
-async function deleteRefreshToken(userId) {
-  await redisClient.RefreshToken.delete(userId);
+async function deleteRefreshTokenHash(userId) {
+  await redisClient.deleteRefreshToken(userId);
 }
 
 const register = async (req, res) => {
@@ -154,7 +154,7 @@ const register = async (req, res) => {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
@@ -238,7 +238,7 @@ const login = async (req, res) => {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     // Track last login for account activity display
     User.findByIdAndUpdate(user._id, {
@@ -578,7 +578,7 @@ async function googleAuth(req, res) {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
@@ -734,7 +734,7 @@ async function verifyPhoneOTP(req, res) {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
@@ -847,7 +847,7 @@ module.exports = {
 async function logout(req, res) {
   try {
     await User.findByIdAndUpdate(req.user._id, { $inc: { tokenVersion: 1 } });
-    await deleteRefreshToken(req.user._id);
+    await deleteRefreshTokenHash(req.user._id);
     
     // Clear session security data
     const { clearSessionFingerprint } = require('../middleware/sessionSecurity');
@@ -873,7 +873,7 @@ async function refreshToken(req, res) {
 
     // Validate hash against Redis — prevents use of stolen/logged-out tokens
     const incomingHash = crypto.createHash('sha256').update(token).digest('hex');
-    const isValid = await redisClient.RefreshToken.verify(decoded.id, incomingHash);
+    const isValid = await redisClient.verifyRefreshToken(decoded.id, incomingHash);
     
     if (!isValid) {
       // Possible replay attack — log it
@@ -888,12 +888,12 @@ async function refreshToken(req, res) {
     }
 
     // Token rotation: delete old hash, issue new tokens
-    await redisClient.RefreshToken.delete(decoded.id);
+    await redisClient.deleteRefreshToken(decoded.id);
 
     const user = await User.findById(decoded.id).select('tokenVersion');
     const newAccessToken = generateToken(decoded.id, user?.tokenVersion || 0);
     const newRefreshToken = generateRefreshToken(decoded.id);
-    await storeRefreshToken(decoded.id, newRefreshToken);
+    await storeRefreshTokenHash(decoded.id, newRefreshToken);
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');

@@ -54,10 +54,13 @@ function setAuthCookies(res, token, refreshToken) {
   });
 }
 
-async function storeRefreshToken(userId, refreshToken) {
+async function storeRefreshTokenHash(userId, refreshToken) {
   const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  const redis = require('./redisClient');
-  await redis.RefreshToken.set(userId, hash, REFRESH_TTL);
+  await redis.storeRefreshToken(userId, hash, REFRESH_TTL);
+}
+
+async function deleteRefreshTokenHash(userId) {
+  await redis.deleteRefreshToken(userId);
 }
 
 // ─── FACEBOOK AUTH ────────────────────────────────────────────────────────────
@@ -135,7 +138,7 @@ async function facebookAuth(req, res) {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
@@ -259,7 +262,7 @@ async function githubAuth(req, res) {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
@@ -384,7 +387,7 @@ async function linkedinAuth(req, res) {
 
     const token = generateToken(user._id, user.tokenVersion || 0);
     const refreshToken = generateRefreshToken(user._id);
-    await storeRefreshToken(user._id, refreshToken);
+    await storeRefreshTokenHash(user._id, refreshToken);
 
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
