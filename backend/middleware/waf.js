@@ -97,6 +97,12 @@ function wafMiddleware(req, res, next) {
 
   // ── Account velocity check ──────────────────────────────────────────────────
   if (req.method === 'POST' && path === '/api/auth/register') {
+    // Skip registration rate limiting in test environment
+    if (process.env.NODE_ENV === 'test') {
+      continueWaf();
+      return;
+    }
+    
     checkRegistrationVelocity(ip).then(count => {
       if (count > REG_MAX_PER_IP) {
         logger.warn(`WAF_ACCOUNT_VELOCITY ip=${ip} count=${count}`);

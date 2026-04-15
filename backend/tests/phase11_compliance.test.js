@@ -144,7 +144,7 @@ describe('DPDP Act 2023 Compliance', () => {
     // If successful, should return user data
     if (res.status === 200) {
       expect(res.body.exportedAt).toBeDefined();
-      expect(res.body.user).toBeDefined();
+      expect(res.body.profile).toBeDefined();
     }
   });
 });

@@ -285,7 +285,7 @@ const login = async (req, res) => {
 
 const getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select('-password');
+    const user = await User.findById(req.user._id).select('-password -tokenVersion -twoFactorSecret');
 
     return res.json({
       success: true,
@@ -333,7 +333,7 @@ const updateProfile = async (req, res) => {
     const user = await User.findByIdAndUpdate(req.user._id, updateData, {
       returnDocument: 'after',
       runValidators: true,
-    }).select('-password');
+    }).select('-password -tokenVersion -twoFactorSecret');
 
     return res.json({
       success: true,
@@ -974,7 +974,7 @@ async function updateOnboarding(req, res) {
     if (workStatus) update.workStatus = workStatus;
     if (city) update.city = city;
 
-    const user = await User.findByIdAndUpdate(req.user._id, update, { returnDocument: 'after' }).select('-password');
+    const user = await User.findByIdAndUpdate(req.user._id, update, { returnDocument: 'after' }).select('-password -tokenVersion -twoFactorSecret');
     return res.json({ success: true, message: 'Onboarding saved', data: { user } });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
