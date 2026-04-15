@@ -6,6 +6,41 @@ const Doctor = require('../models/Doctor');
 const logger = require('../utils/logger');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
+// Multer error handler middleware
+const handleMulterError = (err, req, res, next) => {
+  if (err) {
+    logger.warn(`UPLOAD_ERROR: ${err.message} from IP ${req.ip}`);
+    
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ success: false, message: 'File too large. Maximum size is 5MB.' });
+    }
+    
+    if (err.code === 'LIMIT_FILE_COUNT') {
+      return res.status(400).json({ success: false, message: 'Too many files. Maximum 3 files per request.' });
+    }
+    
+    if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({ success: false, message: 'Unexpected file field.' });
+    }
+    
+    // File filter errors (MIME type, extension, etc.)
+    if (err.message.includes('File type not allowed') || 
+        err.message.includes('File extension not allowed') ||
+        err.message.includes('Suspicious file name')) {
+      return res.status(415).json({ success: false, message: err.message });
+    }
+    
+    // Magic byte validation errors
+    if (err.message.includes('mismatch') || err.message.includes('does not match')) {
+      return res.status(422).json({ success: false, message: err.message });
+    }
+    
+    // Generic multer error
+    return res.status(400).json({ success: false, message: 'File upload error: ' + err.message });
+  }
+  next();
+};
+
 // Upload rate limit: 10 files per hour — user ID preferred, IP fallback via ipKeyGenerator
 const uploadLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
@@ -26,6 +61,7 @@ router.post(
     { name: 'panCard', maxCount: 1 },
     { name: 'selfiePhoto', maxCount: 1 },
   ]),
+  handleMulterError,
   async (req, res) => {
     try {
       const { doctorId } = req.body;
@@ -85,6 +121,7 @@ router.post(
   protect,
   uploadLimiter,
   upload.single('photo'),
+  handleMulterError,
   async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
@@ -106,6 +143,7 @@ router.post(
   protect,
   uploadLimiter,
   upload.single('file'),
+  handleMulterError,
   async (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
