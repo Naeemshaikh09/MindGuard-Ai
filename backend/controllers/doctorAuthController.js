@@ -104,8 +104,8 @@ const doctorLogin = async (req, res) => {
     // Find doctor by email
     const doctor = await Doctor.findOne({ email: emailKey });
     if (!doctor) {
-      // Increment lockout counter
-      await redisClient.incrementRateLimit(lockKey, LOCKOUT_TTL);
+      // Increment lockout counter even for non-existent emails (prevent enumeration)
+      await redisClient.Lockout.increment(emailKey);
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
@@ -123,7 +123,7 @@ const doctorLogin = async (req, res) => {
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       // Increment lockout counter
-      const newAttempts = await redisClient.incrementRateLimit(lockKey, LOCKOUT_TTL);
+      const newAttempts = await redisClient.Lockout.increment(emailKey);
       const remaining = LOCKOUT_MAX - newAttempts;
       if (remaining <= 0) {
         logger.warn(`Doctor account locked: ${emailKey}`);
@@ -183,8 +183,8 @@ const doctorLogin = async (req, res) => {
       return res.status(401).json({ success: false, message: `Invalid email or password. ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.` });
     }
 
-    // Successful login — clear lockout counter (delete the key)
-    await redisClient.getRedisClient()?.del(lockKey).catch(() => {});
+    // Successful login — clear lockout counter
+    await redisClient.Lockout.reset(emailKey);
 
     const token = generateToken(user._id, user.tokenVersion || 0, 'doctor');
     const refreshToken = generateRefreshToken(user._id);
