@@ -417,10 +417,11 @@ describe('Phase 8 — Consent Integration Tests', () => {
       if (res.status === 200) {
         const consents = res.body.data.consents;
         // Should have at least the consents we just created (if not rate limited)
-        if (res1.status === 201 && res2.status === 201 && res3.status === 201) {
-          expect(consents.length).toBeGreaterThanOrEqual(3);
+        const successfulRequests = [res1, res2, res3].filter(r => [200, 201].includes(r.status));
+        if (successfulRequests.length > 0) {
+          expect(consents.length).toBeGreaterThanOrEqual(successfulRequests.length);
         } else {
-          // If some were rate limited, just check we got some consents
+          // If all were rate limited, just check we got some consents (could be from previous tests)
           expect(consents.length).toBeGreaterThanOrEqual(0);
         }
         
