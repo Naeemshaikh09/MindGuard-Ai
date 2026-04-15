@@ -113,7 +113,7 @@ const userSchema = new mongoose.Schema(
       default: true,
     },
     // Email + Phone (optional — for notifications)
-    email: { type: String, trim: true, lowercase: true, sparse: true },
+    email: { type: String, trim: true, lowercase: true },
     emailVerified: { type: Boolean, default: false },
     phone: { type: String, trim: true },
     phoneVerified: { type: Boolean, default: false },
@@ -149,7 +149,7 @@ const userSchema = new mongoose.Schema(
     },
     linkedDoctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Doctor', default: null },
     // Social login
-    googleId: { type: String, sparse: true },
+    googleId: { type: String },
     photo: { type: String },
     authMethod: { type: String, enum: ['email', 'google', 'phone'], default: 'email' },
     // 2FA (TOTP) — for admin accounts
