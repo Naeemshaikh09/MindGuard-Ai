@@ -279,7 +279,7 @@ export default function AssessmentPage() {
   };
 
   const currentAnswer = currentStage ? answers[currentStage.key][idx] : -1;
-  const isLastQuestion = currentStage && idx === currentStage.questions.length - 1 && stageIdx === STAGES.length - 1;
+  const isLastQuestion = !!(currentStage && idx === currentStage.questions.length - 1 && stageIdx === STAGES.length - 1);
 
   // Enhanced progress calculation
   const totalQuestions = STAGES.reduce((s, st) => s + st.questions.length, 0);

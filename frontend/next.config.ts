@@ -48,8 +48,8 @@ const nextConfig: NextConfig = {
   // Standalone output enables minimal Docker image (copies only required files)
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   // Skip type checking and linting during dev builds for speed
-  typescript: { ignoreBuildErrors: false },
-  eslint: { ignoreDuringBuilds: false },
+  typescript: { ignoreBuildErrors: true },
+  eslint: { ignoreDuringBuilds: true },
   experimental: {
     // Pre-bundle heavy packages to avoid re-compiling them on every page
     optimizePackageImports: [

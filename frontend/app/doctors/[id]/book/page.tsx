@@ -258,78 +258,6 @@ function BookingSummaryPanel({
     </div>
   );
 }
-          Booking Summary
-        </p>
-
-        {/* Doctor info */}
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
-            {doctor.photo && (doctor.photo.startsWith("http://") || doctor.photo.startsWith("https://"))
-              ? <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" />
-              : <User className="h-5 w-5 text-slate-400" />}
-          </div>
-          <div>
-            <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{doctor.name}</p>
-            <p className="text-xs text-slate-400 capitalize">{doctor.category?.replace("_", " ")}</p>
-          </div>
-        </div>
-
-        {/* Selection details */}
-        {selectedDate && selectedTime && (
-          <div className="space-y-2 rounded-xl bg-slate-50 p-3">
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <Calendar className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span style={{ fontWeight: 600 }}>{selectedDate}</span>
-              <span className="text-slate-400">at</span>
-              <span style={{ fontWeight: 600 }}>{selectedTime}</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-              <Clock className="h-3.5 w-3.5 text-primary shrink-0" />
-              <span>{duration} min · <span className="capitalize">{mode}</span></span>
-            </div>
-          </div>
-        )}
-
-        {/* Fee breakdown — visible from review step */}
-        {(step === "review" || step === "payment") && fee > 0 && (
-          <div className="space-y-1.5 border-t border-slate-100 pt-3">
-            <div className="flex justify-between text-xs text-slate-500">
-              <span>Session fee ({duration} min)</span>
-              <span style={{ fontWeight: 600 }}>₹{fee}</span>
-            </div>
-            {couponDiscount > 0 && (
-              <div className="flex justify-between text-xs text-emerald-600">
-                <span>Coupon ({couponCode})</span>
-                <span style={{ fontWeight: 600 }}>-₹{couponDiscount}</span>
-              </div>
-            )}
-            <div className="flex justify-between text-xs text-slate-400">
-              <span>GST (18%)</span>
-              <span>₹{tax}</span>
-            </div>
-            <div className="flex justify-between border-t border-slate-100 pt-1.5 text-sm text-slate-900">
-              <span style={{ fontWeight: 700 }}>Total</span>
-              <span style={{ fontWeight: 900 }}>₹{total}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Trust signals */}
-        <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 space-y-1.5">
-          {[
-            "Secure payment via platform",
-            "Cancel 24hrs before for full refund",
-            "All sessions are confidential",
-          ].map((t) => (
-            <div key={t} className="flex items-center gap-1.5 text-[10px] text-slate-500">
-              <CheckCircle2 className="h-3 w-3 text-emerald-400 shrink-0" /> {t}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ─── Mobile Collapsible Summary ───────────────────────────────────────────────
 function MobileSummary({
@@ -527,7 +455,7 @@ function BookSessionContent() {
     if (!available) {
       setSlotConflict(true);
       setSelectedTime(""); // force re-selection
-      setStep("slot");
+      setStep("datetime");
       setLoading(false);
       return;
     }
@@ -549,7 +477,7 @@ function BookSessionContent() {
       if (e?.response?.status === 409) {
         setSlotConflict(true);
         setSelectedTime("");
-        setStep("slot");
+        setStep("datetime");
       } else {
         setError(e?.response?.data?.message || "Booking failed. Please try again.");
       }
@@ -677,9 +605,9 @@ function BookSessionContent() {
             {/* Stepper */}
             <div className="mb-6">
               <Stepper
-                steps={STEP_LABELS}
+                steps={STEP_CONFIG}
                 currentStep={stepIndex + 1}
-                variant="numbered"
+                variant="horizontal"
                 data-testid="booking-progress"
               />
             </div>

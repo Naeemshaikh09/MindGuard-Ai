@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 interface CrisisBannerProps {
   severity?: 'high' | 'critical';
+  variant?: 'alert' | 'info' | 'emergency' | 'expanded';
   message?: string;
   onDismiss?: () => void;
 }

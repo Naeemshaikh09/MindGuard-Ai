@@ -61,7 +61,7 @@ export default function DeveloperConsolePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastRefresh, setLastRefresh] = useState(new Date());
-  const [tab, setTab] = useState<"overview" | "users" | "doctors" | "revenue" | "ai" | "moderation" | "activity">("overview");
+  const [tab, setTab] = useState<"overview" | "users" | "doctors" | "revenue" | "ai" | "moderation" | "activity" | "workers">("overview");
 
   useEffect(() => {
     const user = getStoredUser();

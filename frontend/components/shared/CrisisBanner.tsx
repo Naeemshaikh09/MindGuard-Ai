@@ -4,7 +4,7 @@ import { AlertTriangle, Phone, MessageCircle, X } from 'lucide-react';
 import { useState } from 'react';
 
 interface CrisisBannerProps {
-  variant?: 'alert' | 'info' | 'emergency';
+  variant?: 'alert' | 'info' | 'emergency' | 'expanded';
   dismissible?: boolean;
   onDismiss?: () => void;
   className?: string;

@@ -159,7 +159,7 @@ function AssessmentResultsContent() {
                 {/* Crisis escalation — show prominently when severe scores detected */}
                 {(phq9?.severity === "severe" || phq9?.severity === "moderately_severe" ||
                   gad7?.severity === "severe" || gad7?.severity === "moderately_severe") && (
-                  <CrisisBanner variant="expanded" />
+                  <CrisisBanner variant="emergency" />
                 )}
 
                 {/* Next Recommended Action — top priority per design spec §10 */}

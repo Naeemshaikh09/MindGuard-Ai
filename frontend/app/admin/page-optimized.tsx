@@ -250,7 +250,7 @@ const MetricCardsGrid = dynamic(
 
 // Quick actions grid - loads last (below fold)
 const QuickActionsGrid = dynamic(
-  () => import("@/components/admin/QuickActionsGrid"),
+  () => import("@/components/admin/QuickActionsGrid").then(mod => mod.default),
   {
     loading: () => (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">

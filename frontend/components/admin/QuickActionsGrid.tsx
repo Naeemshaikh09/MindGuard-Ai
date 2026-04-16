@@ -61,3 +61,5 @@ export function QuickActionsGrid() {
     </div>
   );
 }
+
+export default QuickActionsGrid;
