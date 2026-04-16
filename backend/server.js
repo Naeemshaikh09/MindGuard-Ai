@@ -30,9 +30,26 @@ const logger = require('./utils/logger');
 
 const { requestTracer } = require('./middleware/requestTracer');
 
-connectDB();
-initRedis(); // Initialize Redis connection (optional in dev, required in production)
+// Start server initialization
+(async () => {
+  try {
+    console.log('🔄 Connecting to MongoDB...');
+    await connectDB();
+    console.log('✅ MongoDB connected successfully');
+    
+    console.log('🔄 Initializing Redis...');
+    initRedis(); // Initialize Redis connection (optional in dev, required in production)
+    console.log('✅ Redis initialized');
+    
+    startServer();
+  } catch (error) {
+    logger.error('❌ Server initialization failed:', error.message);
+    console.error('❌ Server initialization failed:', error.message);
+    process.exit(1);
+  }
+})();
 
+function startServer() {
 const app = express();
 const server = require('http').createServer(app);
 
@@ -293,6 +310,10 @@ server.listen(PORT, () => {
     redis: process.env.REDIS_URL ? 'configured' : 'not configured (in-memory fallback)',
   });
   
+  console.log(`✅ Server running on port ${PORT}`);
+  console.log(`✅ Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`✅ Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:3001'}`);
+  
   // Sync MongoDB indexes after startup (non-blocking)
   setImmediate(() => {
     const { ensureIndexes } = require('./utils/ensureIndexes');
@@ -302,7 +323,10 @@ server.listen(PORT, () => {
   });
 }).on('error', (err) => {
   logger.error('Server startup error', { error: err.message });
+  console.error('❌ Server startup error:', err.message);
 });
+
+} // End of startServer function
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
