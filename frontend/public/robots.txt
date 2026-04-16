@@ -1,0 +1,19 @@
+# robots.txt for MindGuard AI
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /doctor-dashboard/
+Disallow: /settings/
+Disallow: /bookings/
+Disallow: /chat/
+Disallow: /journal/
+Disallow: /assessment/results/
+
+# Sitemap
+Sitemap: https://mindguard.ai/sitemap.xml
+
+# Crawl delay (be nice to servers)
+Crawl-delay: 10
