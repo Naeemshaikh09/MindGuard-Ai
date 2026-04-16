@@ -10,8 +10,6 @@ const MONGO_OPTIONS = {
   minPoolSize: 5,        // INCREASED: keep more connections warm (was 2)
   connectTimeoutMS: 10000,
   maxIdleTimeMS: 30000,  // NEW: close idle connections after 30s
-  bufferMaxEntries: 0,   // NEW: disable mongoose buffering for better error handling
-  bufferCommands: false, // NEW: disable command buffering
   heartbeatFrequencyMS: 10000, // NEW: check connection health every 10s
 };
 
