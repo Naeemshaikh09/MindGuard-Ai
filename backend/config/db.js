@@ -6,9 +6,13 @@ let mongod = null;
 const MONGO_OPTIONS = {
   serverSelectionTimeoutMS: 10000, // fail fast if Atlas is unreachable
   socketTimeoutMS: 45000,
-  maxPoolSize: 20,       // max concurrent connections (default 5 is too low for production)
-  minPoolSize: 2,        // keep at least 2 connections warm
+  maxPoolSize: 50,       // INCREASED: max concurrent connections for high load (was 20)
+  minPoolSize: 5,        // INCREASED: keep more connections warm (was 2)
   connectTimeoutMS: 10000,
+  maxIdleTimeMS: 30000,  // NEW: close idle connections after 30s
+  bufferMaxEntries: 0,   // NEW: disable mongoose buffering for better error handling
+  bufferCommands: false, // NEW: disable command buffering
+  heartbeatFrequencyMS: 10000, // NEW: check connection health every 10s
 };
 
 const MAX_RETRIES = 3;

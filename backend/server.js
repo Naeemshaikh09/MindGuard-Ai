@@ -4,6 +4,11 @@ require('dotenv').config(); // MUST be first
 const { validateEnv } = require('./utils/validateEnv');
 validateEnv();
 
+// ─── HIGH CONCURRENCY OPTIMIZATIONS ─────────────────────────────────────────
+// Optimize Node.js for high-concurrency scenarios
+process.env.UV_THREADPOOL_SIZE = process.env.UV_THREADPOOL_SIZE || '128'; // Increase thread pool
+process.setMaxListeners(0); // Remove EventEmitter listener limit
+
 // ─── HTTPS redirect — production only ────────────────────────────────────────
 // Must be applied before any route handlers. Handles reverse-proxy forwarding.
 // Note: Railway/Render/Heroku set X-Forwarded-Proto; trust proxy must be enabled.
@@ -61,6 +66,10 @@ app.use(detectCookieManipulation);
 
 // Request tracing — assigns X-Request-ID to every request
 app.use(requestTracer);
+
+// Metrics tracking — monitor request performance
+const { trackRequest } = require('./routes/metricsRoutes');
+app.use(trackRequest);
 
 // Security + middleware — hardened helmet with CSP
 app.use(helmet({
@@ -158,6 +167,10 @@ app.use((req, res, next) => {
   next();
 });
 
+// Response caching for high-concurrency optimization
+const { autoCache } = require('./middleware/caching');
+app.use('/api', autoCache);
+
 // Security event logging (4xx/5xx monitoring)
 app.use(require('./middleware/securityLogger').responseLogger);
 
@@ -204,6 +217,10 @@ app.use('/api/care-path', require('./routes/carePathRoutes'));
 app.use('/api/programs', require('./routes/recoveryRoutes'));
 app.use('/api/admin/worker', require('./routes/workerRoutes'));
 app.use('/whatsapp', require('./routes/whatsappRoutes'));
+
+// Metrics and monitoring
+const { router: metricsRouter } = require('./routes/metricsRoutes');
+app.use('/api/metrics', metricsRouter);
 
 // ─── Health + Readiness endpoints ────────────────────────────────────────────
 const DB_STATES = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };

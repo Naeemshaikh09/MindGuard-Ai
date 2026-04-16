@@ -1,0 +1,40 @@
+# Railway Configuration for MindGuard AI
+# Production-ready multi-instance deployment with auto-scaling
+
+[build]
+  builder = "DOCKERFILE"
+  dockerfilePath = "Dockerfile"
+
+[deploy]
+  # Multi-instance configuration
+  numReplicas = 3
+  
+  # Health checks
+  healthcheckPath = "/api/health"
+  healthcheckTimeout = 10
+  
+  # Restart policy
+  restartPolicyType = "ON_FAILURE"
+  restartPolicyMaxRetries = 3
+
+[scaling]
+  # Auto-scaling configuration
+  minReplicas = 2      # Always keep 2 instances running
+  maxReplicas = 10     # Scale up to 10 during peak load
+  
+  # CPU-based scaling
+  targetCPU = 70       # Scale up when CPU > 70%
+  
+  # Memory-based scaling
+  targetMemory = 80    # Scale up when memory > 80%
+  
+  # Request-based scaling (if supported)
+  targetRequests = 1000  # Scale up when req/s > 1000
+  
+  # Scale-down delay
+  scaleDownDelay = 300   # Wait 5 minutes before scaling down
+
+[environment]
+  # Environment variables (set in Railway dashboard)
+  NODE_ENV = "production"
+  PORT = "5000"
