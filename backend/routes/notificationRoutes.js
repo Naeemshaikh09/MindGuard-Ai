@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
+const { validateBody } = require('../utils/validation');
+const { notificationSchemas } = require('../utils/validation');
 const { getNotifications, markAllRead, markRead } = require('../controllers/notificationController');
 
 function safeErr(res, err) {
@@ -10,7 +12,7 @@ function safeErr(res, err) {
 
 router.get('/', protect, getNotifications);
 router.put('/read-all', protect, markAllRead);
-router.put('/:id/read', protect, markRead);
+router.put('/:id/read', protect, validateBody(notificationSchemas.markRead), markRead);
 
 // Admin: send notification to a specific user
 router.post('/', protect, async (req, res) => {

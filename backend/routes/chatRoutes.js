@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = require('express-rate-limit');
-
+const { validateBody, chatSchemas } = require('../utils/validation');
 const chatController = require('../controllers/chatController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -22,7 +22,7 @@ const chatRateLimit = rateLimit({
 
 router.get('/ping', (req, res) => res.json({ success: true, message: 'Chat route working' }));
 
-router.post('/send', protect, chatRateLimit, chatController.sendMessage);
+router.post('/send', protect, chatRateLimit, validateBody(chatSchemas.sendMessage), chatController.sendMessage);
 // SSE streaming endpoint — GET with query params (EventSource doesn't support POST body)
 // performance-blueprint §4.3: token-by-token streaming via generateContentStream()
 router.get('/stream', protect, chatRateLimit, chatController.sendMessageStream);

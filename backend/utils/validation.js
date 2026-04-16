@@ -224,6 +224,157 @@ const subscriptionSchemas = {
   }),
 };
 
+// ─── Chat Validation Schemas ────────────────────────────────────────────────
+
+const chatSchemas = {
+  sendMessage: Joi.object({
+    message: Joi.string().min(1).max(5000).required(),
+    sessionId: patterns.mongoId.optional(),
+  }),
+};
+
+// ─── Session Validation Schemas ─────────────────────────────────────────────
+
+const sessionSchemas = {
+  create: Joi.object({
+    bookingId: patterns.mongoId.required(),
+    scheduledAt: patterns.date.required(),
+  }),
+};
+
+// ─── Message Validation Schemas ─────────────────────────────────────────────
+
+const messageSchemas = {
+  send: Joi.object({
+    recipientId: patterns.mongoId.required(),
+    content: Joi.string().min(1).max(2000).required(),
+    bookingId: patterns.mongoId.optional(),
+  }),
+};
+
+// ─── Notification Validation Schemas ────────────────────────────────────────
+
+const notificationSchemas = {
+  markRead: Joi.object({
+    notificationIds: Joi.array().items(patterns.mongoId).min(1).required(),
+  }),
+};
+
+// ─── Forum Validation Schemas ───────────────────────────────────────────────
+
+const forumSchemas = {
+  createPost: Joi.object({
+    title: Joi.string().min(5).max(200).required(),
+    content: Joi.string().min(10).max(5000).required(),
+    category: Joi.string().valid('general', 'support', 'success-stories', 'resources', 'questions').optional(),
+    tags: Joi.array().items(Joi.string().max(50)).max(5).optional(),
+    isAnonymous: Joi.boolean().default(false),
+  }),
+
+  addComment: Joi.object({
+    content: Joi.string().min(1).max(1000).required(),
+  }),
+
+  reportPost: Joi.object({
+    reason: Joi.string().valid('spam', 'harassment', 'inappropriate', 'misinformation', 'other').required(),
+    details: Joi.string().max(500).optional(),
+  }),
+};
+
+// ─── Intake Form Validation Schemas ─────────────────────────────────────────
+
+const intakeSchemas = {
+  submit: Joi.object({
+    medicalHistory: Joi.string().max(2000).optional(),
+    currentMedications: Joi.string().max(1000).optional(),
+    allergies: Joi.string().max(500).optional(),
+    emergencyContact: Joi.object({
+      name: Joi.string().max(100).required(),
+      phone: patterns.phone.required(),
+      relationship: Joi.string().max(50).required(),
+    }).optional(),
+    symptoms: Joi.array().items(Joi.string()).optional(),
+    previousTherapy: Joi.boolean().optional(),
+    concerns: Joi.string().max(2000).optional(),
+  }),
+
+  generateSummary: Joi.object({
+    bookingId: patterns.mongoId.required(),
+  }),
+};
+
+// ─── Two Factor Auth Validation Schemas ─────────────────────────────────────
+
+const twoFactorSchemas = {
+  verify: Joi.object({
+    token: Joi.string().length(6).pattern(/^\d{6}$/).required(),
+  }),
+
+  disable: Joi.object({
+    token: Joi.string().length(6).pattern(/^\d{6}$/).required(),
+  }),
+};
+
+// ─── Admin Validation Schemas ───────────────────────────────────────────────
+
+const adminSchemas = {
+  moderatePost: Joi.object({
+    action: Joi.string().valid('approve', 'remove', 'escalate').required(),
+    reason: Joi.string().max(500).optional(),
+  }),
+
+  cancelBooking: Joi.object({
+    reason: Joi.string().min(5).max(500).required(),
+  }),
+
+  markNoShow: Joi.object({
+    party: Joi.string().valid('user', 'doctor').default('user'),
+  }),
+
+  forumBan: Joi.object({
+    reason: Joi.string().min(5).max(500).required(),
+  }),
+
+  processRefund: Joi.object({
+    reason: Joi.string().min(5).max(500).required(),
+  }),
+
+  addUserNote: Joi.object({
+    note: Joi.string().min(1).max(2000).required(),
+    category: Joi.string().valid('general', 'support', 'billing', 'technical', 'compliance').optional(),
+  }),
+
+  updateFeatureFlags: Joi.object({
+    flags: Joi.object().pattern(Joi.string(), Joi.boolean()).required(),
+  }),
+
+  requestCorrection: Joi.object({
+    reason: Joi.string().min(10).max(1000).required(),
+    fields: Joi.array().items(Joi.string()).min(1).required(),
+  }),
+
+  rejectDoctor: Joi.object({
+    reason: Joi.string().min(10).max(1000).required(),
+  }),
+
+  bulkAssign: Joi.object({
+    doctorIds: Joi.array().items(patterns.mongoId).min(1).max(50).required(),
+    adminId: patterns.mongoId.required(),
+  }),
+};
+
+// ─── Export Validation Schemas ──────────────────────────────────────────────
+
+const exportSchemas = {
+  requestPDFReport: Joi.object({
+    reportType: Joi.string().valid('wellness', 'assessment', 'mood', 'journal', 'complete').default('complete'),
+    dateRange: Joi.object({
+      startDate: patterns.date.optional(),
+      endDate: patterns.date.optional(),
+    }).optional(),
+  }),
+};
+
 // ─── Query Parameter Validation ─────────────────────────────────────────────
 
 const querySchemas = {
@@ -353,6 +504,15 @@ module.exports = {
   paymentSchemas,
   couponSchemas,
   subscriptionSchemas,
+  chatSchemas,
+  sessionSchemas,
+  messageSchemas,
+  notificationSchemas,
+  forumSchemas,
+  intakeSchemas,
+  twoFactorSchemas,
+  adminSchemas,
+  exportSchemas,
   querySchemas,
 
   // Middleware
