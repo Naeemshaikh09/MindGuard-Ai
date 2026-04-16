@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-
+const { validateBody, journalSchemas } = require('../utils/validation');
 const journalController = require('../controllers/journalController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -11,7 +11,7 @@ router.get('/ping', (req, res) => {
   });
 });
 
-router.post('/create', protect, journalController.createEntry);
+router.post('/create', protect, validateBody(journalSchemas.create), journalController.createEntry);
 router.get('/my', protect, journalController.getAllEntries);
 router.get('/all', protect, journalController.getAllEntries);
 router.get('/search', protect, journalController.searchEntries);

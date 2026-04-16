@@ -3,6 +3,7 @@ const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { require2FAForDoctor } = require('../middleware/require2FAForDoctor');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { validateBody, bookingSchemas } = require('../utils/validation');
 const {
   createBooking, processPayment, getMyBookings, getBookingById,
   cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF,
@@ -18,7 +19,7 @@ const bookingLimiter = rateLimit({
   standardHeaders: true, legacyHeaders: false,
 });
 
-router.post('/create', protect, bookingLimiter, createBooking);
+router.post('/create', protect, bookingLimiter, validateBody(bookingSchemas.create), createBooking);
 router.post('/:id/pay', protect, processPayment);
 router.get('/my', protect, require2FAForDoctor, getMyBookings);
 router.get('/check-slot', protect, checkSlotAvailability);
@@ -27,7 +28,7 @@ router.get('/report-status/:jobId', protect, require2FAForDoctor, getReportStatu
 router.get('/:id/invoice/download', protect, require2FAForDoctor, downloadInvoicePDF);
 router.get('/:id/invoice', protect, require2FAForDoctor, getInvoice);
 router.get('/:id', protect, require2FAForDoctor, getBookingById);
-router.put('/:id/cancel', protect, require2FAForDoctor, cancelBooking);
-router.put('/:id/reschedule', protect, require2FAForDoctor, rescheduleBooking);
+router.put('/:id/cancel', protect, require2FAForDoctor, validateBody(bookingSchemas.cancel), cancelBooking);
+router.put('/:id/reschedule', protect, require2FAForDoctor, validateBody(bookingSchemas.reschedule), rescheduleBooking);
 
 module.exports = router;
