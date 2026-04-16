@@ -200,6 +200,28 @@ const couponSchemas = {
     code: Joi.string().required(),
     amount: Joi.number().min(0).required(),
   }),
+
+  validate: Joi.object({
+    code: Joi.string().required(),
+  }),
+
+  update: Joi.object({
+    isActive: Joi.boolean().optional(),
+    usageLimit: Joi.number().integer().min(1).optional(),
+    validUntil: patterns.date.optional(),
+  }),
+};
+
+// ─── Subscription Validation Schemas ────────────────────────────────────────
+
+const subscriptionSchemas = {
+  upgrade: Joi.object({
+    planId: Joi.string().valid('free', 'plus', 'care').required(),
+  }),
+
+  cancel: Joi.object({
+    reason: Joi.string().max(500).optional(),
+  }),
 };
 
 // ─── Query Parameter Validation ─────────────────────────────────────────────
@@ -330,6 +352,7 @@ module.exports = {
   journalSchemas,
   paymentSchemas,
   couponSchemas,
+  subscriptionSchemas,
   querySchemas,
 
   // Middleware

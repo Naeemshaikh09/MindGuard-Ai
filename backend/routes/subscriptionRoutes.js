@@ -1,11 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
+const { validateBody, subscriptionSchemas } = require('../utils/validation');
 const { getMySub, upgradePlan, cancelSub, razorpayWebhook } = require('../controllers/subscriptionController');
 
 router.get('/my', protect, getMySub);
-router.post('/upgrade', protect, upgradePlan);
-router.post('/cancel', protect, cancelSub);
+router.post('/upgrade', protect, validateBody(subscriptionSchemas.upgrade), upgradePlan);
+router.post('/cancel', protect, validateBody(subscriptionSchemas.cancel), cancelSub);
 // Plans list — public, no auth needed
 router.get('/plans', (req, res) => {
   res.json({
