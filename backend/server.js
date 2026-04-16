@@ -326,8 +326,6 @@ server.listen(PORT, () => {
   console.error('❌ Server startup error:', err.message);
 });
 
-} // End of startServer function
-
 // Graceful shutdown
 process.on('SIGINT', async () => {
   logger.logShutdown('api', 'SIGINT');
@@ -360,3 +358,5 @@ process.on('uncaughtException', (err) => {
   });
   process.exit(1);
 });
+
+} // End of startServer function
