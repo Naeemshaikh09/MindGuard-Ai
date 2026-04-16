@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const { protect, requireVerifiedDoctor } = require('../middleware/authMiddleware');
+const { validateBody } = require('../utils/validation');
+const { doctorDashboardSchemas } = require('../utils/validation');
 
 // Safe error response — never leak internal error messages in production
 function safeErr(res, err) {
@@ -21,10 +23,10 @@ router.get('/earnings', protect, requireVerifiedDoctor, getDoctorEarnings);
 router.post('/payout-request', protect, requireVerifiedDoctor, requestPayout);
 
 // Availability and profile — accessible without full verification gate
-router.put('/availability', protect, updateAvailability);
+router.put('/availability', protect, validateBody(doctorDashboardSchemas.updateAvailability), updateAvailability);
 
 // Bank details / UPI setup for payouts
-router.put('/bank-details', protect, async (req, res) => {
+router.put('/bank-details', protect, validateBody(doctorDashboardSchemas.updateBankDetails), async (req, res) => {
   try {
     const { accountNumber, ifscCode, accountName, panNumber, upiId, phonePeNumber, paytmNumber } = req.body;
     const Doctor = require('../models/Doctor');
@@ -51,7 +53,7 @@ router.put('/bank-details', protect, async (req, res) => {
 });
 
 // Report routes
-router.post('/reports/create', protect, createReport);
+router.post('/reports/create', protect, validateBody(doctorDashboardSchemas.createReport), createReport);
 router.get('/reports', protect, getAdminReports);
 router.put('/reports/:id', protect, resolveReport);
 
@@ -83,7 +85,7 @@ router.get('/conversations', protect, requireVerifiedDoctor, async (req, res) =>
 });
 
 // Doctor profile update — accessible without full verification (for pending doctors to update profile)
-router.put('/profile', protect, async (req, res) => {
+router.put('/profile', protect, validateBody(doctorDashboardSchemas.updateProfile), async (req, res) => {
   try {
     const Doctor = require('../models/Doctor');
     const User = require('../models/User');

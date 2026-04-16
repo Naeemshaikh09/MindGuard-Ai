@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { upload, processUpload } = require('../middleware/fileUpload');
+const { validateBody } = require('../utils/validation');
+const { uploadSchemas } = require('../utils/validation');
 const Doctor = require('../models/Doctor');
 const logger = require('../utils/logger');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
@@ -54,6 +56,7 @@ router.post(
   '/doctor-documents',
   protect,
   uploadLimiter,
+  validateBody(uploadSchemas.doctorDocuments),
   upload.fields([
     { name: 'degreeCertificate', maxCount: 1 },
     { name: 'registrationProof', maxCount: 1 },
@@ -142,6 +145,7 @@ router.post(
   '/single',
   protect,
   uploadLimiter,
+  validateBody(uploadSchemas.single),
   upload.single('file'),
   handleMulterError,
   async (req, res) => {

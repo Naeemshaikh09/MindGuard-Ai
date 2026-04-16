@@ -375,6 +375,106 @@ const exportSchemas = {
   }),
 };
 
+// ─── Care Path Validation Schemas ───────────────────────────────────────────
+
+const carePathSchemas = {
+  generate: Joi.object({
+    assessmentId: patterns.mongoId.optional(),
+    symptoms: Joi.array().items(Joi.string()).optional(),
+    goals: Joi.array().items(Joi.string()).optional(),
+  }),
+};
+
+// ─── Recovery Program Validation Schemas ────────────────────────────────────
+
+const recoverySchemas = {
+  startProgram: Joi.object({
+    programId: patterns.mongoId.required(),
+  }),
+
+  completeDay: Joi.object({
+    programId: patterns.mongoId.required(),
+    day: Joi.number().integer().min(1).max(365).required(),
+    notes: Joi.string().max(500).optional(),
+  }),
+};
+
+// ─── Consent Validation Schemas ─────────────────────────────────────────────
+
+const consentSchemas = {
+  record: Joi.object({
+    type: Joi.string().valid('terms', 'privacy', 'data_sharing', 'recording', 'emergency_contact').required(),
+    version: Joi.string().max(20).required(),
+    agreed: Joi.boolean().required(),
+    metadata: Joi.object().optional(),
+  }),
+
+  triggerEmergency: Joi.object({
+    reason: Joi.string().min(10).max(500).required(),
+    severity: Joi.string().valid('low', 'medium', 'high', 'critical').default('high'),
+  }),
+};
+
+// ─── Doctor Dashboard Validation Schemas ────────────────────────────────────
+
+const doctorDashboardSchemas = {
+  updateAvailability: Joi.object({
+    availability: Joi.array().items(Joi.object({
+      day: Joi.string().valid('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday').required(),
+      slots: Joi.array().items(Joi.string()).required(),
+    })).min(1).required(),
+  }),
+
+  updateBankDetails: Joi.object({
+    accountNumber: Joi.string().min(8).max(20).optional(),
+    ifscCode: Joi.string().length(11).uppercase().optional(),
+    accountName: Joi.string().max(100).optional(),
+    panNumber: Joi.string().length(10).uppercase().optional(),
+    upiId: Joi.string().max(100).optional(),
+    phonePeNumber: patterns.phone.optional(),
+    paytmNumber: patterns.phone.optional(),
+  }),
+
+  createReport: Joi.object({
+    type: Joi.string().valid('bug', 'feature', 'abuse', 'other').required(),
+    title: Joi.string().min(5).max(200).required(),
+    description: Joi.string().min(10).max(2000).required(),
+    priority: Joi.string().valid('low', 'medium', 'high').default('medium'),
+  }),
+
+  updateProfile: Joi.object({
+    name: Joi.string().min(2).max(100).optional(),
+    bio: Joi.string().max(1000).optional(),
+    approachStyle: Joi.string().max(500).optional(),
+    sessionExpectations: Joi.string().max(500).optional(),
+    languages: Joi.array().items(Joi.string()).optional(),
+    specializations: Joi.array().items(Joi.string()).optional(),
+    sessionModes: Joi.array().items(Joi.string().valid('video', 'audio', 'chat')).optional(),
+    sessionFees: Joi.object({
+      video: Joi.number().min(0).max(100000).optional(),
+      audio: Joi.number().min(0).max(100000).optional(),
+      chat: Joi.number().min(0).max(100000).optional(),
+    }).optional(),
+    availability: Joi.array().items(Joi.object({
+      day: Joi.string().required(),
+      slots: Joi.array().items(Joi.string()).required(),
+    })).optional(),
+    photo: Joi.string().uri().optional().allow(''),
+  }),
+};
+
+// ─── Upload Validation Schemas ──────────────────────────────────────────────
+
+const uploadSchemas = {
+  doctorDocuments: Joi.object({
+    doctorId: patterns.mongoId.required(),
+  }),
+
+  single: Joi.object({
+    folder: Joi.string().valid('uploads', 'profile-photos', 'doctor-documents', 'reports').default('uploads'),
+  }),
+};
+
 // ─── Query Parameter Validation ─────────────────────────────────────────────
 
 const querySchemas = {
@@ -513,6 +613,11 @@ module.exports = {
   twoFactorSchemas,
   adminSchemas,
   exportSchemas,
+  carePathSchemas,
+  recoverySchemas,
+  consentSchemas,
+  doctorDashboardSchemas,
+  uploadSchemas,
   querySchemas,
 
   // Middleware
