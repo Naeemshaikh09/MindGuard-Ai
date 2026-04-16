@@ -4,6 +4,7 @@ const authController = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { makeStore } = require('../utils/rateLimitStore');
+const { validateBody, authSchemas } = require('../utils/validation');
 
 // ─── Rate limiters (Redis-backed in production, in-memory fallback in dev) ───
 
@@ -58,10 +59,10 @@ const refreshLimiter = rateLimit({
 });
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
-router.post('/register', registerLimiter, authController.register);
-router.post('/login', loginLimiter, authController.login);
+router.post('/register', registerLimiter, validateBody(authSchemas.register), authController.register);
+router.post('/login', loginLimiter, validateBody(authSchemas.login), authController.login);
 router.post('/google', authController.googleAuth);
-router.post('/refresh', refreshLimiter, authController.refreshToken);
+router.post('/refresh', refreshLimiter, validateBody(authSchemas.refreshToken), authController.refreshToken);
 router.post('/logout', protect, authController.logout);
 router.get('/me', protect, authController.getMe);
 router.put('/profile', protect, authController.updateProfile);
@@ -69,12 +70,12 @@ router.put('/onboarding', protect, authController.updateOnboarding);
 router.post('/verify-email/request', protect, otpLimiter, authController.requestEmailVerification);
 router.post('/verify-email/confirm', protect, authController.verifyEmail);
 router.delete('/account', protect, authController.deleteAccount);
-router.post('/forgot-password', resetLimiter, authController.requestPasswordReset);
-router.post('/reset-password', resetLimiter, authController.verifyOTPAndReset);
+router.post('/forgot-password', resetLimiter, validateBody(authSchemas.resetPassword), authController.requestPasswordReset);
+router.post('/reset-password', resetLimiter, validateBody(authSchemas.updatePassword), authController.verifyOTPAndReset);
 
 // ─── Phone OTP (Feature 2 — PDF) ─────────────────────────────────────────────
 router.post('/send-otp', otpLimiter, authController.sendPhoneOTP);
-router.post('/verify-otp', loginLimiter, authController.verifyPhoneOTP);
+router.post('/verify-otp', loginLimiter, validateBody(authSchemas.verifyOTP), authController.verifyPhoneOTP);
 
 // ─── Privacy / Consent Dashboard (Feature 7 — PDF) ───────────────────────────
 router.get('/privacy', protect, authController.getPrivacySettings);

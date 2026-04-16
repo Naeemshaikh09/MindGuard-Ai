@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { validateBody, doctorSchemas } = require('../utils/validation');
 const {
   getDoctors, getDoctorById, getDoctorSlots,
   registerDoctor, addReview, matchDoctors, getDoctorCompleteness,
@@ -48,7 +49,7 @@ router.get('/:id/next-slots', getNextAvailableSlots);
 router.get('/:id/completeness', protect, getDoctorCompleteness);
 
 // Auth required
-router.post('/register', doctorRegisterLimiter, registerDoctor);
+router.post('/register', doctorRegisterLimiter, validateBody(doctorSchemas.register), registerDoctor);
 router.post('/:id/review', protect, reviewLimiter, addReview);
 
 module.exports = router;
