@@ -1,4 +1,5 @@
 const ConsentLog = require('../models/ConsentLog');
+const logger = require('../utils/logger');
 const AuditLog = require('../models/AuditLog');
 
 // ─── POST /api/consent/record ─────────────────────────────────────────────────
@@ -44,7 +45,11 @@ const recordConsent = async (req, res) => {
       data: { consent }
     });
   } catch (err) {
-    console.error('Error recording consent:', err);
+    logger.error('Error recording consent', { 
+      error: err.message,
+      userId: req.user?.id,
+      traceId: req.traceId 
+    });
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -65,7 +70,11 @@ const getMyConsents = async (req, res) => {
       data: { consents } 
     });
   } catch (err) {
-    console.error('Error fetching consents:', err);
+    logger.error('Error fetching consents', { 
+      error: err.message,
+      userId: req.user?.id,
+      traceId: req.traceId 
+    });
     return res.status(500).json({ success: false, message: err.message });
   }
 };
@@ -92,7 +101,11 @@ const getLatestConsent = async (req, res) => {
       data: { consent } 
     });
   } catch (err) {
-    console.error('Error fetching latest consent:', err);
+    logger.error('Error fetching latest consent', { 
+      error: err.message,
+      userId: req.user?.id,
+      traceId: req.traceId 
+    });
     return res.status(500).json({ success: false, message: err.message });
   }
 };

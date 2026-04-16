@@ -189,38 +189,13 @@ const limiter = rateLimit({
 
 app.use('/api', limiter);
 
-// Main routes
-app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/2fa', require('./routes/twoFactorRoutes'));
-app.use('/api/upload', require('./routes/uploadRoutes'));
-app.use('/api/assessment', require('./routes/assessmentRoutes'));
-app.use('/api/mood', require('./routes/moodRoutes'));
-app.use('/api/chat', require('./routes/chatRoutes'));
-app.use('/api/journal', require('./routes/journalRoutes'));
-app.use('/api/analytics', require('./routes/analyticsRoutes'));
-app.use('/api/forum', require('./routes/forumRoutes'));
-app.use('/api/export', require('./routes/exportRoutes'));
-app.use('/api/admin', require('./routes/adminRoutes'));
-app.use('/api/doctors', require('./routes/doctorRoutes'));
-app.use('/api/doctor-auth', require('./routes/doctorAuthRoutes'));
-app.use('/api/bookings', require('./routes/bookingRoutes'));
-app.use('/api/sessions', require('./routes/sessionRoutes'));
-app.use('/api/subscription', require('./routes/subscriptionRoutes'));
-app.use('/api/consent', require('./routes/consentRoutes'));
-app.use('/api/doctor', require('./routes/doctorDashboardRoutes'));
-app.use('/api/notifications', require('./routes/notificationRoutes'));
-app.use('/api/payments', require('./routes/paymentRoutes'));
-app.use('/api/coupons', require('./routes/couponRoutes'));
-app.use('/api/intake', require('./routes/intakeRoutes'));
-app.use('/api/messages', require('./routes/messageRoutes'));
-app.use('/api/care-path', require('./routes/carePathRoutes'));
-app.use('/api/programs', require('./routes/recoveryRoutes'));
-app.use('/api/admin/worker', require('./routes/workerRoutes'));
-app.use('/whatsapp', require('./routes/whatsappRoutes'));
+// ─── API Routes (Versioned) ──────────────────────────────────────────────────
+// All routes are now versioned under /api/v1 for future-proofing
+// Legacy routes (without /v1) are maintained for backward compatibility
+app.use('/api', require('./routes/index'));
 
-// Metrics and monitoring
-const { router: metricsRouter } = require('./routes/metricsRoutes');
-app.use('/api/metrics', metricsRouter);
+// WhatsApp webhook (non-API route for Twilio)
+app.use('/whatsapp', require('./routes/whatsappRoutes'));
 
 // ─── Health + Readiness endpoints ────────────────────────────────────────────
 const DB_STATES = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
@@ -312,33 +287,33 @@ app.use((req, res) => {
 // Start server
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
-  console.log(`🚀 MindGuard API listening on port ${PORT}`);
-  console.log(`📊 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🗄️  Database: ${mongoose.connection.readyState === 1 ? 'connected' : 'connecting'}`);
-  console.log(`🔧 Redis: ${process.env.REDIS_URL ? 'configured' : 'not configured (in-memory fallback)'}`);
-  console.log(`✅ Server ready for requests`);
+  logger.logStartup('api', {
+    port: PORT,
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'connecting',
+    redis: process.env.REDIS_URL ? 'configured' : 'not configured (in-memory fallback)',
+  });
   
   // Sync MongoDB indexes after startup (non-blocking)
   setImmediate(() => {
     const { ensureIndexes } = require('./utils/ensureIndexes');
     ensureIndexes()
-      .then(() => console.log('📋 Database indexes synced successfully'))
-      .catch((err) => console.log('⚠️  Index sync failed:', err.message));
+      .then(() => logger.logDatabase('indexes_synced', { success: true }))
+      .catch((err) => logger.error('Index sync failed', { error: err.message }));
   });
 }).on('error', (err) => {
-  console.error('❌ Server startup error:', err.message);
+  logger.error('Server startup error', { error: err.message });
 });
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
-  console.log('🛑 Received SIGINT, shutting down gracefully...');
+  logger.logShutdown('api', 'SIGINT');
   await disconnectDB();
   await closeRedis();
   server.close(() => process.exit(0));
 });
 
 process.on('SIGTERM', async () => {
-  console.log('🛑 Received SIGTERM, shutting down gracefully...');
+  logger.logShutdown('api', 'SIGTERM');
   await disconnectDB();
   await closeRedis();
   server.close(() => process.exit(0));
@@ -346,12 +321,18 @@ process.on('SIGTERM', async () => {
 
 // Catch unhandled promise rejections — log and exit so the process manager can restart
 process.on('unhandledRejection', (reason) => {
-  console.error('❌ Unhandled rejection:', reason?.message || reason);
+  logger.error('Unhandled rejection', { 
+    error: reason?.message || reason,
+    stack: reason?.stack 
+  });
   // In production, exit so the process manager (PM2/Heroku/Railway) restarts cleanly
   if (process.env.NODE_ENV === 'production') process.exit(1);
 });
 
 process.on('uncaughtException', (err) => {
-  console.error('❌ Uncaught exception:', err.message);
+  logger.error('Uncaught exception', { 
+    error: err.message,
+    stack: err.stack 
+  });
   process.exit(1);
 });
