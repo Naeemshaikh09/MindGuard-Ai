@@ -11,6 +11,8 @@ import {
   Brain, Heart, Shield, AlertTriangle, Sparkles,
   ArrowRight, RefreshCw, CheckCircle2, Clock, Zap
 } from "lucide-react";
+import ProgressTracker from "@/components/care-path/ProgressTracker";
+import CarePathInsights from "@/components/care-path/CarePathInsights";
 
 type Recommendation = {
   _id: string;
@@ -23,6 +25,11 @@ type Recommendation = {
   nextStepUrl: string;
   inputScores: { phq9: number; gad7: number; stress: number; moodAvg: number; riskLevel: string };
   createdAt: string;
+  progress?: Array<{
+    action: string;
+    notes: string;
+    completedAt: string;
+  }>;
 };
 
 const SEVERITY_CONFIG: Record<string, { color: string; bg: string; border: string; icon: React.ReactNode; label: string }> = {
@@ -107,6 +114,9 @@ export default function CarePathPage() {
               </div>
             ) : (
               <>
+                {/* Care Path Insights */}
+                <CarePathInsights />
+
                 {/* Main recommendation card */}
                 <div className={`card p-6 border-2 ${cfg?.border}`}>
                   <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 ${cfg?.bg} ${cfg?.border}`}>
@@ -156,6 +166,13 @@ export default function CarePathPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Progress Tracker */}
+                <ProgressTracker
+                  recommendationType={rec.recommendationType}
+                  progress={rec.progress || []}
+                  onUpdate={load}
+                />
 
                 {/* Input scores summary */}
                 <div className="card p-5">

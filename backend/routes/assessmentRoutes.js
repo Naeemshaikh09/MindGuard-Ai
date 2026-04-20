@@ -4,6 +4,7 @@ const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { validateBody, assessmentSchemas } = require('../utils/validation');
 const {
   getQuestions, submitAssessment, getAssessmentHistory, getLatestAssessment,
+  getAssessmentProgress, generateAssessmentReport,
 } = require('../controllers/assessmentController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -20,5 +21,7 @@ router.get('/questions/:type', protect, getQuestions);
 router.post('/submit', protect, assessmentLimiter, validateBody(assessmentSchemas.submit), submitAssessment);
 router.get('/history', protect, getAssessmentHistory);
 router.get('/latest', protect, getLatestAssessment);
+router.get('/progress', protect, getAssessmentProgress);
+router.get('/report/pdf', protect, generateAssessmentReport);
 
 module.exports = router;

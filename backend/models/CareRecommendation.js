@@ -41,6 +41,13 @@ const careRecommendationSchema = new mongoose.Schema({
   // Next step suggestion
   nextStep: { type: String, default: '' },
   nextStepUrl: { type: String, default: '' },
+
+  // Progress tracking
+  progress: [{
+    action: { type: String, required: true },
+    notes: { type: String, default: '' },
+    completedAt: { type: Date, default: Date.now },
+  }],
 }, { timestamps: true });
 
 careRecommendationSchema.index({ userId: 1, createdAt: -1 });

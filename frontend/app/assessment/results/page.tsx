@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import NextActionCard from "@/components/common/NextActionCard";
 import CrisisBanner from "@/components/common/CrisisBanner";
+import ProgressChart from "@/components/assessment/ProgressChart";
 
 type Doctor = {
   _id: string; name: string; category: string; degree: string;
@@ -275,6 +276,9 @@ function AssessmentResultsContent() {
 
                 {/* Right: Care path + matched doctors */}
                 <div className="space-y-4">
+                  {/* Progress Chart */}
+                  <ProgressChart />
+
                   {/* Suggested care path */}
                   <div className="card p-5">
                     <div className="flex items-center gap-2 mb-3">

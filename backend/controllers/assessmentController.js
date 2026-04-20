@@ -314,9 +314,204 @@ const getLatestAssessment = async (req, res, next) => {
   }
 };
 
+// @route   GET /api/assessment/progress
+const getAssessmentProgress = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const { months = 6 } = req.query;
+
+    const startDate = new Date();
+    startDate.setMonth(startDate.getMonth() - parseInt(months));
+
+    const assessments = await Assessment.find({
+      userId,
+      createdAt: { $gte: startDate },
+    }).sort('createdAt');
+
+    const phq9Data = assessments
+      .filter(a => a.type === 'PHQ9')
+      .map(a => ({
+        date: a.createdAt,
+        score: a.totalScore,
+        severity: a.severity,
+        riskLevel: a.riskLevel,
+      }));
+
+    const gad7Data = assessments
+      .filter(a => a.type === 'GAD7')
+      .map(a => ({
+        date: a.createdAt,
+        score: a.totalScore,
+        severity: a.severity,
+        riskLevel: a.riskLevel,
+      }));
+
+    const trend = {
+      phq9: {
+        current: phq9Data[phq9Data.length - 1]?.score || 0,
+        previous: phq9Data[phq9Data.length - 2]?.score || 0,
+        change: phq9Data.length >= 2 
+          ? phq9Data[phq9Data.length - 1].score - phq9Data[phq9Data.length - 2].score 
+          : 0,
+        improving: phq9Data.length >= 2 
+          ? phq9Data[phq9Data.length - 1].score < phq9Data[phq9Data.length - 2].score 
+          : null,
+      },
+      gad7: {
+        current: gad7Data[gad7Data.length - 1]?.score || 0,
+        previous: gad7Data[gad7Data.length - 2]?.score || 0,
+        change: gad7Data.length >= 2 
+          ? gad7Data[gad7Data.length - 1].score - gad7Data[gad7Data.length - 2].score 
+          : 0,
+        improving: gad7Data.length >= 2 
+          ? gad7Data[gad7Data.length - 1].score < gad7Data[gad7Data.length - 2].score 
+          : null,
+      },
+    };
+
+    res.json({
+      success: true,
+      data: {
+        phq9: phq9Data,
+        gad7: gad7Data,
+        trend,
+        totalAssessments: assessments.length,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @route   GET /api/assessment/report/pdf
+const generateAssessmentReport = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const user = await require('../models/User').findById(userId);
+
+    const latestPHQ9 = await Assessment.findOne({ userId, type: 'PHQ9' }).sort('-createdAt');
+    const latestGAD7 = await Assessment.findOne({ userId, type: 'GAD7' }).sort('-createdAt');
+
+    if (!latestPHQ9 && !latestGAD7) {
+      return res.status(404).json({
+        success: false,
+        message: 'No assessment results found',
+      });
+    }
+
+    const PDFDocument = require('pdfkit');
+    const doc = new PDFDocument({ margin: 50 });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename=mindguard-assessment-${Date.now()}.pdf`
+    );
+
+    doc.pipe(res);
+
+    // Header
+    doc.fontSize(24).fillColor('#7C3AED').text('MindGuard AI', { align: 'center' });
+    doc.moveDown(0.5);
+    doc.fontSize(18).fillColor('#1E293B').text('Mental Health Assessment Report', { align: 'center' });
+    doc.moveDown(0.3);
+    doc.fontSize(10).fillColor('#64748B').text(
+      `Generated on ${new Date().toLocaleDateString('en-IN', { 
+        day: 'numeric', 
+        month: 'long', 
+        year: 'numeric' 
+      })}`,
+      { align: 'center' }
+    );
+    doc.moveDown(2);
+
+    // Patient Information
+    doc.fontSize(14).fillColor('#1E293B').text('Patient Information', { underline: true });
+    doc.moveDown(0.5);
+    doc.fontSize(11).fillColor('#475569');
+    doc.text(`Name: ${user.displayName || 'Anonymous'}`);
+    doc.text(`Age Group: ${user.ageGroup || 'Not specified'}`);
+    doc.text(`Assessment Date: ${new Date().toLocaleDateString('en-IN')}`);
+    doc.moveDown(1.5);
+
+    // PHQ-9 Results
+    if (latestPHQ9) {
+      doc.fontSize(14).fillColor('#1E293B').text('PHQ-9: Depression Screening', { underline: true });
+      doc.moveDown(0.5);
+      doc.fontSize(11).fillColor('#475569');
+      doc.text(`Total Score: ${latestPHQ9.totalScore}/27`);
+      doc.text(`Severity: ${latestPHQ9.severity.replace('_', ' ').toUpperCase()}`);
+      doc.text(`Risk Level: ${latestPHQ9.riskLevel.toUpperCase()}`);
+      doc.text(`Date Taken: ${latestPHQ9.createdAt.toLocaleDateString('en-IN')}`);
+      doc.moveDown(1);
+
+      if (latestPHQ9.recommendations && latestPHQ9.recommendations.length > 0) {
+        doc.fontSize(12).fillColor('#1E293B').text('Recommendations:');
+        doc.moveDown(0.3);
+        doc.fontSize(10).fillColor('#475569');
+        latestPHQ9.recommendations.forEach((rec, i) => {
+          doc.text(`${i + 1}. ${rec}`, { indent: 20 });
+        });
+      }
+      doc.moveDown(1.5);
+    }
+
+    // GAD-7 Results
+    if (latestGAD7) {
+      doc.fontSize(14).fillColor('#1E293B').text('GAD-7: Anxiety Screening', { underline: true });
+      doc.moveDown(0.5);
+      doc.fontSize(11).fillColor('#475569');
+      doc.text(`Total Score: ${latestGAD7.totalScore}/21`);
+      doc.text(`Severity: ${latestGAD7.severity.replace('_', ' ').toUpperCase()}`);
+      doc.text(`Risk Level: ${latestGAD7.riskLevel.toUpperCase()}`);
+      doc.text(`Date Taken: ${latestGAD7.createdAt.toLocaleDateString('en-IN')}`);
+      doc.moveDown(1);
+
+      if (latestGAD7.recommendations && latestGAD7.recommendations.length > 0) {
+        doc.fontSize(12).fillColor('#1E293B').text('Recommendations:');
+        doc.moveDown(0.3);
+        doc.fontSize(10).fillColor('#475569');
+        latestGAD7.recommendations.forEach((rec, i) => {
+          doc.text(`${i + 1}. ${rec}`, { indent: 20 });
+        });
+      }
+      doc.moveDown(1.5);
+    }
+
+    // Overall Wellness Score
+    const phqScore = latestPHQ9?.totalScore || 0;
+    const gadScore = latestGAD7?.totalScore || 0;
+    const wellnessScore = Math.round(100 - (phqScore / 27) * 50 - (gadScore / 21) * 50);
+
+    doc.fontSize(14).fillColor('#1E293B').text('Overall Wellness Score', { underline: true });
+    doc.moveDown(0.5);
+    doc.fontSize(20).fillColor('#7C3AED').text(`${wellnessScore}/100`, { align: 'center' });
+    doc.moveDown(1.5);
+
+    // Disclaimer
+    doc.fontSize(9).fillColor('#94A3B8').text(
+      'DISCLAIMER: This assessment is for informational purposes only and does not constitute a medical diagnosis. ' +
+      'Please consult with a qualified mental health professional for proper evaluation and treatment.',
+      { align: 'justify' }
+    );
+    doc.moveDown(1);
+    doc.fontSize(8).fillColor('#CBD5E1').text(
+      'This report is confidential and intended solely for the patient and their healthcare provider. ' +
+      'MindGuard AI | www.mindguard.ai | support@mindguard.ai',
+      { align: 'center' }
+    );
+
+    doc.end();
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getQuestions,
   submitAssessment,
   getAssessmentHistory,
   getLatestAssessment,
+  getAssessmentProgress,
+  generateAssessmentReport,
 };

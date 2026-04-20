@@ -142,4 +142,132 @@ const getCarePathHistory = async (req, res) => {
   }
 };
 
-module.exports = { generateCarePath, getLatestCarePath, getCarePathHistory };
+// ─── POST /api/care-path/progress ─────────────────────────────────────────────
+const trackCarePathProgress = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { action, notes } = req.body;
+
+    // Get latest recommendation
+    const rec = await CareRecommendation.findOne({ userId }).sort('-createdAt');
+    
+    if (!rec) {
+      return res.status(404).json({
+        success: false,
+        message: 'No care path recommendation found',
+      });
+    }
+
+    // Initialize progress array if not exists
+    if (!rec.progress) {
+      rec.progress = [];
+    }
+
+    // Add progress entry
+    rec.progress.push({
+      action,
+      notes: notes || '',
+      completedAt: new Date(),
+    });
+
+    await rec.save();
+
+    return res.json({
+      success: true,
+      message: 'Progress tracked successfully',
+      data: { recommendation: rec },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/care-path/insights ──────────────────────────────────────────────
+const getCarePathInsights = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    // Get all recommendations
+    const recs = await CareRecommendation.find({ userId }).sort('-createdAt').lean();
+    
+    if (recs.length === 0) {
+      return res.json({
+        success: true,
+        data: {
+          insights: [],
+          summary: 'No care path history yet',
+        },
+      });
+    }
+
+    const insights = [];
+    const latest = recs[0];
+    const previous = recs[1];
+
+    // Check if severity is improving
+    if (previous) {
+      const severityLevels = ['minimal', 'mild', 'moderate', 'severe', 'critical'];
+      const latestLevel = severityLevels.indexOf(latest.severityBand);
+      const previousLevel = severityLevels.indexOf(previous.severityBand);
+
+      if (latestLevel < previousLevel) {
+        insights.push({
+          type: 'improvement',
+          message: `Your severity level has improved from ${previous.severityBand} to ${latest.severityBand}`,
+          icon: 'trending_down',
+        });
+      } else if (latestLevel > previousLevel) {
+        insights.push({
+          type: 'concern',
+          message: `Your severity level has increased from ${previous.severityBand} to ${latest.severityBand}. Consider seeking additional support.`,
+          icon: 'trending_up',
+        });
+      }
+    }
+
+    // Check consistency of recommendations
+    const recTypes = recs.slice(0, 3).map(r => r.recommendationType);
+    const allSame = recTypes.every(t => t === recTypes[0]);
+    
+    if (allSame && recTypes.length >= 3) {
+      insights.push({
+        type: 'consistency',
+        message: `Your care needs have been consistent. Consider following through with ${REC_LABEL[recTypes[0]]} for best results.`,
+        icon: 'check_circle',
+      });
+    }
+
+    // Check if urgent support was ever recommended
+    const hasUrgent = recs.some(r => r.recommendationType === 'urgent_support');
+    if (hasUrgent && latest.recommendationType !== 'urgent_support') {
+      insights.push({
+        type: 'recovery',
+        message: 'Great progress! You\'ve moved past the urgent support phase.',
+        icon: 'celebration',
+      });
+    }
+
+    // Generate summary
+    const summary = `Based on ${recs.length} care path ${recs.length === 1 ? 'assessment' : 'assessments'}, your current recommendation is ${REC_LABEL[latest.recommendationType]}.`;
+
+    return res.json({
+      success: true,
+      data: {
+        insights,
+        summary,
+        totalRecommendations: recs.length,
+        currentRecommendation: latest,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { 
+  generateCarePath, 
+  getLatestCarePath, 
+  getCarePathHistory,
+  trackCarePathProgress,
+  getCarePathInsights,
+};
