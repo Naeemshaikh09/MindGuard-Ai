@@ -3,12 +3,26 @@ const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { validateBody } = require('../utils/validation');
 const { twoFactorSchemas } = require('../utils/validation');
-const { setup2FA, verify2FA, disable2FA, get2FAStatus } = require('../controllers/twoFactorController');
+const { 
+  setup2FA, 
+  verify2FA, 
+  disable2FA, 
+  get2FAStatus,
+  generateBackupCodes,
+  useBackupCode,
+  getBackupCodesStatus,
+} = require('../controllers/twoFactorController');
 
 router.get('/status', protect, get2FAStatus);
 router.post('/setup', protect, setup2FA);
 router.post('/verify', protect, validateBody(twoFactorSchemas.verify), verify2FA);
 router.post('/disable', protect, validateBody(twoFactorSchemas.disable), disable2FA);
+
+// Backup Codes Routes
+router.post('/backup-codes/generate', protect, generateBackupCodes);
+router.post('/backup-codes/use', protect, useBackupCode);
+router.get('/backup-codes/status', protect, getBackupCodesStatus);
+
 // Lightweight login challenge — validates TOTP without enabling/disabling
 router.post('/verify-login', protect, validateBody(twoFactorSchemas.verify), async (req, res) => {
   try {

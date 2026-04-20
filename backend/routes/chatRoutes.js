@@ -30,6 +30,7 @@ router.get('/analysis', protect, chatController.getRecentAnalysis);
 router.get('/search', protect, chatController.searchChatHistory);
 router.get('/history/:sessionId', protect, chatController.getChatHistory);
 router.get('/sessions', protect, chatController.getChatSessions);
+router.get('/session/:sessionId/summary', protect, chatController.getSessionSummary);
 router.delete('/clear', protect, chatController.clearChatHistory);
 
 module.exports = router;

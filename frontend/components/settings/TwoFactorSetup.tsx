@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Shield, ShieldCheck, QrCode, KeyRound, AlertTriangle } from "lucide-react";
 import { toast } from "@/lib/toast";
+import BackupCodes from "./BackupCodes";
 
 type Props = {
   enabled: boolean;
@@ -19,6 +20,7 @@ export default function TwoFactorSetup({ enabled, required, onStatusChange }: Pr
   const [secret, setSecret] = useState("");
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showBackupCodes, setShowBackupCodes] = useState(false);
 
   const startSetup = async () => {
     setLoading(true);
@@ -85,18 +87,34 @@ export default function TwoFactorSetup({ enabled, required, onStatusChange }: Pr
           </p>
 
           {step === "idle" && (
-            <div className="flex gap-2">
-              {!enabled ? (
-                <Button size="sm" onClick={startSetup} disabled={loading}
-                  className="h-8 rounded-lg text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
-                  <QrCode className="h-3.5 w-3.5 mr-1.5" />
-                  {loading ? "Setting up..." : "Enable 2FA"}
-                </Button>
-              ) : (
-                <Button size="sm" variant="outline" onClick={() => setStep("disable")}
-                  className="h-8 rounded-lg text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
-                  Disable 2FA
-                </Button>
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                {!enabled ? (
+                  <Button size="sm" onClick={startSetup} disabled={loading}
+                    className="h-8 rounded-lg text-xs gradient-brand border-0 shadow-brand hover:opacity-90" style={{ fontWeight: 700 }}>
+                    <QrCode className="h-3.5 w-3.5 mr-1.5" />
+                    {loading ? "Setting up..." : "Enable 2FA"}
+                  </Button>
+                ) : (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => setShowBackupCodes(!showBackupCodes)}
+                      className="h-8 rounded-lg text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                      <KeyRound className="h-3.5 w-3.5 mr-1.5" />
+                      {showBackupCodes ? "Hide" : "Backup Codes"}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setStep("disable")}
+                      className="h-8 rounded-lg text-xs border-red-200 text-red-500 hover:bg-red-50" style={{ fontWeight: 600 }}>
+                      Disable 2FA
+                    </Button>
+                  </>
+                )}
+              </div>
+              
+              {/* Backup Codes Section */}
+              {enabled && showBackupCodes && (
+                <div className="mt-4 pt-4 border-t border-slate-100">
+                  <BackupCodes />
+                </div>
               )}
             </div>
           )}

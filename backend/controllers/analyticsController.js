@@ -88,6 +88,30 @@ const getDashboardStats = async (req, res) => {
     const weekAgo = new Date();
     weekAgo.setDate(weekAgo.getDate() - 7);
 
+    // Get subscription information
+    const Subscription = require('../models/Subscription');
+    let subscription = await Subscription.findOne({ userId }).lean();
+    if (!subscription) {
+      subscription = await Subscription.create({ userId, plan: 'free', status: 'active' });
+    }
+
+    // Get usage limits from Redis for real-time data
+    const redis = require('../utils/redisClient');
+    const subKey = (userId) => `sub:${userId}`;
+    let dailyMessageCount = 0;
+    try {
+      dailyMessageCount = parseInt(await redis.get(subKey(userId.toString()))) || 0;
+    } catch { /* fallback to 0 */ }
+
+    // Get monthly journal count
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const monthlyJournalCount = await JournalEntry.countDocuments({ 
+      userId, 
+      createdAt: { $gte: monthStart } 
+    });
+
     const todayMoods = await MoodLog.find({
       userId,
       createdAt: { $gte: today },
@@ -131,6 +155,54 @@ const getDashboardStats = async (req, res) => {
       }
     });
 
+    // Calculate next recommended action based on user state
+    let nextAction = null;
+    const daysSinceLastAssessment = latestPHQ9 ? 
+      Math.floor((Date.now() - new Date(latestPHQ9.createdAt).getTime()) / (1000 * 60 * 60 * 24)) : 
+      null;
+
+    if (!latestPHQ9 || !latestGAD7) {
+      nextAction = {
+        type: 'assessment',
+        title: 'Complete Mental Health Assessment',
+        description: 'Get personalized insights with PHQ-9 and GAD-7 screening',
+        url: '/assessment',
+        priority: 'high'
+      };
+    } else if (daysSinceLastAssessment >= 14) {
+      nextAction = {
+        type: 'assessment',
+        title: 'Retake Assessment',
+        description: 'Track your progress with updated screening',
+        url: '/assessment',
+        priority: 'medium'
+      };
+    } else if (!todayMoods.length) {
+      nextAction = {
+        type: 'mood',
+        title: 'Log Your Mood',
+        description: 'Quick daily check-in to track your wellness',
+        url: '/dashboard',
+        priority: 'medium'
+      };
+    } else if (user.currentRiskLevel === 'high' || user.currentRiskLevel === 'critical') {
+      nextAction = {
+        type: 'support',
+        title: 'Get Professional Support',
+        description: 'Consider booking a session with a verified therapist',
+        url: '/doctors',
+        priority: 'high'
+      };
+    } else {
+      nextAction = {
+        type: 'chat',
+        title: 'Talk to AI',
+        description: 'Share how you\'re feeling today',
+        url: '/chat',
+        priority: 'low'
+      };
+    }
+
     return res.json({
       success: true,
       data: {
@@ -142,6 +214,23 @@ const getDashboardStats = async (req, res) => {
           streakDays: user.streakDays,
           badges: user.badges,
         },
+        subscription: {
+          plan: subscription.plan,
+          status: subscription.status,
+          usageLimits: {
+            dailyMessages: {
+              used: dailyMessageCount,
+              limit: subscription.plan === 'free' ? 20 : -1, // -1 means unlimited
+              percentage: subscription.plan === 'free' ? Math.round((dailyMessageCount / 20) * 100) : 0
+            },
+            monthlyJournals: {
+              used: monthlyJournalCount,
+              limit: subscription.plan === 'free' ? 5 : -1,
+              percentage: subscription.plan === 'free' ? Math.round((monthlyJournalCount / 5) * 100) : 0
+            }
+          }
+        },
+        nextAction,
         todayMood: todayMoods[0] || null,
         hasLoggedToday: todayMoods.length > 0,
         weeklyMoods: weekMoods.map((m) => ({

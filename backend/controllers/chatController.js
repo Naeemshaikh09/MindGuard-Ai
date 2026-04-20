@@ -942,5 +942,172 @@ const sendMessageStream = async (req, res) => {
   res.end();
 };
 
-module.exports = { sendMessage, sendMessageStream, getChatHistory, getChatSessions, clearChatHistory, getRecentAnalysis, searchChatHistory };
+// ─── GET /api/chat/session/:sessionId/summary ────────────────────────────────
+// Generates an AI-powered session summary for a completed chat session
+const getSessionSummary = async (req, res) => {
+  try {
+    const { sessionId } = req.params;
+    const userId = req.user._id;
+
+    // Check if session exists and belongs to user
+    const session = await ChatSession.findOne({ userId, sessionId });
+    if (!session) {
+      return res.status(404).json({ success: false, message: 'Session not found' });
+    }
+
+    // Check if summary already exists
+    if (session.detailedSummary) {
+      return res.json({
+        success: true,
+        data: {
+          summary: session.detailedSummary,
+          generatedAt: session.summaryGeneratedAt,
+          cached: true
+        }
+      });
+    }
+
+    // Get all messages from the session
+    const messages = await ChatMessage.find({ userId, sessionId })
+      .sort('createdAt')
+      .select('role content createdAt dominantEmotion crisisFlag')
+      .lean();
+
+    if (messages.length < 4) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Session too short for summary generation (minimum 4 messages required)' 
+      });
+    }
+
+    // Generate summary using AI
+    const summary = await generateSessionSummary(messages, userId);
+    
+    // Save summary to session
+    await ChatSession.findOneAndUpdate(
+      { userId, sessionId },
+      { 
+        detailedSummary: summary,
+        summaryGeneratedAt: new Date(),
+        isAnalyzed: true
+      }
+    );
+
+    return res.json({
+      success: true,
+      data: {
+        summary,
+        generatedAt: new Date(),
+        cached: false
+      }
+    });
+
+  } catch (error) {
+    logger.error('SESSION SUMMARY ERROR:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to generate session summary'
+    });
+  }
+};
+
+// ─── GENERATE SESSION SUMMARY ─────────────────────────────────────────────────
+async function generateSessionSummary(messages, userId) {
+  try {
+    // Build conversation text
+    const conversationText = messages
+      .map(m => `${m.role === 'user' ? 'User' : 'MindGuard'}: ${m.content}`)
+      .join('\n');
+
+    // Get user context for personalization
+    const user = await User.findById(userId).select('displayName wellnessScore currentRiskLevel').lean();
+    
+    const summaryPrompt = `Generate a compassionate session summary for this mental health conversation. Return ONLY valid JSON:
+
+{
+  "sessionOverview": "2-3 sentence overview of what was discussed",
+  "keyTopics": ["topic1", "topic2", "topic3"],
+  "emotionalJourney": "How the user's emotions evolved during the session",
+  "insights": ["insight1", "insight2", "insight3"],
+  "actionItems": ["action1", "action2"],
+  "moodShift": {
+    "start": "initial emotional state",
+    "end": "final emotional state",
+    "improvement": true/false
+  },
+  "supportProvided": "Type of support given (listening, guidance, crisis intervention, etc.)",
+  "nextSteps": "Recommended next steps for continued wellness",
+  "riskLevel": "low|moderate|high|critical",
+  "followUpNeeded": true/false
+}
+
+Guidelines:
+- Be warm, empathetic, and professional
+- Focus on user's strengths and progress
+- Identify patterns and insights
+- Suggest concrete next steps
+- Maintain confidentiality and respect
+
+User context: ${user?.displayName || 'User'}, Wellness Score: ${user?.wellnessScore || 'Unknown'}, Risk Level: ${user?.currentRiskLevel || 'Unknown'}
+
+Conversation:
+${conversationText}`;
+
+    const model = genAI.getGenerativeModel({ model: ANALYZE_MODEL });
+    const result = await model.generateContent(summaryPrompt);
+    const responseText = result.response.text();
+
+    // Extract JSON from response
+    const jsonMatch = responseText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim().match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const summary = JSON.parse(jsonMatch[0]);
+      
+      // Add metadata
+      summary.generatedAt = new Date().toISOString();
+      summary.messageCount = messages.length;
+      summary.sessionDuration = messages.length > 1 ? 
+        Math.round((new Date(messages[messages.length - 1].createdAt) - new Date(messages[0].createdAt)) / (1000 * 60)) : 0;
+      
+      return summary;
+    }
+
+    throw new Error('Invalid AI response format');
+
+  } catch (error) {
+    logger.error('Summary generation error:', error.message);
+    
+    // Fallback summary
+    return {
+      sessionOverview: "You had a meaningful conversation with MindGuard AI about your mental wellness.",
+      keyTopics: ["mental wellness", "emotional support"],
+      emotionalJourney: "You shared your thoughts and feelings in a safe, supportive environment.",
+      insights: ["Taking time to talk about your feelings is a positive step", "You're not alone in your journey"],
+      actionItems: ["Continue regular check-ins", "Practice self-care"],
+      moodShift: {
+        start: "seeking support",
+        end: "feeling heard",
+        improvement: true
+      },
+      supportProvided: "Active listening and emotional support",
+      nextSteps: "Consider continuing regular conversations or exploring additional resources if needed",
+      riskLevel: "low",
+      followUpNeeded: false,
+      generatedAt: new Date().toISOString(),
+      messageCount: messages.length,
+      sessionDuration: 0,
+      fallback: true
+    };
+  }
+}
+
+module.exports = { 
+  sendMessage, 
+  sendMessageStream, 
+  getChatHistory, 
+  getChatSessions, 
+  clearChatHistory, 
+  getRecentAnalysis, 
+  searchChatHistory,
+  getSessionSummary
+};
 

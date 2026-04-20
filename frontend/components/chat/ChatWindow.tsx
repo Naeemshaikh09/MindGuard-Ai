@@ -1,13 +1,14 @@
 ﻿"use client";
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import ChatBubble from "./ChatBubble";
 import ChatInput from "./ChatInput";
 import CrisisSupportCard from "./CrisisSupportCard";
 import VoiceAssistant from "./VoiceAssistant";
+import SessionSummary from "./SessionSummary";
 import CrisisBanner from "@/components/common/CrisisBanner";
 import { quickPrompts } from "@/lib/chat-data";
 import { getToken } from "@/lib/storage";
-import { Mic, Zap } from "lucide-react";
+import { Mic, Zap, FileText } from "lucide-react";
 import Link from "next/link";
 
 type Message = {
@@ -134,6 +135,7 @@ export default function ChatWindow() {
     showFloatingCrisis: false, limitHit: readLimitHit(), hasMore: false, loadingMore: false,
   }));
 
+  const [showSummary, setShowSummary] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const loadMoreTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -294,12 +296,19 @@ export default function ChatWindow() {
 
   const handleVoiceTranscript = useCallback((t: string) => handleSend(t, true), [handleSend]);
   const handleNewChat = useCallback(() => { optimisticSessionId.current = generateSessionId(); dispatch({ type: "NEW_CHAT", welcomeMsg: makeWelcome() }); }, []);
+  const handleShowSummary = useCallback(() => {
+    if (state.sessionId && state.messages.length >= 4) {
+      setShowSummary(true);
+    }
+  }, [state.sessionId, state.messages.length]);
+  
   const visible = state.messages.slice(-MAX_VISIBLE);
   const promptsDisabled = state.isAiTyping || state.limitHit;
+  const canShowSummary = state.sessionId && state.messages.length >= 4 && !state.isAiTyping;
 
   return (
     <div data-testid="chat-window" className="flex flex-col rounded-[2.5rem] border border-slate-200 bg-white shadow-xl overflow-hidden" style={{ minHeight: "520px", height: "100%" }}>
-      {state.showFloatingCrisis && <CrisisBanner variant="floating" onDismiss={() => dispatch({ type: "DISMISS_FLOATING_CRISIS" })} />}
+      {state.showFloatingCrisis && <CrisisBanner variant="alert" onDismiss={() => dispatch({ type: "DISMISS_FLOATING_CRISIS" })} />}
       <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-indigo-600 text-xl shadow-lg shadow-primary/20">
@@ -312,6 +321,16 @@ export default function ChatWindow() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {canShowSummary && (
+            <button 
+              onClick={handleShowSummary}
+              className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 transition-colors" 
+              aria-label="Session summary"
+            >
+              <FileText className="h-3 w-3" />
+              Summary
+            </button>
+          )}
           <button onClick={handleNewChat} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 transition-colors" aria-label="New chat">
             <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>New
           </button>
@@ -366,6 +385,18 @@ export default function ChatWindow() {
       <div className="shrink-0 border-t border-slate-100 bg-white px-5 py-4">
         <ChatInput onSend={handleSend} disabled={state.limitHit} isSending={state.isAiTyping} />
       </div>
+      
+      {/* Session Summary Modal */}
+      {showSummary && state.sessionId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+            <SessionSummary 
+              sessionId={state.sessionId} 
+              onClose={() => setShowSummary(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

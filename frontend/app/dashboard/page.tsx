@@ -18,8 +18,9 @@ import { MessageSquare, BookOpen, Flame, ShieldCheck, TrendingUp, Brain, Sparkle
 import { useLanguage } from "@/context/LanguageContext";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import SessionReminderCard from "@/components/dashboard/SessionReminderCard";
-import NextActionCard from "@/components/common/NextActionCard";
 import ContextualRecommendation from "@/components/dashboard/ContextualRecommendation";
+import UsageLimits from "@/components/dashboard/UsageLimits";
+import NextActionCard from "@/components/dashboard/NextActionCard";
 
 // ─── Care Path Widget ─────────────────────────────────────────────────────────
 function CarePathWidget() {
@@ -126,6 +127,21 @@ function UpgradePrompt() {
 
 type DashboardData = {
   user: { displayName: string; avatar: string; wellnessScore: number; currentRiskLevel: string; streakDays: number; badges: string[] };
+  subscription: {
+    plan: string;
+    status: string;
+    usageLimits: {
+      dailyMessages: { used: number; limit: number; percentage: number };
+      monthlyJournals: { used: number; limit: number; percentage: number };
+    };
+  };
+  nextAction: {
+    type: string;
+    title: string;
+    description: string;
+    url: string;
+    priority: string;
+  } | null;
   hasLoggedToday: boolean;
   weeklyMoods: { date: string; mood: string; score: number; sleepHours: number; energyLevel: number }[];
   latestAssessment: { PHQ9: null | { score: number; severity: string }; GAD7: null | { score: number; severity: string } };
@@ -418,13 +434,8 @@ export default function DashboardPage() {
               {/* Left 2 cols */}
               <div className="space-y-4 lg:col-span-2">
                 {/* Next Recommended Action */}
-                {!loading && (
-                  <NextActionCard
-                    phq9Severity={data?.latestAssessment?.PHQ9?.severity}
-                    gad7Severity={data?.latestAssessment?.GAD7?.severity}
-                    hasUpcomingSession={!!upcomingSession}
-                    data-testid="dashboard-next-action"
-                  />
+                {!loading && data?.nextAction && (
+                  <NextActionCard nextAction={data.nextAction} data-testid="dashboard-next-action" />
                 )}
                 {loading && <div className="card h-28 skeleton" />}
 
@@ -485,6 +496,11 @@ export default function DashboardPage() {
 
               {/* Right 1 col */}
               <div className="space-y-4">
+                {/* Usage Limits for Free Users */}
+                {data?.subscription && (
+                  <UsageLimits subscription={data.subscription} />
+                )}
+
                 {/* Upcoming session card in sidebar — only when NOT within 24h (non-imminent) */}
                 {upcomingSession && (() => {
                   try {

@@ -247,6 +247,11 @@ const login = async (req, res) => {
       lastLoginDevice: (req.headers['user-agent'] || '').slice(0, 200),
     }).catch(() => {});
 
+    // Create session record for device tracking (non-blocking)
+    createSessionRecord(user._id, refreshToken, req).catch(err => {
+      logger.error('Session tracking failed: ' + err.message);
+    });
+
     res.set('Cache-Control', 'no-store');
     res.set('Pragma', 'no-cache');
     setAuthCookies(res, token, refreshToken);
@@ -980,3 +985,176 @@ async function updateOnboarding(req, res) {
     return res.status(500).json({ success: false, message: err.message });
   }
 }
+
+
+// ─── Session Management ───────────────────────────────────────────────────────
+
+// GET /api/auth/sessions — List all active sessions for current user
+async function getSessions(req, res) {
+  try {
+    const Session = require('../models/Session');
+    const sessions = await Session.getActiveSessions(req.user._id);
+    
+    // Format sessions for frontend
+    const formattedSessions = sessions.map(session => ({
+      id: session._id,
+      device: {
+        type: session.device?.type || 'unknown',
+        os: session.device?.os || 'Unknown',
+        browser: session.device?.browser || 'Unknown',
+      },
+      location: {
+        city: session.location?.city || 'Unknown',
+        country: session.location?.country || 'Unknown',
+      },
+      createdAt: session.createdAt,
+      lastActivityAt: session.lastActivityAt,
+      isCurrent: session.sessionToken === req.cookies?.mg_refresh, // Check if this is current session
+    }));
+    
+    return res.json({
+      success: true,
+      data: {
+        sessions: formattedSessions,
+        total: formattedSessions.length,
+      },
+    });
+  } catch (err) {
+    logger.error('Get sessions error: ' + err.message);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// DELETE /api/auth/sessions/:id — Revoke a specific session
+async function revokeSession(req, res) {
+  try {
+    const { id } = req.params;
+    const Session = require('../models/Session');
+    
+    // Find session and verify it belongs to current user
+    const session = await Session.findOne({ _id: id, userId: req.user._id });
+    
+    if (!session) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Session not found' 
+      });
+    }
+    
+    // Revoke the session
+    await session.revoke();
+    
+    // Delete refresh token from Redis
+    const refreshTokenHash = session.refreshTokenHash;
+    if (refreshTokenHash) {
+      await redisClient.deleteRefreshToken(req.user._id);
+    }
+    
+    logger.info(`Session revoked for user: ${req.user.displayName}, session: ${id}`);
+    
+    return res.json({
+      success: true,
+      message: 'Session revoked successfully',
+    });
+  } catch (err) {
+    logger.error('Revoke session error: ' + err.message);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// DELETE /api/auth/sessions/all — Logout from all devices except current
+async function revokeAllSessions(req, res) {
+  try {
+    const Session = require('../models/Session');
+    const currentSessionToken = req.cookies?.mg_refresh;
+    
+    // Revoke all sessions except current one
+    const count = await Session.revokeAllForUser(req.user._id, currentSessionToken);
+    
+    // Increment token version to invalidate all existing access tokens
+    await User.findByIdAndUpdate(req.user._id, {
+      $inc: { tokenVersion: 1 },
+    });
+    
+    logger.info(`All sessions revoked for user: ${req.user.displayName}. Count: ${count}`);
+    
+    return res.json({
+      success: true,
+      message: `Logged out from ${count} other device(s)`,
+      data: { revokedCount: count },
+    });
+  } catch (err) {
+    logger.error('Revoke all sessions error: ' + err.message);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// Helper function to create session record
+async function createSessionRecord(userId, refreshToken, req) {
+  try {
+    const Session = require('../models/Session');
+    const crypto = require('crypto');
+    const UAParser = require('ua-parser-js'); // Need to add this dependency
+    
+    // Parse user agent
+    const parser = new UAParser(req.headers['user-agent']);
+    const ua = parser.getResult();
+    
+    // Create session token hash
+    const sessionToken = crypto.createHash('sha256').update(refreshToken).digest('hex');
+    const userAgentHash = crypto.createHash('sha256').update(req.headers['user-agent'] || '').digest('hex');
+    
+    // Create session record
+    const session = await Session.create({
+      userId,
+      sessionToken,
+      device: {
+        type: ua.device.type || 'desktop',
+        os: ua.os.name || 'Unknown',
+        browser: ua.browser.name || 'Unknown',
+        userAgent: req.headers['user-agent'] || '',
+        userAgentHash,
+      },
+      location: {
+        ip: req.ip,
+        // Note: For production, integrate with IP geolocation service
+        country: 'Unknown',
+        city: 'Unknown',
+        timezone: 'Unknown',
+      },
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
+      refreshTokenHash: sessionToken,
+      loginMethod: 'password',
+    });
+    
+    return session;
+  } catch (err) {
+    logger.error('Create session record error: ' + err.message);
+    // Non-blocking - don't fail login if session tracking fails
+    return null;
+  }
+}
+
+module.exports = {
+  register,
+  login,
+  getMe,
+  updateProfile,
+  deleteAccount,
+  requestPasswordReset,
+  verifyOTPAndReset,
+  googleAuth,
+  sendPhoneOTP,
+  verifyPhoneOTP,
+  getPrivacySettings,
+  updatePrivacySettings,
+  logout,
+  refreshToken,
+  requestEmailVerification,
+  verifyEmail,
+  updateOnboarding,
+  // Session management
+  getSessions,
+  revokeSession,
+  revokeAllSessions,
+};

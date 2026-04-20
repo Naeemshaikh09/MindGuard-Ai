@@ -595,6 +595,23 @@ export default function ProfilePage() {
                 {tab === "security" && (
                   <div className="space-y-4">
                     <TwoFactorSetup enabled={twoFAEnabled} required={twoFARequired} onStatusChange={setTwoFAEnabled} />
+                    
+                    {/* Session Management */}
+                    <div className="card p-5">
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <p className="text-sm text-slate-900 mb-1" style={{ fontWeight: 700 }}>Active Sessions</p>
+                          <p className="text-xs text-slate-500">Manage devices where you're logged in</p>
+                        </div>
+                        <Link href="/settings/sessions">
+                          <Button size="sm" variant="outline" className="h-8 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>
+                            <Shield className="h-3 w-3 mr-1" />
+                            Manage
+                          </Button>
+                        </Link>
+                      </div>
+                    </div>
+
                     <div className="card p-5">
                       <p className="mb-1 text-sm text-slate-900" style={{ fontWeight: 700 }}>Subscription</p>
                       {sub && (

@@ -155,6 +155,12 @@ const userSchema = new mongoose.Schema(
     // 2FA (TOTP) — for admin accounts
     twoFactorSecret: { type: String, default: '' },
     twoFactorEnabled: { type: Boolean, default: false },
+    // 2FA Backup Codes — 10 single-use codes (bcrypt hashed)
+    backupCodes: [{
+      code: { type: String }, // bcrypt hashed
+      used: { type: Boolean, default: false },
+      usedAt: { type: Date },
+    }],
     // v2 arch: tokenVersion for cross-device logout invalidation
     tokenVersion: { type: Number, default: 0 },
     // v2 arch: last login tracking for account activity display

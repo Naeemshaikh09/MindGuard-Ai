@@ -13,6 +13,7 @@ import AuthGuard from "@/components/auth/AuthGuard";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import CrisisBanner from "@/components/shared/CrisisBanner";
 import { Shield, MessageSquare, Brain, Clock } from "lucide-react";
+import UsageCounter from "@/components/chat/UsageCounter";
 
 export default function ChatPage() {
   return (
@@ -91,7 +92,10 @@ export default function ChatPage() {
               </div>
               
               {/* Support Panel */}
-              <div className="xl:w-80 xl:shrink-0">
+              <div className="xl:w-80 xl:shrink-0 space-y-4">
+                {/* Usage Counter */}
+                <UsageCounter />
+                
                 <ErrorBoundary>
                   <SupportPanel />
                 </ErrorBoundary>

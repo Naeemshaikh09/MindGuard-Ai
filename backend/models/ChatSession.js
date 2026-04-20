@@ -29,6 +29,30 @@ const chatSessionSchema = new mongoose.Schema(
       type: String,
       default: 'neutral',
     },
+    // Enhanced summary fields
+    detailedSummary: {
+      sessionOverview: String,
+      keyTopics: [String],
+      emotionalJourney: String,
+      insights: [String],
+      actionItems: [String],
+      moodShift: {
+        start: String,
+        end: String,
+        improvement: Boolean
+      },
+      supportProvided: String,
+      nextSteps: String,
+      riskLevel: String,
+      followUpNeeded: Boolean,
+      messageCount: Number,
+      sessionDuration: Number, // in minutes
+      generatedAt: Date,
+      fallback: Boolean
+    },
+    summaryGeneratedAt: {
+      type: Date
+    },
     isAnalyzed: {
       type: Boolean,
       default: false,

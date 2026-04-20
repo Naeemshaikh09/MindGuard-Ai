@@ -4,12 +4,23 @@ import { useCallback, useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import PageContainer from "@/components/layout/PageContainer";
 import JournalEditor from "@/components/journal/JournalEditor";
+import JournalUsageLimits from "@/components/journal/JournalUsageLimits";
+import ExportOptions from "@/components/journal/ExportOptions";
 import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
-import { Search, BookOpen, Sparkles } from "lucide-react";
+import { Search, BookOpen, Sparkles, Download, Settings } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 
 type Entry = { _id: string; title: string; content: string; createdAt: string; aiAnalysis?: { dominantEmotion: string } };
+
+interface UsageStats {
+  plan: string;
+  monthlyUsed: number;
+  monthlyLimit: number;
+  totalEntries: number;
+  canCreate: boolean;
+  upgradeRequired: boolean;
+}
 
 const EMOTION_COLOR: Record<string, string> = {
   joy: "bg-amber-50 text-amber-700 border-amber-200",
@@ -25,6 +36,8 @@ export default function JournalPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<"write" | "history">("write");
+  const [usageStats, setUsageStats] = useState<UsageStats | null>(null);
+  const [showExportModal, setShowExportModal] = useState(false);
   const { t } = useLanguage();
 
   const loadEntries = useCallback(async () => {
@@ -36,6 +49,23 @@ export default function JournalPage() {
     } catch { /* silent */ }
     finally { setLoading(false); }
   }, [search]);
+
+  const handleUsageUpdate = (stats: UsageStats) => {
+    setUsageStats(stats);
+  };
+
+  const handleEntrySaved = () => {
+    setTab("history");
+    loadEntries();
+    // Refresh usage stats after creating an entry
+    if (usageStats?.plan === 'free') {
+      // Small delay to allow backend to update
+      setTimeout(() => {
+        // This will trigger a refresh of the usage limits component
+        window.dispatchEvent(new CustomEvent('journal-entry-created'));
+      }, 500);
+    }
+  };
 
   useEffect(() => {
     if (tab === "history") {
@@ -55,19 +85,66 @@ export default function JournalPage() {
                 <h1 className="text-lg text-slate-900" style={{ fontWeight: 800 }}>{t("journal.title")}</h1>
                 <p className="text-xs text-slate-500">Write freely. AI analyzes your emotions gently.</p>
               </div>
-              <div className="flex gap-2">
-                {(["write", "history"] as const).map(t => (
-                  <button key={t} onClick={() => setTab(t)}
-                    className={`rounded-full px-4 py-1.5 text-xs capitalize transition-all ${tab === t ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
-                    style={{ fontWeight: tab === t ? 700 : 500 }}>
-                    {t === "write" ? "✍️ Write" : "📚 History"}
+              <div className="flex items-center gap-2">
+                {/* Export Button */}
+                {entries.length > 0 && tab === "history" && (
+                  <button
+                    onClick={() => setShowExportModal(true)}
+                    className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+                  >
+                    <Download className="h-3 w-3" />
+                    Export
                   </button>
-                ))}
+                )}
+                
+                {/* Tab Buttons */}
+                <div className="flex gap-2">
+                  {(["write", "history"] as const).map(t => (
+                    <button key={t} onClick={() => setTab(t)}
+                      className={`rounded-full px-4 py-1.5 text-xs capitalize transition-all ${tab === t ? "bg-primary text-white" : "bg-white border border-slate-200 text-slate-600 hover:border-slate-300"}`}
+                      style={{ fontWeight: tab === t ? 700 : 500 }}>
+                      {t === "write" ? "✍️ Write" : "📚 History"}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
+            {/* Usage Limits - Show for free plan users */}
+            {usageStats?.plan === 'free' && (
+              <div className="mb-6">
+                <JournalUsageLimits onUsageUpdate={handleUsageUpdate} />
+              </div>
+            )}
+
             {tab === "write" ? (
-              <JournalEditor onSaved={() => { setTab("history"); loadEntries(); }} />
+              <div className="space-y-6">
+                {/* Usage limits for write tab */}
+                {!usageStats && (
+                  <JournalUsageLimits onUsageUpdate={handleUsageUpdate} />
+                )}
+                
+                {/* Show editor only if user can create entries */}
+                {usageStats?.canCreate !== false ? (
+                  <JournalEditor onSaved={handleEntrySaved} />
+                ) : (
+                  <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
+                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-100">
+                      <BookOpen className="h-8 w-8 text-red-400" />
+                    </div>
+                    <h3 className="text-lg font-bold text-red-900 mb-2">Monthly Limit Reached</h3>
+                    <p className="text-sm text-red-700 mb-4">
+                      You've used all 5 journal entries for this month. Upgrade to Plus for unlimited entries.
+                    </p>
+                    <button
+                      onClick={() => window.location.href = '/upgrade'}
+                      className="rounded-xl gradient-brand px-6 py-2 text-sm font-bold text-white hover:opacity-90 transition-opacity"
+                    >
+                      Upgrade to Plus
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="space-y-4">
                 {/* Search */}
@@ -123,6 +200,15 @@ export default function JournalPage() {
             )}
           </div>
         </PageContainer>
+
+        {/* Export Modal */}
+        {showExportModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              <ExportOptions onClose={() => setShowExportModal(false)} />
+            </div>
+          </div>
+        )}
       </main>
     </AuthGuard>
   );

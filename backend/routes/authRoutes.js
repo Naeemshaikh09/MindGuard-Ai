@@ -81,6 +81,11 @@ router.post('/verify-otp', loginLimiter, validateBody(authSchemas.verifyOTP), au
 router.get('/privacy', protect, authController.getPrivacySettings);
 router.put('/privacy', protect, authController.updatePrivacySettings);
 
+// ─── Session Management ───────────────────────────────────────────────────────
+router.get('/sessions', protect, authController.getSessions);
+router.delete('/sessions/:id', protect, authController.revokeSession);
+router.delete('/sessions', protect, authController.revokeAllSessions);
+
 // ─── Account Activity / Audit Log ────────────────────────────────────────────
 router.get('/activity', protect, async (req, res) => {
   try {

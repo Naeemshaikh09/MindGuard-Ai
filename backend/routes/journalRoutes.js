@@ -14,6 +14,9 @@ router.get('/ping', (req, res) => {
 router.post('/create', protect, validateBody(journalSchemas.create), journalController.createEntry);
 router.get('/my', protect, journalController.getAllEntries);
 router.get('/all', protect, journalController.getAllEntries);
+router.get('/usage-stats', protect, journalController.getUsageStats);
+router.get('/export', protect, journalController.exportEntries);
+router.get('/export/pdf', protect, journalController.exportEntriesPDF);
 router.get('/search', protect, journalController.searchEntries);
 router.get('/:id', protect, journalController.getEntry);
 router.delete('/:id', protect, journalController.deleteEntry);

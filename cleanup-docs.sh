@@ -1,0 +1,76 @@
+#!/bin/bash
+
+# MindGuard AI - Documentation Cleanup Script
+# Removes unnecessary .md files, keeping only essential production docs
+
+echo "🧹 Starting documentation cleanup..."
+
+# Files to DELETE (old documentation, progress tracking, summaries)
+rm -f ADMIN-LOGIN-GUIDE.md
+rm -f COMPLETE-PHASES-1-2-3-4-FOUNDATION.md
+rm -f COST-BREAKDOWN-CLARIFIED.md
+rm -f CURRENT-IMPLEMENTATION-STATUS.md
+rm -f DEPLOYMENT-HARDENING-SUMMARY.md
+rm -f ENTERPRISE-GRADE-IMPLEMENTATION-PLAN.md
+rm -f FINAL-SESSION-SUMMARY.md
+rm -f FIXES-APPLIED.md
+rm -f FRONTEND-OPTIMIZATION-PLAN.md
+rm -f FRONTEND-OPTIMIZATION-PROGRESS.md
+rm -f IMMEDIATE-IMPROVEMENTS-NO-COST.md
+rm -f IMPLEMENTATION-COMPLETE-GUIDE.md
+rm -f INFRASTRUCTURE-COMPLETE-SUMMARY.md
+rm -f MASTER-IMPLEMENTATION-PLAN.md
+rm -f PERFORMANCE-OPTIMIZATION-SUMMARY.md
+rm -f PHASE-1-SPRINT-1-COMPLETE.md
+rm -f PHASE-1-SPRINT-2-COMPLETE.md
+rm -f PHASE-2-SPRINT-3-COMPLETE.md
+rm -f PHASE-2-SPRINT-4-STATUS.md
+rm -f PHASE-4-COMPLETE.md
+rm -f PHASE-4-STATUS.md
+rm -f PHASE-5-COMPLETE.md
+rm -f PHASE1-CODE-QUALITY-IMPROVEMENTS.md
+rm -f PHASE1-OPTIMIZATION-COMPLETE.md
+rm -f PHASE2-COMPLETE.md
+rm -f PHASE2-DOCTOR-VERIFICATION-PLAN.md
+rm -f PHASE2-IMPLEMENTATION-STATUS.md
+rm -f PHASE2-OPTIMIZATION-PLAN.md
+rm -f PHASE2-PROGRESS.md
+rm -f PHASE2-WEEK1-COMPLETE.md
+rm -f PHASE3-IMPLEMENTATION-STATUS.md
+rm -f PHASE3-WEEK1-COMPLETE.md
+rm -f PHASE3-WEEK2-COMPLETE.md
+rm -f PHASE3-WORKER-SEPARATION-PLAN.md
+rm -f PHASE4-COMPLETE-REDESIGN-TRACKER.md
+rm -f PHASE4-FOUNDATION-COMPLETE.md
+rm -f PHASE4-REDESIGN-PLAN.md
+rm -f PHASES-1-2-3-COMPLETE.md
+rm -f PRODUCTION-IMPROVEMENTS-IMPLEMENTATION.md
+rm -f PRODUCTION-READINESS-AUDIT.md
+rm -f PRODUCTION-READY-SUMMARY.md
+rm -f PROGRESS-UPDATE-2.md
+rm -f QA-SECURITY-PRODUCTION-READINESS-SUMMARY.md
+rm -f README-COMPLETE-GUIDE.md
+rm -f RELEASE-READINESS-CHECKLIST.md
+rm -f ROUTE-VALIDATION-COMPLETE.md
+rm -f SCALING-ROADMAP.md
+rm -f SECURITY-AUDIT-REPORT.md
+rm -f SECURITY-HARDENING-ACTION-PLAN.md
+rm -f SECURITY-HARDENING-COMPLETE.md
+rm -f SECURITY-HARDENING-STATUS.md
+rm -f SESSION-4-FINAL-SUMMARY.md
+rm -f SESSION-4-SUMMARY.md
+rm -f SESSION-5-COMPLETE.md
+rm -f SESSION-SUMMARY.md
+
+# Remove misplaced file
+rm -f page.tsx
+
+echo "✅ Cleanup complete!"
+echo ""
+echo "📋 Remaining essential documents:"
+echo "  - README.md (Project overview)"
+echo "  - REBUILD-BLUEPRINT.md (Technical specification - SOURCE OF TRUTH)"
+echo "  - REBUILD-STATUS.md (Progress tracking)"
+echo "  - .gitignore (Git configuration)"
+echo ""
+echo "🗑️  Removed 50+ unnecessary documentation files"
