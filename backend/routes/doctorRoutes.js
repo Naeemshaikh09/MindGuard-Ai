@@ -8,6 +8,8 @@ const {
   registerDoctor, addReview, matchDoctors, getDoctorCompleteness,
   getNextAvailableSlots, getSearchSuggestions,
   getAvailableDates, getSlotsEnhanced,
+  setWeeklySchedule, addException, removeException,
+  getAvailabilitySettings, bulkUpdateSlots,
 } = require('../controllers/doctorController');
 
 // Doctor registration: 3 per IP per day
@@ -58,5 +60,13 @@ router.get('/:id/completeness', protect, getDoctorCompleteness);
 // Auth required
 router.post('/register', doctorRegisterLimiter, validateBody(doctorSchemas.register), registerDoctor);
 router.post('/:id/review', protect, reviewLimiter, addReview);
+
+// Doctor Availability Management (requires doctor authentication)
+const { doctorAuth } = require('../middleware/doctorMiddleware');
+router.put('/availability/schedule', doctorAuth, setWeeklySchedule);
+router.post('/availability/exception', doctorAuth, addException);
+router.delete('/availability/exception/:date', doctorAuth, removeException);
+router.get('/availability/settings', doctorAuth, getAvailabilitySettings);
+router.put('/availability/bulk-update', doctorAuth, bulkUpdateSlots);
 
 module.exports = router;

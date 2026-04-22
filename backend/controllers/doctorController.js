@@ -831,6 +831,268 @@ async function generateDoctorSlots(doctor, date) {
   }
 }
 
+// ─── DOCTOR: PUT /api/doctors/availability/schedule ──────────────────────────
+const setWeeklySchedule = async (req, res) => {
+  try {
+    const { schedule } = req.body; // { monday: ['09:00', '10:00'], tuesday: [], ... }
+    const doctorId = req.user._id;
+
+    // Validate schedule format
+    const validDays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    const availability = [];
+
+    for (const [day, slots] of Object.entries(schedule)) {
+      if (!validDays.includes(day)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid day: ${day}`,
+        });
+      }
+
+      // Validate time slots
+      if (Array.isArray(slots)) {
+        for (const slot of slots) {
+          if (!/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(slot)) {
+            return res.status(400).json({
+              success: false,
+              message: `Invalid time format: ${slot}. Use HH:MM format.`,
+            });
+          }
+        }
+        
+        availability.push({
+          day,
+          slots: slots.sort(), // Sort slots chronologically
+        });
+      }
+    }
+
+    // Update doctor's availability
+    await Doctor.findByIdAndUpdate(doctorId, { availability });
+
+    // Audit log
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      userId: doctorId,
+      action: 'schedule_updated',
+      resource: 'doctor',
+      resourceId: doctorId,
+      metadata: { totalSlots: availability.reduce((sum, day) => sum + day.slots.length, 0) },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Weekly schedule updated successfully',
+      data: { availability },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── DOCTOR: POST /api/doctors/availability/exception ────────────────────────
+const addException = async (req, res) => {
+  try {
+    const { date, reason, type = 'unavailable' } = req.body; // type: 'unavailable' | 'custom_slots'
+    const doctorId = req.user._id;
+
+    const doctor = await Doctor.findById(doctorId);
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    // Initialize exceptions array if it doesn't exist
+    if (!doctor.availabilityExceptions) {
+      doctor.availabilityExceptions = [];
+    }
+
+    // Check if exception already exists for this date
+    const existingIndex = doctor.availabilityExceptions.findIndex(
+      exc => exc.date.toISOString().split('T')[0] === date
+    );
+
+    const exception = {
+      date: new Date(date),
+      type,
+      reason: reason || '',
+      customSlots: type === 'custom_slots' ? req.body.customSlots || [] : [],
+    };
+
+    if (existingIndex >= 0) {
+      // Update existing exception
+      doctor.availabilityExceptions[existingIndex] = exception;
+    } else {
+      // Add new exception
+      doctor.availabilityExceptions.push(exception);
+    }
+
+    await doctor.save();
+
+    // Audit log
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      userId: doctorId,
+      action: 'availability_exception_added',
+      resource: 'doctor',
+      resourceId: doctorId,
+      metadata: { date, type, reason },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Availability exception added successfully',
+      data: exception,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── DOCTOR: DELETE /api/doctors/availability/exception/:date ─────────────────
+const removeException = async (req, res) => {
+  try {
+    const { date } = req.params;
+    const doctorId = req.user._id;
+
+    const doctor = await Doctor.findById(doctorId);
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    if (!doctor.availabilityExceptions) {
+      return res.status(404).json({ success: false, message: 'Exception not found' });
+    }
+
+    // Remove exception for the specified date
+    const initialLength = doctor.availabilityExceptions.length;
+    doctor.availabilityExceptions = doctor.availabilityExceptions.filter(
+      exc => exc.date.toISOString().split('T')[0] !== date
+    );
+
+    if (doctor.availabilityExceptions.length === initialLength) {
+      return res.status(404).json({ success: false, message: 'Exception not found' });
+    }
+
+    await doctor.save();
+
+    // Audit log
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      userId: doctorId,
+      action: 'availability_exception_removed',
+      resource: 'doctor',
+      resourceId: doctorId,
+      metadata: { date },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Availability exception removed successfully',
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── DOCTOR: GET /api/doctors/availability/settings ──────────────────────────
+const getAvailabilitySettings = async (req, res) => {
+  try {
+    const doctorId = req.user._id;
+
+    const doctor = await Doctor.findById(doctorId)
+      .select('availability availabilityExceptions timezone bufferTime')
+      .lean();
+
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    // Get upcoming exceptions (next 30 days)
+    const today = new Date();
+    const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+    
+    const upcomingExceptions = (doctor.availabilityExceptions || []).filter(
+      exc => exc.date >= today && exc.date <= thirtyDaysFromNow
+    );
+
+    return res.json({
+      success: true,
+      data: {
+        weeklySchedule: doctor.availability || [],
+        exceptions: upcomingExceptions,
+        timezone: doctor.timezone || 'Asia/Kolkata',
+        bufferTime: doctor.bufferTime || 15, // minutes between sessions
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── DOCTOR: PUT /api/doctors/availability/bulk-update ───────────────────────
+const bulkUpdateSlots = async (req, res) => {
+  try {
+    const { operations } = req.body; // Array of { action: 'block'|'unblock', date, time }
+    const doctorId = req.user._id;
+
+    const results = [];
+    const errors = [];
+
+    for (const operation of operations) {
+      try {
+        const { action, date, time } = operation;
+
+        if (action === 'block') {
+          // Add to blocked slots (could be stored in a separate collection or as exceptions)
+          // For now, we'll add as unavailable exceptions
+          await addException({
+            user: { _id: doctorId },
+            body: {
+              date,
+              reason: `Slot ${time} manually blocked`,
+              type: 'unavailable',
+            },
+          }, { json: () => {} }); // Mock response object
+
+          results.push({ date, time, action: 'blocked' });
+        } else if (action === 'unblock') {
+          // Remove from blocked slots
+          const doctor = await Doctor.findById(doctorId);
+          if (doctor.availabilityExceptions) {
+            doctor.availabilityExceptions = doctor.availabilityExceptions.filter(
+              exc => !(exc.date.toISOString().split('T')[0] === date && 
+                      exc.reason.includes(`Slot ${time}`))
+            );
+            await doctor.save();
+          }
+
+          results.push({ date, time, action: 'unblocked' });
+        }
+      } catch (err) {
+        errors.push({ operation, error: err.message });
+      }
+    }
+
+    // Audit log
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      userId: doctorId,
+      action: 'bulk_slots_update',
+      resource: 'doctor',
+      resourceId: doctorId,
+      metadata: { operationsCount: operations.length, successCount: results.length, errorCount: errors.length },
+    });
+
+    return res.json({
+      success: true,
+      message: `Bulk update completed. ${results.length} successful, ${errors.length} errors.`,
+      data: { results, errors },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = { 
   getDoctors, 
   getDoctorById, 
@@ -844,7 +1106,12 @@ module.exports = {
   getNextAvailableSlots, 
   getSearchSuggestions,
   getAvailableDates,
-  getSlotsEnhanced
+  getSlotsEnhanced,
+  setWeeklySchedule,
+  addException,
+  removeException,
+  getAvailabilitySettings,
+  bulkUpdateSlots,
 };
 
 // ─── PUBLIC: GET /api/doctors/search-suggestions ─────────────────────────────

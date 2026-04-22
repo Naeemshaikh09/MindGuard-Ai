@@ -62,6 +62,20 @@ const doctorSchema = new mongoose.Schema(
       },
     ],
 
+    // Availability Exceptions (holidays, breaks, custom schedules)
+    availabilityExceptions: [
+      {
+        date: { type: Date, required: true },
+        type: { type: String, enum: ['unavailable', 'custom_slots'], default: 'unavailable' },
+        reason: { type: String, default: '' },
+        customSlots: [{ type: String }], // For custom_slots type
+      },
+    ],
+
+    // Availability Settings
+    timezone: { type: String, default: 'Asia/Kolkata' },
+    bufferTime: { type: Number, default: 15 }, // Minutes between sessions
+
     // Verification — 3-layer model (PDF Part 2, Section 11)
     verificationStatus: {
       type: String,
