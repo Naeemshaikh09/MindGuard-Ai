@@ -15,6 +15,11 @@ import {
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import TwoFactorSetup from "@/components/settings/TwoFactorSetup";
 import PhotoUpload from "@/components/doctor/PhotoUpload";
+import DashboardStats from "@/components/doctor-dashboard/DashboardStats";
+import UpcomingSessions from "@/components/doctor-dashboard/UpcomingSessions";
+import RecentReviews from "@/components/doctor-dashboard/RecentReviews";
+import EarningsOverview from "@/components/doctor-dashboard/EarningsOverview";
+import QuickActions from "@/components/doctor-dashboard/QuickActions";
 
 type Session = {
   _id: string; date: string; time: string; duration: number; mode: string;
@@ -340,203 +345,92 @@ export default function DoctorDashboardPage() {
             <>
               {/* OVERVIEW TAB */}
               {tab === "overview" && stats && (
-                <div className="space-y-4">
-                  {/* Stats grid */}
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {[
-                      { label: "Today's Sessions", value: stats.todaySessions, icon: Calendar, color: "bg-blue-50 text-blue-600" },
-                      { label: "Upcoming", value: stats.upcomingSessions, icon: Clock, color: "bg-violet-50 text-violet-600" },
-                      { label: "Completed", value: stats.completedSessions, icon: CheckCircle2, color: "bg-emerald-50 text-emerald-600" },
-                      { label: "Total Patients", value: stats.totalSessions, icon: Users, color: "bg-indigo-50 text-indigo-600" },
-                      { label: "Pending Notes", value: stats.pendingNotes, icon: FileText, color: "bg-amber-50 text-amber-600" },
-                      { label: "Net Earnings", value: `₹${stats.totalEarnings.toLocaleString()}`, icon: IndianRupee, color: "bg-emerald-50 text-emerald-600" },
-                    ].map((s, i) => {
-                      const Icon = s.icon;
-                      return (
-                        <div key={i} className="card p-4">
-                          <div className={`mb-2 flex h-8 w-8 items-center justify-center rounded-lg ${s.color}`}><Icon className="h-4 w-4" /></div>
-                          <p className="text-xs text-slate-400" style={{ fontWeight: 500 }}>{s.label}</p>
-                          <p className="text-xl text-slate-900" style={{ fontWeight: 900 }}>{s.value}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="space-y-6">
+                  {/* Enhanced Stats Grid */}
+                  <DashboardStats stats={{
+                    totalPatients: stats.totalPatients || 0,
+                    totalBookings: stats.totalSessions || 0,
+                    completedSessions: stats.completedSessions || 0,
+                    upcomingSessions: stats.upcomingSessions || 0,
+                    totalEarnings: stats.totalEarnings || 0,
+                    monthlyEarnings: stats.monthlyEarnings || 0,
+                    averageRating: stats.averageRating || 0,
+                    reviewCount: stats.reviewCount || 0,
+                    todaySessions: stats.todaySessions || 0,
+                  }} />
 
-                  {/* 2-column layout: main + sidebar */}
-                  <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-                    {/* Main column */}
-                    <div className="space-y-4">
-                      {/* Profile completeness */}
-                      {completeness && (completeness.score ?? 100) < 100 && (
-                        <div className="card p-5">
-                          <div className="mb-2 flex items-center justify-between">
-                            <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Profile Completeness</p>
-                            <div className="flex items-center gap-2">
-                              <span className={`text-sm ${completeness.score >= 80 ? "text-emerald-600" : completeness.score >= 50 ? "text-amber-600" : "text-red-500"}`} style={{ fontWeight: 800 }}>
-                                {completeness.score}%
-                              </span>
-                              <Link href="/doctor-profile">
-                                <Button size="sm" variant="outline" className="h-7 rounded-lg px-2 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Complete →</Button>
-                              </Link>
-                            </div>
-                          </div>
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 mb-3">
-                            <div className={`h-full rounded-full transition-all duration-700 ${completeness.score >= 80 ? "bg-emerald-500" : completeness.score >= 50 ? "bg-amber-400" : "bg-red-400"}`}
-                              style={{ width: `${completeness.score}%` }} />
-                          </div>
-                          {(completeness.missing?.length ?? 0) > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {(completeness.missing || []).map(m => (
-                                <span key={m} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>
-                                  Missing: {m}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Today's sessions */}
-                      <div className="card p-5">
-                        <div className="flex items-center justify-between mb-3">
-                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Today's Schedule</p>
-                          <button onClick={() => setTab("sessions")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>View all →</button>
-                        </div>
-                        {dashboard?.todaySessions?.length > 0 ? (
-                          <div className="space-y-2">
-                            {dashboard.todaySessions.map((s: Session) => (
-                              <div key={s._id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
-                                <div className="flex items-center gap-3">
-                                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200 text-lg">
-                                    {s.userId?.avatar || "👤"}
-                                  </div>
-                                  <div>
-                                    <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
-                                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                                      <span>{s.time}</span>
-                                      <span>·</span>
-                                      <span>{s.duration}min</span>
-                                      <span className="flex items-center gap-0.5 capitalize">{MODE_ICON[s.mode]} {s.mode}</span>
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="flex gap-2">
-                                  {s.sessionLink && (s.sessionLink.startsWith("http://") || s.sessionLink.startsWith("https://")) ? (
-                                    <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
-                                      <Button size="sm" className="h-7 rounded-lg px-3 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
-                                    </a>
-                                  ) : (
-                                    <Button size="sm" disabled className="h-7 rounded-lg px-3 text-[10px] border-0 opacity-40" style={{ fontWeight: 700 }}>Join</Button>
-                                  )}
-                                  <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
-                                    className="h-7 rounded-lg px-3 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="rounded-xl bg-slate-50 p-6 text-center">
-                            <p className="text-xs text-slate-400">No sessions scheduled for today.</p>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Pending notes alert */}
-                      {stats.pendingNotes > 0 && (
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <FileText className="h-5 w-5 text-amber-500 shrink-0" />
-                            <div>
-                              <p className="text-sm text-amber-900" style={{ fontWeight: 700 }}>{stats.pendingNotes} session notes pending</p>
-                              <p className="text-xs text-amber-700">Complete SOAP notes for recent sessions</p>
-                            </div>
-                          </div>
-                          <button onClick={() => setTab("sessions")}
-                            className="rounded-xl bg-amber-500 px-3 py-1.5 text-xs text-white hover:bg-amber-600 transition-colors" style={{ fontWeight: 700 }}>
-                            Write Notes
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Upcoming sessions */}
-                      {dashboard?.upcomingSessions?.length > 0 && (
-                        <div className="card p-5">
-                          <div className="flex items-center justify-between mb-3">
-                            <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Upcoming Sessions</p>
-                            <button onClick={() => setTab("sessions")} className="text-xs text-primary hover:underline" style={{ fontWeight: 600 }}>View all →</button>
-                          </div>
-                          <div className="space-y-2">
-                            {dashboard.upcomingSessions.slice(0, 4).map((s: Session) => (
-                              <div key={s._id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-3">
-                                <div className="flex items-center gap-2.5">
-                                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white border border-slate-200 text-sm">
-                                    {s.userId?.avatar || "👤"}
-                                  </div>
-                                  <div>
-                                    <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{s.userId?.displayName || "Patient"}</p>
-                                    <p className="text-[10px] text-slate-400">{s.date} · {s.time} · {s.duration}min</p>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                  <span className="flex items-center gap-0.5 text-[10px] text-slate-500 capitalize">{MODE_ICON[s.mode]} {s.mode}</span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Sidebar column */}
-                    <div className="space-y-4">
-                      {/* Quick actions */}
-                      <div className="card p-4">
-                        <p className="text-xs text-slate-500 uppercase tracking-wider mb-3" style={{ fontWeight: 600 }}>Quick Access</p>
-                        <div className="space-y-1">
-                          {[
-                            { label: "Sessions", icon: Calendar, tab: "sessions" as Tab, count: stats.upcomingSessions },
-                            { label: "Patients", icon: Users, tab: "patients" as Tab, count: stats.totalSessions },
-                            { label: "Earnings", icon: IndianRupee, tab: "earnings" as Tab },
-                            { label: "Availability", icon: Settings, tab: "availability" as Tab },
-                            { label: "Messages", icon: MessageSquare, tab: "messages" as Tab },
-                            { label: "Security", icon: ShieldCheck, tab: "security" as Tab },
-                          ].map(a => {
-                            const Icon = a.icon;
-                            return (
-                              <button key={a.tab} onClick={() => setTab(a.tab)}
-                                className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors">
-                                <div className="flex items-center gap-2.5">
-                                  <Icon className="h-4 w-4 text-slate-400" />
-                                  <span style={{ fontWeight: 500 }}>{a.label}</span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  {a.count !== undefined && (
-                                    <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary" style={{ fontWeight: 700 }}>{a.count}</span>
-                                  )}
-                                  <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
-                                </div>
-                              </button>
-                            );
-                          })}
-                          <Link href="/notifications" className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition-colors">
-                            <div className="flex items-center gap-2.5">
-                              <Bell className="h-4 w-4 text-slate-400" />
-                              <span style={{ fontWeight: 500 }}>Notifications</span>
-                            </div>
-                            <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
+                  {/* Profile Completeness Alert */}
+                  {completeness && (completeness.score ?? 100) < 100 && (
+                    <div className="card p-5">
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Profile Completeness</p>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-sm ${completeness.score >= 80 ? "text-emerald-600" : completeness.score >= 50 ? "text-amber-600" : "text-red-500"}`} style={{ fontWeight: 800 }}>
+                            {completeness.score}%
+                          </span>
+                          <Link href="/doctor-profile">
+                            <Button size="sm" variant="outline" className="h-7 rounded-lg px-2 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Complete →</Button>
                           </Link>
                         </div>
                       </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 mb-3">
+                        <div className={`h-full rounded-full transition-all duration-700 ${completeness.score >= 80 ? "bg-emerald-500" : completeness.score >= 50 ? "bg-amber-400" : "bg-red-400"}`}
+                          style={{ width: `${completeness.score}%` }} />
+                      </div>
+                      {(completeness.missing?.length ?? 0) > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(completeness.missing || []).map(m => (
+                            <span key={m} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] text-amber-700" style={{ fontWeight: 600 }}>
+                              Missing: {m}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Pending Notes Alert */}
+                  {stats.pendingNotes > 0 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <FileText className="h-5 w-5 text-amber-500 shrink-0" />
+                        <div>
+                          <p className="text-sm text-amber-900" style={{ fontWeight: 700 }}>{stats.pendingNotes} session notes pending</p>
+                          <p className="text-xs text-amber-700">Complete SOAP notes for recent sessions</p>
+                        </div>
+                      </div>
+                      <button onClick={() => setTab("sessions")}
+                        className="rounded-xl bg-amber-500 px-3 py-1.5 text-xs text-white hover:bg-amber-600 transition-colors" style={{ fontWeight: 700 }}>
+                        Write Notes
+                      </button>
+                    </div>
+                  )}
+
+                  {/* 2-column layout: main + sidebar */}
+                  <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+                    {/* Main column */}
+                    <div className="space-y-6">
+                      {/* Upcoming Sessions Component */}
+                      <UpcomingSessions sessions={dashboard?.upcomingSessions || []} />
+
+                      {/* Recent Reviews Component */}
+                      <RecentReviews />
+                    </div>
+
+                    {/* Sidebar column */}
+                    <div className="space-y-6">
+                      {/* Quick Actions Component */}
+                      <QuickActions />
 
                       {/* Profile link */}
                       <Link href="/doctor-profile">
                         <div className="card p-4 hover:shadow-md transition-shadow cursor-pointer">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 overflow-hidden">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 overflow-hidden">
                               {doctor?.photo && (doctor.photo.startsWith("http://") || doctor.photo.startsWith("https://")) ? (
                                 <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" />
                               ) : (
-                                <span className="text-lg text-slate-400" style={{ fontWeight: 800 }}>{doctor?.name?.charAt(0) || "D"}</span>
+                                <span className="text-lg text-teal-600" style={{ fontWeight: 800 }}>{doctor?.name?.charAt(0) || "D"}</span>
                               )}
                             </div>
                             <div className="flex-1 min-w-0">
@@ -562,6 +456,7 @@ export default function DoctorDashboardPage() {
                     </div>
                   </div>
                 </div>
+              )}
               )}
 
               {/* SESSIONS TAB */}
@@ -745,39 +640,15 @@ export default function DoctorDashboardPage() {
 
               {/* EARNINGS TAB — Full Payout Ledger (PDF Section 84) */}
               {tab === "earnings" && earnings && (
-                <div className="space-y-4">
-                  {/* Ledger summary cards */}
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    {[
-                      { label: "Total Earned (Net)", value: `₹${earnings.totalNet.toLocaleString()}`, sub: "80% of gross", color: "text-emerald-600" },
-                      { label: "Pending Payout", value: `₹${earnings.pendingPayout.toLocaleString()}`, sub: "Not yet paid out", color: "text-amber-600" },
-                      { label: "Completed Payout", value: `₹${earnings.completedPayout.toLocaleString()}`, sub: "Already paid out", color: "text-blue-600" },
-                      { label: "Platform Commission", value: `₹${earnings.totalCommission.toLocaleString()}`, sub: earnings.commissionRate, color: "text-slate-500" },
-                    ].map((s, i) => (
-                      <div key={i} className="card p-4">
-                        <p className="text-xs text-slate-400 mb-1" style={{ fontWeight: 500 }}>{s.label}</p>
-                        <p className={`text-xl ${s.color}`} style={{ fontWeight: 900 }}>{s.value}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">{s.sub}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Monthly chart */}
-                  {earnings.monthly.length > 0 && (
-                    <div className="card p-5">
-                      <p className="mb-4 text-sm text-slate-900" style={{ fontWeight: 700 }}>Monthly Earnings</p>
-                      <ResponsiveContainer width="100%" height={200}>
-                        <BarChart data={[...earnings.monthly].reverse()}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                          <XAxis dataKey="month" tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
-                          <YAxis tick={{ fontSize: 10, fill: "#94a3b8" }} axisLine={false} tickLine={false} tickFormatter={v => `₹${v}`} />
-                          <Tooltip formatter={(v: any) => [`₹${v}`, ""]} contentStyle={{ fontSize: 11, borderRadius: 8, border: "1px solid #e2e8f0" }} />
-                          <Bar dataKey="net" fill="#6c63ff" radius={[4, 4, 0, 0]} name="Net Earnings" />
-                          <Bar dataKey="commission" fill="#e2e8f0" radius={[4, 4, 0, 0]} name="Commission" />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
+                <div className="space-y-6">
+                  {/* Enhanced Earnings Overview Component */}
+                  <EarningsOverview
+                    monthly={earnings.monthly}
+                    totalNet={earnings.totalNet}
+                    totalGross={earnings.totalGross}
+                    pendingPayout={earnings.pendingPayout}
+                    completedPayout={earnings.completedPayout}
+                  />
 
                   {/* Monthly statement table */}
                   {earnings.monthly.length > 0 && (

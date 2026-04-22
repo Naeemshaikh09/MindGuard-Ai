@@ -13,6 +13,7 @@ const {
   getDoctorDashboard, getDoctorSessions, getDoctorPatients,
   updateAvailability, getDoctorEarnings, requestPayout,
   createReport, getAdminReports, resolveReport,
+  getDoctorReviews,
 } = require('../controllers/doctorDashboardController');
 
 // Patient-data routes — require verified doctor + 2FA configured
@@ -20,6 +21,7 @@ router.get('/dashboard', protect, requireVerifiedDoctor, getDoctorDashboard);
 router.get('/sessions', protect, requireVerifiedDoctor, getDoctorSessions);
 router.get('/patients', protect, requireVerifiedDoctor, getDoctorPatients);
 router.get('/earnings', protect, requireVerifiedDoctor, getDoctorEarnings);
+router.get('/reviews', protect, requireVerifiedDoctor, getDoctorReviews);
 router.post('/payout-request', protect, requireVerifiedDoctor, requestPayout);
 
 // Availability and profile — accessible without full verification gate

@@ -3,6 +3,7 @@ const Booking = require('../models/Booking');
 const SessionSummary = require('../models/SessionSummary');
 const Report = require('../models/Report');
 const AuditLog = require('../models/AuditLog');
+const DoctorReview = require('../models/DoctorReview');
 const { decrypt } = require('../utils/encrypt');
 
 // Helper: find doctor by userId — requires linkedDoctorId for security
@@ -31,6 +32,7 @@ const getDoctorDashboard = async (req, res) => {
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor profile not found' });
 
     const today = new Date().toISOString().split('T')[0];
+    const thisMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
 
     const [
       totalBookings,
@@ -39,21 +41,30 @@ const getDoctorDashboard = async (req, res) => {
       completedSessions,
       pendingNotes,
       totalEarnings,
+      monthlyEarnings,
+      uniquePatients,
     ] = await Promise.all([
       Booking.countDocuments({ doctorId: doctor._id }),
       Booking.find({ doctorId: doctor._id, date: today }).populate('userId', 'displayName avatar'),
-      Booking.find({ doctorId: doctor._id, status: 'upcoming' }).sort('date time').limit(10).populate('userId', 'displayName avatar'),
+      Booking.find({ doctorId: doctor._id, status: 'upcoming' }).sort('date time').limit(10).populate('userId', 'displayName avatar currentRiskLevel'),
       Booking.countDocuments({ doctorId: doctor._id, status: 'completed' }),
       SessionSummary.countDocuments({ doctorId: doctor._id, isReviewedByDoctor: false }),
       Booking.aggregate([
         { $match: { doctorId: doctor._id, status: 'completed', paymentStatus: 'paid' } },
         { $group: { _id: null, total: { $sum: '$amount' } } },
       ]),
+      Booking.aggregate([
+        { $match: { doctorId: doctor._id, status: 'completed', paymentStatus: 'paid', date: { $regex: `^${thisMonth}` } } },
+        { $group: { _id: null, total: { $sum: '$amount' } } },
+      ]),
+      Booking.distinct('userId', { doctorId: doctor._id }),
     ]);
 
     const earnings = totalEarnings[0]?.total || 0;
+    const monthEarnings = monthlyEarnings[0]?.total || 0;
     // Platform takes 20% commission
     const doctorEarnings = Math.round(earnings * 0.8);
+    const doctorMonthEarnings = Math.round(monthEarnings * 0.8);
 
     return res.json({
       success: true,
@@ -89,7 +100,11 @@ const getDoctorDashboard = async (req, res) => {
           completedSessions,
           pendingNotes,
           totalEarnings: doctorEarnings,
+          monthlyEarnings: doctorMonthEarnings,
           platformCommission: Math.round(earnings * 0.2),
+          totalPatients: uniquePatients.length,
+          averageRating: doctor.rating || 0,
+          reviewCount: doctor.reviewCount || 0,
         },
         todaySessions,
         upcomingSessions,
@@ -313,7 +328,39 @@ module.exports = {
   getDoctorDashboard, getDoctorSessions, getDoctorPatients,
   updateAvailability, getDoctorEarnings, requestPayout,
   createReport, getAdminReports, resolveReport,
+  getDoctorReviews,
 };
+
+// ─── GET /api/doctor/reviews ──────────────────────────────────────────────────
+async function getDoctorReviews(req, res) {
+  try {
+    const doctor = await getDoctorForUser(req);
+    if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
+
+    const { limit = 10, page = 1 } = req.query;
+    const skip = (Number(page) - 1) * Number(limit);
+
+    const reviews = await DoctorReview.find({ doctorId: doctor._id })
+      .sort('-createdAt')
+      .skip(skip)
+      .limit(Number(limit))
+      .populate('userId', 'displayName avatar');
+
+    const total = await DoctorReview.countDocuments({ doctorId: doctor._id });
+
+    return res.json({
+      success: true,
+      data: {
+        reviews,
+        total,
+        page: Number(page),
+        pages: Math.ceil(total / Number(limit)),
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
 
 // ─── POST /api/doctor/payout-request ─────────────────────────────────────────
 async function requestPayout(req, res) {
