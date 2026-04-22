@@ -458,7 +458,6 @@ export default function DoctorDashboardPage() {
                   </div>
                 </div>
               )}
-              )}
 
               {/* SESSIONS TAB */}
               {tab === "sessions" && (
