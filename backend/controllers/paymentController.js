@@ -206,7 +206,237 @@ const createSubscriptionOrder = async (req, res) => {
   }
 };
 
-module.exports = { createOrder, verifyPayment, createSubscriptionOrder, razorpayBookingWebhook };
+// ─── POST /api/payments/refund ────────────────────────────────────────────────
+const processRefund = async (req, res) => {
+  try {
+    const { bookingId, reason } = req.body;
+    
+    // Verify booking belongs to user or is admin
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+
+    // Check authorization
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+    const isOwner = booking.userId.toString() === req.user._id.toString();
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({ success: false, message: 'Unauthorized' });
+    }
+
+    // Check if already refunded
+    if (booking.paymentStatus === 'refunded') {
+      return res.json({ success: true, message: 'Already refunded' });
+    }
+
+    // Check if payment was made
+    if (booking.paymentStatus !== 'paid') {
+      return res.status(400).json({ success: false, message: 'No payment to refund' });
+    }
+
+    const razorpay = getRazorpay();
+    
+    // Calculate refund amount based on cancellation policy
+    const now = new Date();
+    const sessionDate = new Date(booking.date);
+    const hoursUntilSession = (sessionDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+    
+    let refundPercentage = 0;
+    if (hoursUntilSession >= 24) {
+      refundPercentage = 100; // Full refund
+    } else if (hoursUntilSession >= 12) {
+      refundPercentage = 50; // 50% refund
+    } else {
+      refundPercentage = 0; // No refund
+    }
+
+    const refundAmount = Math.round((booking.totalAmount || booking.amount) * (refundPercentage / 100));
+
+    if (refundAmount === 0) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'No refund available. Cancellation is less than 12 hours before session.' 
+      });
+    }
+
+    // Process refund via Razorpay
+    if (razorpay && booking.paymentId && !booking.paymentId.startsWith('mock_')) {
+      const refund = await razorpay.payments.refund(booking.paymentId, {
+        amount: refundAmount * 100, // Convert to paise
+        notes: {
+          bookingId: booking._id.toString(),
+          reason: reason || 'User cancellation',
+        },
+      });
+
+      // Update booking
+      await Booking.findByIdAndUpdate(bookingId, {
+        paymentStatus: 'refunded',
+        refundAmount,
+        refundId: refund.id,
+        refundReason: reason || 'User cancellation',
+        refundedAt: new Date(),
+      });
+    } else {
+      // Mock refund
+      await Booking.findByIdAndUpdate(bookingId, {
+        paymentStatus: 'refunded',
+        refundAmount,
+        refundId: `mock_refund_${Date.now()}`,
+        refundReason: reason || 'User cancellation',
+        refundedAt: new Date(),
+      });
+    }
+
+    // Update doctor payout ledger
+    const Doctor = require('../models/Doctor');
+    const net = Math.round(refundAmount * 0.8);
+    const commission = Math.round(refundAmount * 0.2);
+    await Doctor.findByIdAndUpdate(booking.doctorId, {
+      $inc: {
+        'payoutLedger.totalGross': -refundAmount,
+        'payoutLedger.totalNet': -net,
+        'payoutLedger.totalCommission': -commission,
+        'payoutLedger.pendingPayout': -net,
+      },
+    });
+
+    // Create notification
+    const { createNotification } = require('./notificationController');
+    await createNotification(
+      booking.userId,
+      'system',
+      'Refund Processed',
+      `Your refund of ₹${refundAmount} has been initiated. It will reflect in 5-7 business days.`,
+      `/bookings/${bookingId}`
+    );
+
+    // Audit log
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      userId: req.user._id,
+      action: 'refund_processed',
+      resource: 'booking',
+      resourceId: bookingId,
+      metadata: { refundAmount, refundPercentage, reason },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Refund processed successfully',
+      data: { refundAmount, refundPercentage },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/payments/invoice/:bookingId ─────────────────────────────────────
+const generateInvoice = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    
+    const booking = await Booking.findById(bookingId)
+      .populate('userId', 'displayName email phone')
+      .populate('doctorId', 'name email phone');
+
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+
+    // Check authorization
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+    const isOwner = booking.userId._id.toString() === req.user._id.toString();
+    const isDoctor = booking.doctorId._id.toString() === req.user._id.toString();
+    
+    if (!isAdmin && !isOwner && !isDoctor) {
+      return res.status(403).json({ success: false, message: 'Unauthorized' });
+    }
+
+    // Generate PDF invoice
+    const PDFDocument = require('pdfkit');
+    const doc = new PDFDocument({ margin: 50 });
+
+    // Set response headers
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=Invoice-${booking.invoiceId}.pdf`);
+
+    // Pipe PDF to response
+    doc.pipe(res);
+
+    // Header
+    doc.fontSize(20).text('MindGuard Care', { align: 'center' });
+    doc.fontSize(10).text('Mental Health & Wellness Platform', { align: 'center' });
+    doc.moveDown();
+
+    // Invoice details
+    doc.fontSize(16).text('INVOICE', { align: 'center', underline: true });
+    doc.moveDown();
+
+    doc.fontSize(10);
+    doc.text(`Invoice ID: ${booking.invoiceId}`);
+    doc.text(`Date: ${new Date(booking.createdAt).toLocaleDateString('en-IN')}`);
+    doc.text(`Payment Status: ${booking.paymentStatus.toUpperCase()}`);
+    doc.moveDown();
+
+    // Customer details
+    doc.fontSize(12).text('Bill To:', { underline: true });
+    doc.fontSize(10);
+    doc.text(`Name: ${booking.userId.displayName}`);
+    doc.text(`Email: ${booking.userId.email || 'N/A'}`);
+    doc.text(`Phone: ${booking.userId.phone || 'N/A'}`);
+    doc.moveDown();
+
+    // Service details
+    doc.fontSize(12).text('Service Details:', { underline: true });
+    doc.fontSize(10);
+    doc.text(`Therapist: ${booking.doctorId.name}`);
+    doc.text(`Session Date: ${new Date(booking.date).toLocaleDateString('en-IN')}`);
+    doc.text(`Session Time: ${booking.time}`);
+    doc.text(`Duration: ${booking.duration} minutes`);
+    doc.text(`Mode: ${booking.mode.toUpperCase()}`);
+    doc.moveDown();
+
+    // Payment breakdown
+    doc.fontSize(12).text('Payment Breakdown:', { underline: true });
+    doc.fontSize(10);
+    doc.text(`Session Fee: ₹${booking.amount}`);
+    if (booking.discountAmount > 0) {
+      doc.text(`Discount (${booking.couponCode}): -₹${booking.discountAmount}`);
+    }
+    if (booking.gstAmount > 0) {
+      doc.text(`GST (18%): ₹${booking.gstAmount}`);
+    }
+    doc.fontSize(12).text(`Total Amount: ₹${booking.totalAmount || booking.amount}`, { bold: true });
+    doc.moveDown();
+
+    if (booking.paymentStatus === 'refunded' && booking.refundAmount) {
+      doc.fontSize(10).fillColor('red');
+      doc.text(`Refund Amount: ₹${booking.refundAmount}`);
+      doc.text(`Refund Date: ${new Date(booking.refundedAt).toLocaleDateString('en-IN')}`);
+      doc.fillColor('black');
+      doc.moveDown();
+    }
+
+    // Footer
+    doc.fontSize(8).text('Thank you for choosing MindGuard Care!', { align: 'center' });
+    doc.text('For support, contact: support@mindguard.ai', { align: 'center' });
+
+    // Finalize PDF
+    doc.end();
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { 
+  createOrder, 
+  verifyPayment, 
+  createSubscriptionOrder, 
+  razorpayBookingWebhook,
+  processRefund,
+  generateInvoice,
+};
 
 // ─── POST /api/payments/webhook ───────────────────────────────────────────────
 // Handles Razorpay payment.authorized and payment.failed events for bookings
