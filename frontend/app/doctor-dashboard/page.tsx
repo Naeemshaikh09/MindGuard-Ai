@@ -20,6 +20,7 @@ import UpcomingSessions from "@/components/doctor-dashboard/UpcomingSessions";
 import RecentReviews from "@/components/doctor-dashboard/RecentReviews";
 import EarningsOverview from "@/components/doctor-dashboard/EarningsOverview";
 import QuickActions from "@/components/doctor-dashboard/QuickActions";
+import PatientList from "@/components/doctor-dashboard/PatientList";
 
 type Session = {
   _id: string; date: string; time: string; duration: number; mode: string;
@@ -549,93 +550,7 @@ export default function DoctorDashboardPage() {
 
               {/* PATIENTS TAB */}
               {tab === "patients" && (
-                <div className="space-y-4">
-                  {/* Risk-flagged patients */}
-                  {patients.filter(p => p.user.currentRiskLevel === "high" || p.user.currentRiskLevel === "critical").length > 0 && (
-                    <div className="rounded-2xl border border-red-200 bg-red-50/40 p-5">
-                      <div className="flex items-center gap-2 mb-3">
-                        <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>Risk-Flagged Patients</p>
-                        <span className="rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] text-red-700" style={{ fontWeight: 600 }}>
-                          {patients.filter(p => p.user.currentRiskLevel === "high" || p.user.currentRiskLevel === "critical").length} flagged
-                        </span>
-                      </div>
-                      <div className="space-y-2">
-                        {patients.filter(p => p.user.currentRiskLevel === "high" || p.user.currentRiskLevel === "critical").map((p, i) => (
-                          <div key={i} className="flex items-center justify-between rounded-xl bg-white border border-red-100 p-3">
-                            <div className="flex items-center gap-2">
-                              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-sm">{p.user.avatar}</div>
-                              <div>
-                                <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{p.user.displayName}</p>
-                                <span className={`rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[p.user.currentRiskLevel] || RISK_COLOR.high}`} style={{ fontWeight: 600 }}>
-                                  {p.user.currentRiskLevel} risk
-                                </span>
-                              </div>
-                            </div>
-                            <p className="text-[10px] text-slate-400">Last: {p.lastSession}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* AI Intake Handoff — Feature 4 (PDF) */}
-                  {sessions.filter(s => s.status === "upcoming").length > 0 && (
-                    <div className="card p-5 border-violet-200 bg-violet-50/40">
-                      <div className="flex items-center gap-2 mb-3">
-                        <span className="text-lg">🧠</span>
-                        <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>AI Patient Intake Summaries</p>
-                        <span className="rounded-full bg-violet-100 border border-violet-200 px-2 py-0.5 text-[10px] text-violet-700" style={{ fontWeight: 600 }}>Feature 4</span>
-                      </div>
-                      <p className="text-xs text-slate-500 mb-3">AI-generated patient context for your upcoming sessions. Saves time — no need to ask patients to repeat themselves.</p>
-                      <div className="space-y-2">
-                        {sessions.filter(s => s.status === "upcoming").slice(0, 3).map(s => (
-                          <IntakeHandoffCard key={s._id} bookingId={s._id} patientName={s.userId?.displayName || "Patient"} sessionDate={s.date} sessionTime={s.time} />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Patient table */}
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs text-slate-500">{patients.length} unique patient{patients.length !== 1 ? "s" : ""}</p>
-                  </div>
-                  {patients.length === 0 ? (
-                    <div className="card p-12 text-center">
-                      <Users className="h-10 w-10 text-slate-200 mx-auto mb-3" />
-                      <p className="text-sm text-slate-400">No patients yet.</p>
-                    </div>
-                  ) : (
-                    <div className="card overflow-hidden">
-                      <div className="hidden sm:grid grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-3 px-4 py-2.5 border-b border-slate-100 bg-slate-50">
-                        {["Patient", "Sessions", "Last Session", "Wellness", "Risk"].map(h => (
-                          <p key={h} className="text-[10px] text-slate-400 uppercase tracking-wider" style={{ fontWeight: 600 }}>{h}</p>
-                        ))}
-                      </div>
-                      <div className="divide-y divide-slate-50">
-                        {patients.map((p, i) => (
-                          <div key={i} className="grid sm:grid-cols-[2fr_1fr_1fr_1fr_1fr] gap-3 items-center px-4 py-3 hover:bg-slate-50/50 transition-colors">
-                            <div className="flex items-center gap-2.5">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm">{p.user.avatar}</div>
-                              <p className="text-xs text-slate-900 truncate" style={{ fontWeight: 700 }}>{p.user.displayName}</p>
-                            </div>
-                            <p className="text-xs text-slate-600">{p.sessionCount}</p>
-                            <p className="text-xs text-slate-500">{p.lastSession}</p>
-                            <div className="flex items-center gap-1.5">
-                              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
-                                <div className="h-full rounded-full bg-emerald-400" style={{ width: `${p.user.wellnessScore}%` }} />
-                              </div>
-                              <span className="text-[10px] text-slate-400">{p.user.wellnessScore}</span>
-                            </div>
-                            <span className={`inline-block rounded-full border px-2 py-0.5 text-[9px] capitalize ${RISK_COLOR[p.user.currentRiskLevel] || RISK_COLOR.low}`} style={{ fontWeight: 600 }}>
-                              {p.user.currentRiskLevel}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <PatientList />
               )}
 
               {/* EARNINGS TAB — Full Payout Ledger (PDF Section 84) */}

@@ -145,34 +145,71 @@ const getDoctorPatients = async (req, res) => {
     const doctor = await getDoctorForUser(req);
     if (!doctor) return res.status(404).json({ success: false, message: 'Doctor not found' });
 
+    const { search, status, page = 1, limit = 50 } = req.query;
+
+    // Build match filter
+    const matchFilter = { doctorId: doctor._id };
+
     // Use aggregation to avoid N+1 — group by patient in one query
     const patients = await Booking.aggregate([
-      { $match: { doctorId: doctor._id } },
+      { $match: matchFilter },
       { $sort: { date: -1 } },
       { $group: {
         _id: '$userId',
         sessionCount: { $sum: 1 },
         totalSpent: { $sum: '$amount' },
         lastSession: { $first: '$date' },
+        lastBookingId: { $first: '$_id' },
       }},
       { $lookup: {
         from: 'users',
         localField: '_id',
         foreignField: '_id',
         as: 'user',
-        pipeline: [{ $project: { displayName: 1, avatar: 1, currentRiskLevel: 1, wellnessScore: 1 } }],
+        pipeline: [{ $project: { displayName: 1, avatar: 1, currentRiskLevel: 1, wellnessScore: 1, email: 1 } }],
       }},
       { $unwind: { path: '$user', preserveNullAndEmptyArrays: false } },
       { $project: {
-        user: 1, sessionCount: 1, totalSpent: 1, lastSession: 1,
+        user: 1, sessionCount: 1, totalSpent: 1, lastSession: 1, lastBookingId: 1,
       }},
       { $sort: { sessionCount: -1 } },
-      { $limit: 100 },
     ]);
+
+    // Apply search filter on the results (post-aggregation)
+    let filteredPatients = patients;
+    if (search) {
+      const searchLower = search.toLowerCase();
+      filteredPatients = patients.filter(p => 
+        p.user?.displayName?.toLowerCase().includes(searchLower) ||
+        p.user?.email?.toLowerCase().includes(searchLower)
+      );
+    }
+
+    // Apply status filter
+    if (status === 'active') {
+      // Active: had a session in last 30 days
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      filteredPatients = filteredPatients.filter(p => new Date(p.lastSession) >= thirtyDaysAgo);
+    } else if (status === 'inactive') {
+      // Inactive: no session in last 30 days
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      filteredPatients = filteredPatients.filter(p => new Date(p.lastSession) < thirtyDaysAgo);
+    }
+
+    // Pagination
+    const skip = (Number(page) - 1) * Number(limit);
+    const paginatedPatients = filteredPatients.slice(skip, skip + Number(limit));
 
     return res.json({
       success: true,
-      data: { patients, total: patients.length },
+      data: { 
+        patients: paginatedPatients, 
+        total: filteredPatients.length,
+        page: Number(page),
+        pages: Math.ceil(filteredPatients.length / Number(limit)),
+      },
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
