@@ -23,6 +23,25 @@ const doctorSchema = new mongoose.Schema(
     issuingAuthority: { type: String },
     yearsOfExperience: { type: Number, default: 0 },
     bio: { type: String, maxlength: 1000 },
+    
+    // Enhanced Profile Fields (Phase 4 Task 2)
+    videoIntroUrl: { type: String, default: '' }, // YouTube/Vimeo URL or Cloudinary video
+    certifications: [{
+      name: { type: String },
+      issuingOrganization: { type: String },
+      issueDate: { type: Date },
+      expiryDate: { type: Date },
+      credentialId: { type: String },
+      credentialUrl: { type: String },
+    }],
+    awards: [{
+      title: { type: String },
+      issuingOrganization: { type: String },
+      date: { type: Date },
+      description: { type: String },
+    }],
+    successStories: { type: String, maxlength: 2000 }, // Anonymized patient success stories
+    approachMethodology: { type: String, maxlength: 1500 }, // Detailed treatment approach
 
     // Languages
     languages: [{ type: String }],

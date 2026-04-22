@@ -35,8 +35,34 @@ const bookingSchema = new mongoose.Schema(
     followUpDate: { type: Date },
 
     // Notifications
-    reminderSent: { type: Boolean, default: false },
+    reminderSent: { type: Boolean, default: false }, // Legacy field
     confirmationSent: { type: Boolean, default: false },
+    
+    // Enhanced reminder tracking
+    remindersSent: {
+      twentyFourHour: { type: Boolean, default: false },
+      oneHour: { type: Boolean, default: false },
+      fifteenMinute: { type: Boolean, default: false },
+    },
+
+    // Pre-session preparation data
+    preSessionData: {
+      mood: { type: Number, min: 1, max: 5 },
+      goals: [{ type: String }],
+      topics: { type: String, maxlength: 1000 },
+      techCheck: {
+        camera: { type: Boolean, default: false },
+        microphone: { type: Boolean, default: false },
+        internet: { type: Boolean, default: false },
+      },
+      checklist: {
+        environment: { type: Boolean, default: false },
+        device: { type: Boolean, default: false },
+        mindset: { type: Boolean, default: false },
+        notes: { type: Boolean, default: false },
+      },
+      completedAt: { type: Date },
+    },
 
     // Cancellation
     cancelledBy: { type: String, enum: ['user', 'doctor', 'admin', ''], default: '' },

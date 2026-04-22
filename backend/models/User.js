@@ -98,6 +98,13 @@ const userSchema = new mongoose.Schema(
       reportSharingEnabled: { type: Boolean, default: false },
       trustedContactEnabled: { type: Boolean, default: false },
     },
+    
+    // Reminder preferences for booking notifications
+    reminderPreferences: {
+      email: { type: Boolean, default: true },
+      whatsapp: { type: Boolean, default: true },
+      push: { type: Boolean, default: true },
+    },
     emergencyContact: {
       name: {
         type: String,

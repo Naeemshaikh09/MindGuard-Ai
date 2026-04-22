@@ -6,7 +6,8 @@ const { validateBody, doctorSchemas } = require('../utils/validation');
 const {
   getDoctors, getDoctorById, getDoctorSlots,
   registerDoctor, addReview, matchDoctors, getDoctorCompleteness,
-  getNextAvailableSlots,
+  getNextAvailableSlots, getSearchSuggestions,
+  getAvailableDates, getSlotsEnhanced,
 } = require('../controllers/doctorController');
 
 // Doctor registration: 3 per IP per day
@@ -41,9 +42,15 @@ const doctorsListLimiter = rateLimit({
 
 // Public
 router.get('/', doctorsListLimiter, getDoctors);
+router.get('/search-suggestions', getSearchSuggestions);
 router.get('/match', protect, matchDoctors);
 router.get('/:id', getDoctorById);
-router.get('/:id/slots', getDoctorSlots);
+// Enhanced slot endpoints
+router.get('/:id/available-dates', getAvailableDates);
+router.get('/:id/slots', getSlotsEnhanced); // Enhanced version with metadata
+
+// Legacy endpoints (keep for backward compatibility)
+router.get('/:id/slots-legacy', getDoctorSlots);
 router.get('/:id/next-slots', getNextAvailableSlots);
 // Completeness is doctor-only — requires auth (only the doctor checks their own profile)
 router.get('/:id/completeness', protect, getDoctorCompleteness);

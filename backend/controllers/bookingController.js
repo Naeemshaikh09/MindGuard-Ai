@@ -509,4 +509,53 @@ const checkSlotAvailability = async (req, res) => {
   }
 };
 
-module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF, getReportStatus, checkSlotAvailability };
+// ─── POST /api/bookings/:id/pre-session ──────────────────────────────────────
+const savePreSessionData = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { preSessionData } = req.body;
+    const userId = req.user._id;
+
+    // Validate booking ID
+    if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
+
+    // Find booking and verify ownership
+    const booking = await Booking.findOne({ _id: id, userId });
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+
+    // Only allow pre-session data for upcoming sessions
+    if (booking.status !== 'upcoming') {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Pre-session data can only be saved for upcoming sessions' 
+      });
+    }
+
+    // Update pre-session data
+    booking.preSessionData = {
+      mood: preSessionData.mood || 3,
+      goals: preSessionData.goals || [],
+      topics: preSessionData.topics || '',
+      techCheck: preSessionData.techCheck || { camera: false, microphone: false, internet: false },
+      checklist: preSessionData.checklist || { environment: false, device: false, mindset: false, notes: false },
+      completedAt: preSessionData.completedAt || new Date(),
+    };
+
+    await booking.save();
+
+    res.json({
+      success: true,
+      message: 'Pre-session preparation saved successfully',
+      data: { booking },
+    });
+  } catch (error) {
+    console.error('Save pre-session data error:', error);
+    res.status(500).json({ success: false, message: 'Failed to save pre-session data' });
+  }
+};
+
+module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF, getReportStatus, checkSlotAvailability, savePreSessionData };

@@ -51,6 +51,26 @@ const TrustBar = dynamic(() => import('@/components/shared/TrustBar'), {
   ssr: false
 });
 
+const VideoIntroduction = dynamic(() => import('@/components/doctor/VideoIntroduction'), {
+  loading: () => <div className="h-64 bg-slate-200 rounded-2xl animate-pulse" />,
+  ssr: false
+});
+
+const Certifications = dynamic(() => import('@/components/doctor/Certifications'), {
+  loading: () => <div className="h-48 bg-slate-200 rounded-2xl animate-pulse" />,
+  ssr: false
+});
+
+const TrustScore = dynamic(() => import('@/components/doctor/TrustScore'), {
+  loading: () => <div className="h-96 bg-slate-200 rounded-2xl animate-pulse" />,
+  ssr: false
+});
+
+const DoctorStatistics = dynamic(() => import('@/components/doctor/DoctorStatistics'), {
+  loading: () => <div className="h-64 bg-slate-200 rounded-2xl animate-pulse" />,
+  ssr: false
+});
+
 type Doctor = {
   _id: string; name: string; category: string; specializations: string[];
   degree: string; university: string; yearsOfExperience: number; bio: string;
@@ -61,9 +81,34 @@ type Doctor = {
   credentialVerification?: { degreeVerified?: boolean; registrationVerified?: boolean; institutionVerified?: boolean };
   identityVerification?: { identityStatus?: string; aadhaarSubmitted?: boolean; panSubmitted?: boolean };
   availability: { day: string; slots: string[] }[];
+  videoIntroUrl?: string;
+  certifications?: Array<{
+    name: string;
+    issuingOrganization: string;
+    issueDate?: string;
+    expiryDate?: string;
+    credentialId?: string;
+    credentialUrl?: string;
+  }>;
+  awards?: Array<{
+    title: string;
+    issuingOrganization: string;
+    date?: string;
+    description?: string;
+  }>;
+  successStories?: string;
+  approachMethodology?: string;
 };
 
 type Review = { _id: string; rating: number; comment: string; createdAt: string; userId: { displayName: string; avatar: string } };
+
+type Statistics = {
+  completedSessions: number;
+  totalBookings: number;
+  responseTime: string;
+  yearsActive: number;
+  patientsHelped: number;
+};
 
 const CATEGORY_LABEL: Record<string, string> = {
   counselor: "Counselor", psychologist: "Psychologist",
@@ -84,6 +129,8 @@ export default function DoctorProfilePage() {
   const [loading, setLoading] = useState(true);
   const [nextSlots, setNextSlots] = useState<NextSlot[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(true);
+  const [trustScore, setTrustScore] = useState<number>(0);
+  const [statistics, setStatistics] = useState<Statistics | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -91,6 +138,8 @@ export default function DoctorProfilePage() {
         const res = await api.get(`/doctors/${id}`);
         setDoctor(res.data.data.doctor);
         setReviews(res.data.data.reviews || []);
+        setTrustScore(res.data.data.trustScore || 0);
+        setStatistics(res.data.data.statistics || null);
         // Load next 3 available slots for preview
         api.get(`/doctors/${id}/next-slots`)
           .then(r => setNextSlots(r.data.data.slots || []))
@@ -310,6 +359,60 @@ export default function DoctorProfilePage() {
                 </div>
               </div>
 
+              {/* Video Introduction */}
+              {doctor.videoIntroUrl && (
+                <VideoIntroduction
+                  videoUrl={doctor.videoIntroUrl}
+                  doctorName={doctor.name}
+                />
+              )}
+
+              {/* Certifications & Awards */}
+              {(doctor.certifications && doctor.certifications.length > 0) || (doctor.awards && doctor.awards.length > 0) ? (
+                <Certifications
+                  certifications={doctor.certifications || []}
+                  awards={doctor.awards || []}
+                />
+              ) : null}
+
+              {/* Statistics */}
+              {statistics && (
+                <DoctorStatistics
+                  completedSessions={statistics.completedSessions}
+                  totalBookings={statistics.totalBookings}
+                  responseTime={statistics.responseTime}
+                  yearsActive={statistics.yearsActive}
+                  patientsHelped={statistics.patientsHelped}
+                />
+              )}
+
+              {/* Success Stories */}
+              {doctor.successStories && (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                  <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 800 }}>Success Stories</h3>
+                  <div className="prose prose-slate max-w-none">
+                    <p className="text-slate-700 leading-relaxed whitespace-pre-line" style={{ fontWeight: 500 }}>
+                      {doctor.successStories}
+                    </p>
+                  </div>
+                  <p className="mt-4 text-xs text-slate-500 italic">
+                    * All patient stories are anonymized to protect privacy
+                  </p>
+                </div>
+              )}
+
+              {/* Approach Methodology */}
+              {doctor.approachMethodology && (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                  <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 800 }}>Treatment Methodology</h3>
+                  <div className="prose prose-slate max-w-none">
+                    <p className="text-slate-700 leading-relaxed whitespace-pre-line" style={{ fontWeight: 500 }}>
+                      {doctor.approachMethodology}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Reviews Section - Lazy Loaded */}
               <DoctorReviews 
                 reviews={reviews} 
@@ -319,12 +422,26 @@ export default function DoctorProfilePage() {
             </div>
 
             {/* Right Column - Sticky Booking Panel - Lazy Loaded */}
-            <BookingPanel
-              doctorId={doctor._id}
-              sessionFees={doctor.sessionFees}
-              nextSlots={nextSlots}
-              slotsLoading={slotsLoading}
-            />
+            <div className="space-y-6">
+              <BookingPanel
+                doctorId={doctor._id}
+                sessionFees={doctor.sessionFees}
+                nextSlots={nextSlots}
+                slotsLoading={slotsLoading}
+              />
+              
+              {/* Trust Score */}
+              {trustScore > 0 && (
+                <TrustScore
+                  score={trustScore}
+                  isVerified={doctor.isVerified}
+                  rating={doctor.rating}
+                  reviewCount={doctor.reviewCount}
+                  yearsOfExperience={doctor.yearsOfExperience}
+                  completedSessions={statistics?.completedSessions || 0}
+                />
+              )}
+            </div>
           </div>
         </div>
       </PageContainer>

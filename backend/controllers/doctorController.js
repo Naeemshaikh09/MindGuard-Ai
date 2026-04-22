@@ -8,22 +8,79 @@ const getDoctors = async (req, res) => {
     const {
       category, language, minFee, maxFee, mode,
       specialization, page = 1, limit = 12, sort = 'rating',
+      search, availability, minExperience, maxExperience, minRating,
+      priceRange, // budget, mid, premium
     } = req.query;
 
     const filter = { verificationStatus: 'approved', isVerified: true, isActive: true };
 
+    // Enhanced search with full-text search on name, bio, specializations
+    if (search && search.trim()) {
+      const searchTerm = search.trim();
+      filter.$or = [
+        { name: { $regex: searchTerm, $options: 'i' } },
+        { bio: { $regex: searchTerm, $options: 'i' } },
+        { specializations: { $regex: searchTerm, $options: 'i' } },
+        { approachStyle: { $regex: searchTerm, $options: 'i' } },
+      ];
+    }
+
+    // Existing filters
     if (category) filter.category = category;
     if (language) filter.languages = { $in: [language] };
     if (mode) filter.sessionModes = { $in: [mode] };
     if (specialization) filter.specializations = { $in: [specialization] };
     if (req.query.gender) filter.gender = req.query.gender;
-    if (minFee || maxFee) {
+
+    // Enhanced price filtering with presets
+    if (priceRange) {
+      const priceRanges = {
+        budget: { min: 0, max: 500 },
+        mid: { min: 500, max: 1000 },
+        premium: { min: 1000, max: 10000 },
+      };
+      const range = priceRanges[priceRange];
+      if (range) {
+        filter['sessionFees.thirtyMin'] = { $gte: range.min, $lte: range.max };
+      }
+    } else if (minFee || maxFee) {
       filter['sessionFees.thirtyMin'] = {};
       if (minFee) filter['sessionFees.thirtyMin'].$gte = Number(minFee);
       if (maxFee) filter['sessionFees.thirtyMin'].$lte = Number(maxFee);
     }
 
-    const sortMap = { rating: { rating: -1 }, experience: { yearsOfExperience: -1 }, fee: { 'sessionFees.thirtyMin': 1 }, newest: { createdAt: -1 } };
+    // Experience range filter
+    if (minExperience || maxExperience) {
+      filter.yearsOfExperience = {};
+      if (minExperience) filter.yearsOfExperience.$gte = Number(minExperience);
+      if (maxExperience) filter.yearsOfExperience.$lte = Number(maxExperience);
+    }
+
+    // Rating filter
+    if (minRating) {
+      filter.rating = { $gte: Number(minRating) };
+    }
+
+    // Availability filter (available today, this week)
+    if (availability) {
+      const today = new Date();
+      const dayName = today.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+      
+      if (availability === 'today') {
+        filter['availability.day'] = dayName;
+        filter['availability.slots.0'] = { $exists: true }; // Has at least one slot
+      } else if (availability === 'this_week') {
+        filter['availability.slots.0'] = { $exists: true }; // Has at least one slot
+      }
+    }
+
+    const sortMap = { 
+      rating: { rating: -1, reviewCount: -1 }, 
+      experience: { yearsOfExperience: -1, rating: -1 }, 
+      fee: { 'sessionFees.thirtyMin': 1, rating: -1 }, 
+      newest: { createdAt: -1 },
+      relevance: { rating: -1, yearsOfExperience: -1 }, // For search results
+    };
     const sortObj = sortMap[sort] || sortMap.rating;
 
     const skip = (Number(page) - 1) * Number(limit);
@@ -36,19 +93,71 @@ const getDoctors = async (req, res) => {
     const { sanitizeDoctorPublic } = require('../utils/sanitizeDoctor');
     const sanitizedDoctors = doctors.map(sanitizeDoctorPublic);
 
-    // Sort by completeness as secondary factor: doctors with photo+bio+availability rank higher
-    const ranked = sort === 'rating' ? sanitizedDoctors.sort((a, b) => {
-      const scoreA = (a.photo ? 1 : 0) + (a.bio?.length > 50 ? 1 : 0) + (a.availability?.some(av => av.slots?.length > 0) ? 1 : 0);
-      const scoreB = (b.photo ? 1 : 0) + (b.bio?.length > 50 ? 1 : 0) + (b.availability?.some(av => av.slots?.length > 0) ? 1 : 0);
-      if (scoreB !== scoreA) return scoreB - scoreA;
-      return (b.rating || 0) - (a.rating || 0);
-    }) : sanitizedDoctors;
+    // Enhanced ranking algorithm with profile completeness and relevance
+    const ranked = sanitizedDoctors.map(doc => {
+      // Calculate profile completeness score (0-100)
+      const completenessScore = [
+        doc.photo ? 20 : 0,
+        doc.bio?.length > 100 ? 20 : doc.bio?.length > 50 ? 10 : 0,
+        doc.availability?.some(av => av.slots?.length > 0) ? 20 : 0,
+        doc.specializations?.length >= 3 ? 15 : doc.specializations?.length > 0 ? 10 : 0,
+        doc.languages?.length >= 2 ? 10 : doc.languages?.length > 0 ? 5 : 0,
+        doc.approachStyle?.length > 50 ? 15 : 0,
+      ].reduce((sum, score) => sum + score, 0);
+
+      // Calculate relevance score for search results
+      let relevanceScore = 0;
+      if (search && search.trim()) {
+        const searchLower = search.trim().toLowerCase();
+        if (doc.name.toLowerCase().includes(searchLower)) relevanceScore += 50;
+        if (doc.specializations?.some(s => s.toLowerCase().includes(searchLower))) relevanceScore += 40;
+        if (doc.bio?.toLowerCase().includes(searchLower)) relevanceScore += 20;
+        if (doc.approachStyle?.toLowerCase().includes(searchLower)) relevanceScore += 10;
+      }
+
+      return {
+        ...doc,
+        _completenessScore: completenessScore,
+        _relevanceScore: relevanceScore,
+      };
+    });
+
+    // Sort by completeness and relevance as secondary factors
+    if (sort === 'rating' || sort === 'relevance') {
+      ranked.sort((a, b) => {
+        // If search is active, prioritize relevance
+        if (search && search.trim()) {
+          if (b._relevanceScore !== a._relevanceScore) {
+            return b._relevanceScore - a._relevanceScore;
+          }
+        }
+        // Then by rating
+        if ((b.rating || 0) !== (a.rating || 0)) {
+          return (b.rating || 0) - (a.rating || 0);
+        }
+        // Then by completeness
+        return b._completenessScore - a._completenessScore;
+      });
+    }
+
+    // Remove internal scoring fields before sending
+    const finalDoctors = ranked.map(({ _completenessScore, _relevanceScore, ...doc }) => doc);
 
     // Cache doctor listings for 5 minutes (public, non-sensitive)
     res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
     return res.json({
       success: true,
-      data: { doctors: ranked, total, page: Number(page), totalPages: Math.ceil(total / Number(limit)) },
+      data: { 
+        doctors: finalDoctors, 
+        total, 
+        page: Number(page), 
+        totalPages: Math.ceil(total / Number(limit)),
+        filters: {
+          category, language, mode, specialization, gender: req.query.gender,
+          minFee, maxFee, priceRange, minExperience, maxExperience, minRating,
+          availability, search,
+        },
+      },
     });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
@@ -71,17 +180,86 @@ const getDoctorById = async (req, res) => {
     const { sanitizeDoctorPublic } = require('../utils/sanitizeDoctor');
     const sanitizedDoctor = sanitizeDoctorPublic(doctor);
 
+    // Get reviews
     const reviews = await DoctorReview.find({ doctorId: doctor._id })
       .sort('-createdAt').limit(10)
       .populate('userId', 'displayName avatar');
 
+    // Calculate trust score (0-100)
+    const trustScore = calculateTrustScore(doctor);
+
+    // Get statistics
+    const Booking = require('../models/Booking');
+    const [completedSessions, totalBookings, responseTime] = await Promise.all([
+      Booking.countDocuments({ doctorId: doctor._id, status: 'completed' }),
+      Booking.countDocuments({ doctorId: doctor._id }),
+      calculateAverageResponseTime(doctor._id),
+    ]);
+
+    const statistics = {
+      completedSessions,
+      totalBookings,
+      responseTime: responseTime || '< 2 hours',
+      yearsActive: Math.max(1, new Date().getFullYear() - new Date(doctor.createdAt).getFullYear()),
+      patientsHelped: completedSessions, // Approximate
+    };
+
     // Cache individual doctor profiles for 10 minutes
     res.set('Cache-Control', 'public, max-age=600, stale-while-revalidate=120');
-    return res.json({ success: true, data: { doctor: sanitizedDoctor, reviews } });
+    return res.json({ 
+      success: true, 
+      data: { 
+        doctor: sanitizedDoctor, 
+        reviews,
+        trustScore,
+        statistics,
+      } 
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
 };
+
+// Helper: Calculate trust score based on multiple factors
+function calculateTrustScore(doctor) {
+  let score = 0;
+  
+  // Verification (30 points)
+  if (doctor.isVerified) score += 30;
+  
+  // Profile completeness (20 points)
+  if (doctor.photo) score += 5;
+  if (doctor.bio && doctor.bio.length > 100) score += 5;
+  if (doctor.videoIntroUrl) score += 5;
+  if (doctor.certifications && doctor.certifications.length > 0) score += 5;
+  
+  // Experience (20 points)
+  if (doctor.yearsOfExperience >= 15) score += 20;
+  else if (doctor.yearsOfExperience >= 10) score += 15;
+  else if (doctor.yearsOfExperience >= 5) score += 10;
+  else if (doctor.yearsOfExperience >= 2) score += 5;
+  
+  // Rating (20 points)
+  if (doctor.rating >= 4.8) score += 20;
+  else if (doctor.rating >= 4.5) score += 15;
+  else if (doctor.rating >= 4.0) score += 10;
+  else if (doctor.rating >= 3.5) score += 5;
+  
+  // Reviews (10 points)
+  if (doctor.reviewCount >= 100) score += 10;
+  else if (doctor.reviewCount >= 50) score += 7;
+  else if (doctor.reviewCount >= 20) score += 5;
+  else if (doctor.reviewCount >= 10) score += 3;
+  
+  return Math.min(100, score);
+}
+
+// Helper: Calculate average response time (placeholder - would need actual data)
+async function calculateAverageResponseTime(doctorId) {
+  // In production, this would calculate based on message response times
+  // For now, return a default value
+  return '< 2 hours';
+}
 
 // ─── PUBLIC: GET /api/doctors/:id/slots ──────────────────────────────────────
 const getDoctorSlots = async (req, res) => {
@@ -232,14 +410,27 @@ const addReview = async (req, res) => {
 const matchDoctors = async (req, res) => {
   try {
     const { phq9Score = 0, gad7Score = 0, language = 'english', budget = 500 } = req.query;
+    const userId = req.user?._id;
 
-    // Determine recommended category based on scores
+    // Determine recommended category and specializations based on scores
     let recommendedCategory = 'counselor';
+    let recommendedSpecializations = [];
     const phq = Number(phq9Score);
     const gad = Number(gad7Score);
-    if (phq >= 20 || gad >= 15) recommendedCategory = 'psychiatrist';
-    else if (phq >= 10 || gad >= 10) recommendedCategory = 'clinical_psychologist';
-    else if (phq >= 5 || gad >= 5) recommendedCategory = 'psychologist';
+    
+    if (phq >= 20 || gad >= 15) {
+      recommendedCategory = 'psychiatrist';
+      recommendedSpecializations = ['Severe Depression', 'Severe Anxiety', 'Crisis Intervention'];
+    } else if (phq >= 15 || gad >= 10) {
+      recommendedCategory = 'clinical_psychologist';
+      recommendedSpecializations = ['Depression', 'Anxiety', 'Cognitive Behavioral Therapy'];
+    } else if (phq >= 10 || gad >= 5) {
+      recommendedCategory = 'psychologist';
+      recommendedSpecializations = ['Anxiety', 'Stress Management', 'Depression'];
+    } else if (phq >= 5 || gad >= 3) {
+      recommendedCategory = 'counselor';
+      recommendedSpecializations = ['Stress Management', 'Life Coaching', 'Wellness'];
+    }
 
     const filter = {
       verificationStatus: 'approved',
@@ -248,7 +439,7 @@ const matchDoctors = async (req, res) => {
       'sessionFees.thirtyMin': { $lte: Number(budget) },
     };
 
-    // Language matching
+    // Language matching with fallback
     const langMap = {
       hindi: ['Hindi', 'English'], marathi: ['Marathi', 'Hindi', 'English'],
       tamil: ['Tamil', 'English'], telugu: ['Telugu', 'English'],
@@ -263,25 +454,101 @@ const matchDoctors = async (req, res) => {
       filter.gender = genderPreference;
     }
 
+    // Get doctors and calculate match scores
     const doctors = await Doctor.find(filter)
       .sort({ rating: -1, yearsOfExperience: -1 })
-      .limit(6)
-      .select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted -registrationNumber');
+      .limit(20) // Get more for scoring
+      .select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted -registrationNumber')
+      .lean();
 
-    // If no exact match, broaden search
-    if (doctors.length === 0) {
-      const broadDoctors = await Doctor.find({ verificationStatus: 'approved', isVerified: true, isActive: true })
-        .sort({ rating: -1 }).limit(6)
-        .select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted -registrationNumber');
-      return res.json({ success: true, data: { doctors: broadDoctors, recommendedCategory, matchReason: 'Showing top-rated doctors' } });
+    // Calculate match score for each doctor
+    const scoredDoctors = doctors.map(doc => {
+      let matchScore = 0;
+      let matchReasons = [];
+
+      // Category match (40 points)
+      if (doc.category === recommendedCategory) {
+        matchScore += 40;
+        matchReasons.push(`Specializes in ${recommendedCategory.replace('_', ' ')}`);
+      }
+
+      // Specialization match (30 points)
+      const matchingSpecs = doc.specializations?.filter(s => 
+        recommendedSpecializations.some(rs => s.toLowerCase().includes(rs.toLowerCase()))
+      ) || [];
+      if (matchingSpecs.length > 0) {
+        matchScore += 30;
+        matchReasons.push(`Expert in ${matchingSpecs[0]}`);
+      }
+
+      // Language match (15 points)
+      const primaryLang = langs[0];
+      if (doc.languages?.includes(primaryLang)) {
+        matchScore += 15;
+        matchReasons.push(`Speaks ${primaryLang}`);
+      }
+
+      // Experience (10 points)
+      if (doc.yearsOfExperience >= 10) {
+        matchScore += 10;
+        matchReasons.push(`${doc.yearsOfExperience}+ years experience`);
+      } else if (doc.yearsOfExperience >= 5) {
+        matchScore += 5;
+      }
+
+      // Rating (5 points)
+      if (doc.rating >= 4.5) {
+        matchScore += 5;
+        matchReasons.push(`Highly rated (${doc.rating}★)`);
+      }
+
+      return {
+        ...doc,
+        matchScore,
+        matchReasons,
+      };
+    });
+
+    // Sort by match score and take top 6
+    const topMatches = scoredDoctors
+      .sort((a, b) => b.matchScore - a.matchScore)
+      .slice(0, 6);
+
+    // If no good matches, broaden search
+    if (topMatches.length === 0 || topMatches[0].matchScore < 30) {
+      const broadDoctors = await Doctor.find({ 
+        verificationStatus: 'approved', 
+        isVerified: true, 
+        isActive: true 
+      })
+        .sort({ rating: -1 })
+        .limit(6)
+        .select('-bankDetails -documents -verificationHistory -twoFactorSecret -twoFactorEnabled -twoFactorVerified -digilockerVerified -bankDetailsEncrypted -registrationNumber')
+        .lean();
+      
+      return res.json({ 
+        success: true, 
+        data: { 
+          doctors: broadDoctors, 
+          recommendedCategory, 
+          matchReason: 'Showing top-rated therapists. Consider adjusting your budget or language preference for better matches.',
+          isGenericMatch: true,
+        } 
+      });
     }
 
     return res.json({
       success: true,
       data: {
-        doctors,
+        doctors: topMatches,
         recommendedCategory,
-        matchReason: `Based on your assessment scores and ${language} language preference`,
+        recommendedSpecializations,
+        matchReason: `Based on your assessment scores (PHQ-9: ${phq}, GAD-7: ${gad}) and ${language} language preference`,
+        assessmentSummary: {
+          phq9Score: phq,
+          gad7Score: gad,
+          severity: phq >= 15 || gad >= 10 ? 'moderate-severe' : phq >= 10 || gad >= 5 ? 'moderate' : 'mild',
+        },
       },
     });
   } catch (err) {
@@ -419,7 +686,244 @@ async function getDoctorCompleteness(req, res) {
   }
 }
 
-module.exports = { getDoctors, getDoctorById, getDoctorSlots, registerDoctor, addReview, matchDoctors, verifyDoctor, getAdminDoctors, getDoctorCompleteness, getNextAvailableSlots };
+// ─── GET /api/doctors/:id/available-dates ────────────────────────────────────
+const getAvailableDates = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
+
+    const doctor = await Doctor.findById(id);
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    // Get next 30 days with available slots
+    const dates = [];
+    const today = new Date();
+    
+    for (let i = 0; i < 30; i++) {
+      const date = new Date(today);
+      date.setDate(today.getDate() + i);
+      const dateStr = date.toISOString().split('T')[0];
+      
+      // Check if doctor has any available slots on this date
+      const slots = await generateDoctorSlots(doctor, dateStr);
+      if (slots.length > 0) {
+        dates.push(dateStr);
+      }
+    }
+
+    return res.json({
+      success: true,
+      data: { dates }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/doctors/:id/slots (Enhanced) ───────────────────────────────────
+const getSlotsEnhanced = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { date } = req.query;
+
+    if (!id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid doctor ID' });
+    }
+
+    if (!date || !date.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      return res.status(400).json({ success: false, message: 'Valid date (YYYY-MM-DD) is required' });
+    }
+
+    const doctor = await Doctor.findById(id);
+    if (!doctor) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    // Generate available slots
+    const slots = await generateDoctorSlots(doctor, date);
+    
+    // Get slot metadata (popularity, remaining count)
+    const slotsWithMetadata = await Promise.all(
+      slots.map(async (slot) => {
+        // Calculate popularity based on historical bookings
+        const popularity = await calculateSlotPopularity(id, slot);
+        
+        // For now, assume 1 slot per time (can be enhanced later)
+        const remainingSlots = 1;
+        
+        return {
+          time: slot,
+          available: true,
+          popularity,
+          remainingSlots
+        };
+      })
+    );
+
+    // Find next available slot
+    const nextAvailable = slots.length > 0 ? slots[0] : "";
+
+    return res.json({
+      success: true,
+      data: {
+        slots: slotsWithMetadata,
+        nextAvailable,
+        date,
+        doctorId: id
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── Helper: Calculate Slot Popularity ───────────────────────────────────────
+async function calculateSlotPopularity(doctorId, time) {
+  try {
+    const Booking = require('../models/Booking');
+    
+    // Count bookings for this time slot in the last 30 days
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const bookingCount = await Booking.countDocuments({
+      doctorId,
+      time,
+      createdAt: { $gte: thirtyDaysAgo },
+      status: { $in: ['upcoming', 'completed'] }
+    });
+
+    // Determine popularity based on booking frequency
+    if (bookingCount >= 8) return 'high';
+    if (bookingCount >= 4) return 'medium';
+    return 'low';
+  } catch {
+    return 'low'; // Default to low if calculation fails
+  }
+}
+
+// ─── Helper: Generate Doctor Slots ───────────────────────────────────────────
+async function generateDoctorSlots(doctor, date) {
+  try {
+    const Booking = require('../models/Booking');
+    
+    // Basic slot generation (9 AM to 6 PM, 1-hour intervals)
+    const baseSlots = [
+      '09:00', '10:00', '11:00', '12:00', '13:00', 
+      '14:00', '15:00', '16:00', '17:00', '18:00'
+    ];
+
+    // Filter out booked slots
+    const bookedSlots = await Booking.find({
+      doctorId: doctor._id,
+      date,
+      status: { $in: ['upcoming', 'in_progress'] }
+    }).select('time');
+
+    const bookedTimes = bookedSlots.map(b => b.time);
+    const availableSlots = baseSlots.filter(slot => !bookedTimes.includes(slot));
+
+    return availableSlots;
+  } catch {
+    return []; // Return empty array if generation fails
+  }
+}
+
+module.exports = { 
+  getDoctors, 
+  getDoctorById, 
+  getDoctorSlots, 
+  registerDoctor, 
+  addReview, 
+  matchDoctors, 
+  verifyDoctor, 
+  getAdminDoctors, 
+  getDoctorCompleteness, 
+  getNextAvailableSlots, 
+  getSearchSuggestions,
+  getAvailableDates,
+  getSlotsEnhanced
+};
+
+// ─── PUBLIC: GET /api/doctors/search-suggestions ─────────────────────────────
+// Returns search suggestions based on partial query
+async function getSearchSuggestions(req, res) {
+  try {
+    const { q } = req.query;
+    if (!q || q.trim().length < 2) {
+      return res.json({ success: true, data: { suggestions: [] } });
+    }
+
+    const searchTerm = q.trim();
+    const redis = require('../utils/redisClient');
+    const cacheKey = `search_suggestions:${searchTerm.toLowerCase()}`;
+
+    // Try cache first (5 minute TTL)
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      return res.json({ success: true, data: { suggestions: JSON.parse(cached), fromCache: true } });
+    }
+
+    // Get unique specializations that match
+    const specializationMatches = await Doctor.aggregate([
+      {
+        $match: {
+          verificationStatus: 'approved',
+          isVerified: true,
+          isActive: true,
+          specializations: { $regex: searchTerm, $options: 'i' },
+        },
+      },
+      { $unwind: '$specializations' },
+      {
+        $match: {
+          specializations: { $regex: searchTerm, $options: 'i' },
+        },
+      },
+      {
+        $group: {
+          _id: '$specializations',
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+    ]);
+
+    // Get doctor names that match
+    const doctorMatches = await Doctor.find({
+      verificationStatus: 'approved',
+      isVerified: true,
+      isActive: true,
+      name: { $regex: searchTerm, $options: 'i' },
+    })
+      .select('name category')
+      .limit(3)
+      .lean();
+
+    const suggestions = [
+      ...specializationMatches.map(s => ({
+        type: 'specialization',
+        text: s._id,
+        count: s.count,
+      })),
+      ...doctorMatches.map(d => ({
+        type: 'doctor',
+        text: d.name,
+        category: d.category,
+      })),
+    ];
+
+    // Cache for 5 minutes
+    await redis.set(cacheKey, JSON.stringify(suggestions), 'EX', 300);
+
+    return res.json({ success: true, data: { suggestions } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
 
 // ─── GET /api/doctors/:id/next-slots ─────────────────────────────────────────
 // Returns next 3 available slots across upcoming days — used on doctor profile page

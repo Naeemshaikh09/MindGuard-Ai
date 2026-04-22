@@ -7,7 +7,7 @@ const { validateBody, bookingSchemas } = require('../utils/validation');
 const {
   createBooking, processPayment, getMyBookings, getBookingById,
   cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF,
-  getReportStatus, checkSlotAvailability,
+  getReportStatus, checkSlotAvailability, savePreSessionData,
 } = require('../controllers/bookingController');
 
 // Booking creation: max 5 per user per hour
@@ -28,6 +28,7 @@ router.get('/report-status/:jobId', protect, require2FAForDoctor, getReportStatu
 router.get('/:id/invoice/download', protect, require2FAForDoctor, downloadInvoicePDF);
 router.get('/:id/invoice', protect, require2FAForDoctor, getInvoice);
 router.get('/:id', protect, require2FAForDoctor, getBookingById);
+router.post('/:id/pre-session', protect, savePreSessionData);
 router.put('/:id/cancel', protect, require2FAForDoctor, validateBody(bookingSchemas.cancel), cancelBooking);
 router.put('/:id/reschedule', protect, require2FAForDoctor, validateBody(bookingSchemas.reschedule), rescheduleBooking);
 

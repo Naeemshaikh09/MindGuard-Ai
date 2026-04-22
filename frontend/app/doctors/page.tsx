@@ -7,10 +7,27 @@ import PageContainer from "@/components/layout/PageContainer";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Star, Globe, Search, CheckCircle2, Video,
   MessageSquare, Phone, SlidersHorizontal, X, Shield, Award
 } from "lucide-react";
+
+// Lazy load SmartMatch component
+const SmartMatch = dynamic(() => import("@/components/doctors/SmartMatch"), {
+  loading: () => (
+    <div className="mb-8 rounded-3xl border-2 border-violet-200 bg-gradient-to-r from-violet-50 to-purple-50 p-8 animate-pulse">
+      <div className="flex items-start gap-6">
+        <div className="h-16 w-16 bg-violet-200 rounded-2xl" />
+        <div className="flex-1 space-y-3">
+          <div className="h-6 bg-violet-200 rounded-xl w-1/3" />
+          <div className="h-4 bg-violet-200 rounded-lg w-2/3" />
+        </div>
+      </div>
+    </div>
+  ),
+  ssr: false,
+});
 
 type Doctor = {
   _id: string; name: string; category: string; specializations: string[];
@@ -64,13 +81,37 @@ function DoctorsContent() {
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({ category: "", language: "", mode: "", sort: "rating", gender: "" });
+  const [filters, setFilters] = useState({ 
+    category: "", language: "", mode: "", sort: "rating", gender: "",
+    minExperience: "", maxExperience: "", minRating: "", priceRange: "",
+    availability: "",
+  });
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
+  const [searchSuggestions, setSearchSuggestions] = useState<any[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Load search suggestions
+  useEffect(() => {
+    const loadSuggestions = async () => {
+      if (search.trim().length < 2) {
+        setSearchSuggestions([]);
+        return;
+      }
+      try {
+        const res = await api.get(`/doctors/search-suggestions?q=${encodeURIComponent(search.trim())}`);
+        setSearchSuggestions(res.data.data.suggestions || []);
+      } catch {
+        setSearchSuggestions([]);
+      }
+    };
+    const timer = setTimeout(loadSuggestions, 300);
     return () => clearTimeout(timer);
   }, [search]);
 
@@ -82,23 +123,39 @@ function DoctorsContent() {
       if (filters.language) params.set("language", filters.language);
       if (filters.mode) params.set("mode", filters.mode);
       if (filters.gender) params.set("gender", filters.gender);
+      if (filters.minExperience) params.set("minExperience", filters.minExperience);
+      if (filters.maxExperience) params.set("maxExperience", filters.maxExperience);
+      if (filters.minRating) params.set("minRating", filters.minRating);
+      if (filters.priceRange) params.set("priceRange", filters.priceRange);
+      if (filters.availability) params.set("availability", filters.availability);
+      if (debouncedSearch) params.set("search", debouncedSearch);
+      
       const res = await api.get(`/doctors?${params}`);
       setDoctors(res.data.data.doctors);
       setTotal(res.data.data.total);
     } catch { /* silent */ }
     finally { setLoading(false); }
-  }, [page, filters]);
+  }, [page, filters, debouncedSearch]);
 
   useEffect(() => { loadDoctors(); }, [loadDoctors]);
 
-  const filtered = debouncedSearch
-    ? doctors.filter(d =>
-        d.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-        d.specializations.some(s => s.toLowerCase().includes(debouncedSearch.toLowerCase()))
-      )
-    : doctors;
+  const filtered = doctors; // Server-side filtering now
 
-  const activeFilterCount = [filters.category, filters.language, filters.mode, filters.gender].filter(Boolean).length;
+  const activeFilterCount = [
+    filters.category, filters.language, filters.mode, filters.gender,
+    filters.minExperience, filters.maxExperience, filters.minRating,
+    filters.priceRange, filters.availability,
+  ].filter(Boolean).length;
+
+  const handleSuggestionClick = (suggestion: any) => {
+    if (suggestion.type === 'specialization') {
+      setSearch(suggestion.text);
+      setShowSuggestions(false);
+    } else if (suggestion.type === 'doctor') {
+      setSearch(suggestion.text);
+      setShowSuggestions(false);
+    }
+  };
 
   return (
     <main className="min-h-screen bg-slate-50/50 pb-16">
@@ -171,6 +228,9 @@ function DoctorsContent() {
 
       <PageContainer>
         <div className="py-5">
+          {/* Smart Match Section - Only show for authenticated users */}
+          <SmartMatch />
+
           {isFollowUp && (
             <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 flex items-center gap-3">
               <span className="text-lg">🔄</span>
@@ -185,10 +245,55 @@ function DoctorsContent() {
           <div className="mb-6 flex gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input value={search} onChange={e => setSearch(e.target.value)}
+              <input 
+                value={search} 
+                onChange={e => setSearch(e.target.value)}
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
                 placeholder="Search by name, specialization, or approach..."
                 maxLength={100}
-                className="h-14 w-full rounded-2xl border-2 border-slate-200 bg-white pl-12 pr-4 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-sm" />
+                className="h-14 w-full rounded-2xl border-2 border-slate-200 bg-white pl-12 pr-4 text-base outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-sm" 
+              />
+              
+              {/* Search Suggestions Dropdown */}
+              {showSuggestions && searchSuggestions.length > 0 && (
+                <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border-2 border-slate-200 shadow-xl z-50 max-h-80 overflow-y-auto">
+                  {searchSuggestions.map((suggestion, i) => (
+                    <button
+                      key={i}
+                      onClick={() => handleSuggestionClick(suggestion)}
+                      className="w-full px-4 py-3 text-left hover:bg-slate-50 transition-colors flex items-center justify-between border-b border-slate-100 last:border-0"
+                    >
+                      <div className="flex items-center gap-3">
+                        {suggestion.type === 'specialization' ? (
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+                            <Star className="h-4 w-4 text-primary" />
+                          </div>
+                        ) : (
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-sm text-slate-900" style={{ fontWeight: 600 }}>
+                            {suggestion.text}
+                          </p>
+                          {suggestion.type === 'specialization' && suggestion.count && (
+                            <p className="text-xs text-slate-500">
+                              {suggestion.count} therapist{suggestion.count !== 1 ? 's' : ''}
+                            </p>
+                          )}
+                          {suggestion.type === 'doctor' && suggestion.category && (
+                            <p className="text-xs text-slate-500 capitalize">
+                              {suggestion.category.replace('_', ' ')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <button onClick={() => setShowFilters(f => !f)}
               className={`flex items-center gap-3 rounded-2xl border-2 px-6 h-14 text-base transition-all shadow-sm ${
@@ -221,53 +326,104 @@ function DoctorsContent() {
                   </div>
                 </div>
                 {activeFilterCount > 0 && (
-                  <button onClick={() => setFilters({ category: "", language: "", mode: "", sort: "rating", gender: "" })}
+                  <button onClick={() => setFilters({ 
+                    category: "", language: "", mode: "", sort: "rating", gender: "",
+                    minExperience: "", maxExperience: "", minRating: "", priceRange: "",
+                    availability: "",
+                  })}
                     className="flex items-center gap-2 px-3 py-1.5 text-sm text-slate-500 hover:text-red-500 transition-colors rounded-xl hover:bg-red-50" style={{ fontWeight: 500 }}>
                     <X className="h-4 w-4" /> Clear all
                   </button>
                 )}
               </div>
               
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <div>
-                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Profession</label>
-                  <select value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}
-                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
-                    {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                  </select>
+              <div className="space-y-4">
+                {/* Row 1: Basic Filters */}
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Profession</label>
+                    <select value={filters.category} onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Language</label>
+                    <select value={filters.language} onChange={e => setFilters(f => ({ ...f, language: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      {LANGUAGES.map(l => <option key={l} value={l}>{l || "Any Language"}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Session Mode</label>
+                    <select value={filters.mode} onChange={e => setFilters(f => ({ ...f, mode: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Gender</label>
+                    <select value={filters.gender} onChange={e => setFilters(f => ({ ...f, gender: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      <option value="">Any Gender</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Sort By</label>
+                    <select value={filters.sort} onChange={e => setFilters(f => ({ ...f, sort: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      <option value="rating">Top Rated</option>
+                      <option value="experience">Most Experienced</option>
+                      <option value="fee">Lowest Fee</option>
+                      <option value="relevance">Most Relevant</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Language</label>
-                  <select value={filters.language} onChange={e => setFilters(f => ({ ...f, language: e.target.value }))}
-                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
-                    {LANGUAGES.map(l => <option key={l} value={l}>{l || "Any Language"}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Session Mode</label>
-                  <select value={filters.mode} onChange={e => setFilters(f => ({ ...f, mode: e.target.value }))}
-                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
-                    {MODES.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Gender</label>
-                  <select value={filters.gender} onChange={e => setFilters(f => ({ ...f, gender: e.target.value }))}
-                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
-                    <option value="">Any Gender</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Sort By</label>
-                  <select value={filters.sort} onChange={e => setFilters(f => ({ ...f, sort: e.target.value }))}
-                    className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
-                    <option value="rating">Top Rated</option>
-                    <option value="experience">Most Experienced</option>
-                    <option value="fee">Lowest Fee</option>
-                  </select>
+
+                {/* Row 2: Advanced Filters */}
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Price Range</label>
+                    <select value={filters.priceRange} onChange={e => setFilters(f => ({ ...f, priceRange: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      <option value="">Any Price</option>
+                      <option value="budget">Budget (₹0-500)</option>
+                      <option value="mid">Mid-range (₹500-1000)</option>
+                      <option value="premium">Premium (₹1000+)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Min Rating</label>
+                    <select value={filters.minRating} onChange={e => setFilters(f => ({ ...f, minRating: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      <option value="">Any Rating</option>
+                      <option value="4.5">4.5+ Stars</option>
+                      <option value="4">4+ Stars</option>
+                      <option value="3.5">3.5+ Stars</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Experience</label>
+                    <select value={filters.minExperience} onChange={e => setFilters(f => ({ ...f, minExperience: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      <option value="">Any Experience</option>
+                      <option value="5">5+ Years</option>
+                      <option value="10">10+ Years</option>
+                      <option value="15">15+ Years</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm text-slate-700" style={{ fontWeight: 600 }}>Availability</label>
+                    <select value={filters.availability} onChange={e => setFilters(f => ({ ...f, availability: e.target.value }))}
+                      className="h-12 w-full rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all" style={{ fontWeight: 500 }}>
+                      <option value="">Any Time</option>
+                      <option value="today">Available Today</option>
+                      <option value="this_week">This Week</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
@@ -304,7 +460,11 @@ function DoctorsContent() {
           ) : filtered.length === 0 ? (
             <div className="card p-12 text-center">
               <p className="text-sm text-slate-400">No therapists found matching your criteria.</p>
-              <button onClick={() => { setFilters({ category: "", language: "", mode: "", sort: "rating", gender: "" }); setSearch(""); }}
+              <button onClick={() => { setFilters({ 
+                category: "", language: "", mode: "", sort: "rating", gender: "",
+                minExperience: "", maxExperience: "", minRating: "", priceRange: "",
+                availability: "",
+              }); setSearch(""); }}
                 className="mt-3 text-xs text-primary hover:underline" style={{ fontWeight: 600 }}
                 data-testid="doctors-clear-filters">Clear filters</button>
             </div>

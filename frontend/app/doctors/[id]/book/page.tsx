@@ -16,6 +16,9 @@ import {
 import Stepper from "@/components/shared/Stepper";
 import TrustBar from "@/components/shared/TrustBar";
 import CrisisBanner from "@/components/shared/CrisisBanner";
+import EnhancedCalendar from "@/components/booking/EnhancedCalendar";
+import SlotSelector from "@/components/booking/SlotSelector";
+import ConfirmationScreen from "@/components/booking/ConfirmationScreen";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Doctor = {
@@ -344,8 +347,10 @@ function BookSessionContent() {
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
+  const [availableDates, setAvailableDates] = useState<string[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotConflict, setSlotConflict] = useState(false); // inline conflict error
+  const [nextAvailable, setNextAvailable] = useState<string>("");
 
   // ── Session details ──
   const [duration, setDuration] = useState(30);
@@ -392,6 +397,15 @@ function BookSessionContent() {
       .catch(() => router.push("/doctors"));
   }, [id, router]);
 
+  // ── Load available dates on doctor load ──
+  useEffect(() => {
+    if (!id) return;
+    api
+      .get(`/doctors/${id}/available-dates`)
+      .then((res) => setAvailableDates(res.data.data.dates || []))
+      .catch(() => setAvailableDates([]));
+  }, [id]);
+
   // ── Load slots when date changes ──
   useEffect(() => {
     if (!selectedDate || !id) return;
@@ -400,8 +414,15 @@ function BookSessionContent() {
     setSlotConflict(false);
     api
       .get(`/doctors/${id}/slots?date=${selectedDate}`)
-      .then((res) => setAvailableSlots(res.data.data.slots || []))
-      .catch(() => setAvailableSlots([]))
+      .then((res) => {
+        const data = res.data.data;
+        setAvailableSlots(data.slots || []);
+        setNextAvailable(data.nextAvailable || "");
+      })
+      .catch(() => {
+        setAvailableSlots([]);
+        setNextAvailable("");
+      })
       .finally(() => setSlotsLoading(false));
   }, [selectedDate, id]);
 
@@ -756,65 +777,36 @@ function BookSessionContent() {
                       </div>
                     )}
 
-                    {/* Date picker - Enhanced */}
+                    {/* Enhanced Calendar */}
                     <div className="mb-6">
-                      <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Select Date</h3>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                        {days.map((d) => (
-                          <button
-                            key={d.date}
-                            onClick={() => { setSelectedDate(d.date); setSlotConflict(false); }}
-                            className={`p-4 rounded-2xl border-2 text-center transition-all duration-300 hover:shadow-md ${
-                              selectedDate === d.date
-                                ? "border-primary bg-primary/5 text-primary shadow-lg scale-105"
-                                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                            }`}
-                          >
-                            <p className="text-sm mb-1" style={{ fontWeight: selectedDate === d.date ? 700 : 500 }}>
-                              {d.label}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {new Date(d.date).toLocaleDateString('en-IN', { day: 'numeric' })}
-                            </p>
-                          </button>
-                        ))}
-                      </div>
+                      <EnhancedCalendar
+                        selectedDate={selectedDate}
+                        onDateSelect={(date) => { 
+                          setSelectedDate(date); 
+                          setSlotConflict(false); 
+                        }}
+                        availableDates={availableDates}
+                        view="week"
+                        showViewToggle={true}
+                      />
                     </div>
 
-                    {/* Time slots - Enhanced */}
+                    {/* Enhanced Slot Selection */}
                     {selectedDate && (
                       <div className="mb-8">
-                        <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 700 }}>Available Times</h3>
-                        {slotsLoading ? (
-                          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-                            {[1, 2, 3, 4, 5, 6].map((i) => (
-                              <div key={i} className="h-12 bg-slate-200 rounded-xl animate-pulse" />
-                            ))}
-                          </div>
-                        ) : availableSlots.length === 0 ? (
-                          <div className="text-center py-8">
-                            <Calendar className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-                            <p className="text-slate-500">No slots available for this date</p>
-                            <p className="text-sm text-slate-400">Please choose another day</p>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-                            {availableSlots.map((slot) => (
-                              <button
-                                key={slot}
-                                onClick={() => { setSelectedTime(slot); setSlotConflict(false); }}
-                                className={`p-3 rounded-xl border-2 text-center transition-all duration-300 hover:shadow-md ${
-                                  selectedTime === slot
-                                    ? "border-primary bg-primary/5 text-primary shadow-lg scale-105"
-                                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                                }`}
-                                style={{ fontWeight: selectedTime === slot ? 700 : 500 }}
-                              >
-                                {slot}
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                        <SlotSelector
+                          slots={availableSlots}
+                          selectedTime={selectedTime}
+                          onTimeSelect={(time) => { 
+                            setSelectedTime(time); 
+                            setSlotConflict(false); 
+                          }}
+                          loading={slotsLoading}
+                          groupByPeriod={true}
+                          showPopularity={true}
+                          timezone="IST"
+                          nextAvailable={nextAvailable}
+                        />
                       </div>
                     )}
 
@@ -1109,94 +1101,12 @@ function BookSessionContent() {
 
                 {/* ── STEP 5: Confirmation ── */}
                 {step === "confirm" && booking && (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm" data-testid="booking-step-confirm">
-                    {/* Success Animation */}
-                    <div className="mb-6">
-                      <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-r from-emerald-400 to-green-500 shadow-lg">
-                        <CheckCircle2 className="h-10 w-10 text-white" />
-                      </div>
-                      <div className="mb-2">
-                        <h2 className="text-3xl text-slate-900 mb-2" style={{ fontWeight: 900 }}>
-                          🎉 Session Booked!
-                        </h2>
-                        <p className="text-lg text-slate-600">
-                          Your session with Dr. {booking.doctor.name} is confirmed
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Booking Details - Enhanced */}
-                    <div className="mb-8 p-6 bg-gradient-to-r from-slate-50 to-slate-100/50 rounded-2xl border border-slate-200 text-left">
-                      <h3 className="text-lg text-slate-900 mb-4 text-center" style={{ fontWeight: 700 }}>Booking Details</h3>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        {[
-                          { label: "Date & Time", value: `${booking.date} at ${booking.time}`, icon: Calendar },
-                          { label: "Duration", value: `${booking.duration} minutes`, icon: Clock },
-                          { label: "Mode", value: booking.mode, icon: Video },
-                          { label: "Invoice ID", value: booking.invoiceId, icon: BookOpen },
-                        ].map((row) => {
-                          const IconComponent = row.icon;
-                          return (
-                            <div key={row.label} className="flex items-center gap-3">
-                              <IconComponent className="h-5 w-5 text-primary flex-shrink-0" />
-                              <div>
-                                <p className="text-xs text-slate-500">{row.label}</p>
-                                <p className="text-sm text-slate-900 capitalize" style={{ fontWeight: 600 }}>
-                                  {row.value}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <div className="mt-4 pt-4 border-t border-slate-200 text-center">
-                        <p className="text-sm text-slate-600">Amount Paid</p>
-                        <p className="text-2xl text-emerald-600" style={{ fontWeight: 900 }}>
-                          ₹{paidTotal || booking.amount}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Action Buttons - Enhanced */}
-                    <div className="space-y-4">
-                      <a
-                        href={`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Therapy+Session+with+${encodeURIComponent(booking.doctor.name)}&dates=${booking.date.replace(/-/g, "")}T${booking.time.replace(":", "")}00/${calendarEndTime(booking.date, booking.time, booking.duration)}&details=MindGuard+Care+Session`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block"
-                      >
-                        <Button
-                          variant="outline"
-                          className="w-full h-12 rounded-xl text-sm border-slate-200 gap-3 hover:shadow-md transition-all"
-                          style={{ fontWeight: 600 }}
-                        >
-                          <Calendar className="h-5 w-5" /> Add to Google Calendar
-                        </Button>
-                      </a>
-
-                      <Link href="/bookings" data-testid="view-sessions-link" className="block">
-                        <Button
-                          className="w-full h-12 rounded-xl text-lg gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3"
-                          style={{ fontWeight: 700 }}
-                        >
-                          View My Sessions
-                        </Button>
-                      </Link>
-
-                      <Button
-                        variant="outline"
-                        onClick={() => router.push("/dashboard")}
-                        className="w-full h-12 rounded-xl text-sm border-slate-200"
-                        style={{ fontWeight: 600 }}
-                      >
-                        Go to Dashboard
-                      </Button>
-                    </div>
-
-                    <p className="mt-6 text-sm text-slate-400">
-                      Redirecting to your sessions in {countdown}s…
-                    </p>
-                  </div>
+                  <ConfirmationScreen
+                    booking={booking}
+                    paidTotal={paidTotal || booking.amount}
+                    onViewSessions={() => router.push("/bookings")}
+                    onGoToDashboard={() => router.push("/dashboard")}
+                  />
                 )}
 
               </div>{/* end main form column */}
