@@ -31,6 +31,7 @@ v1Routes.use('/doctor-dashboard', require('./doctorDashboardRoutes'));
 v1Routes.use('/doctor', require('./doctorDashboardRoutes')); // Alias for backward compatibility
 v1Routes.use('/bookings', require('./bookingRoutes'));
 v1Routes.use('/sessions', require('./sessionRoutes'));
+v1Routes.use('/reviews', require('./reviewRoutes'));
 
 // Recovery & Care
 v1Routes.use('/recovery', require('./recoveryRoutes'));
