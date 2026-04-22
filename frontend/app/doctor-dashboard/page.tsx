@@ -21,11 +21,14 @@ import RecentReviews from "@/components/doctor-dashboard/RecentReviews";
 import EarningsOverview from "@/components/doctor-dashboard/EarningsOverview";
 import QuickActions from "@/components/doctor-dashboard/QuickActions";
 import PatientList from "@/components/doctor-dashboard/PatientList";
+import ScheduleCalendar from "@/components/doctor-dashboard/ScheduleCalendar";
+import SessionDetailsModal from "@/components/doctor-dashboard/SessionDetailsModal";
 
 type Session = {
   _id: string; date: string; time: string; duration: number; mode: string;
-  amount: number; status: string; sessionLink: string;
-  userId?: { displayName: string; avatar: string; currentRiskLevel: string };
+  amount: number; status: string; sessionLink?: string;
+  userId?: { _id: string; displayName: string; avatar?: string; currentRiskLevel?: string };
+  notes?: string;
 };
 type Patient = {
   user: { _id: string; displayName: string; avatar: string; currentRiskLevel: string; wellnessScore: number };
@@ -164,6 +167,8 @@ export default function DoctorDashboardPage() {
   const [completeness, setCompleteness] = useState<{ score: number; missing: string[]; completed?: number; total?: number } | null>(null);
   const [twoFAEnabled, setTwoFAEnabled] = useState(false);
   const [conversations, setConversations] = useState<any[]>([]);
+  const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+  const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
 
   useEffect(() => {
     const load = async () => {
@@ -472,10 +477,46 @@ export default function DoctorDashboardPage() {
                         </button>
                       ))}
                     </div>
-                    <p className="text-xs text-slate-400">{sessions.length} session{sessions.length !== 1 ? "s" : ""}</p>
+                    <div className="flex items-center gap-3">
+                      <p className="text-xs text-slate-400">{sessions.length} session{sessions.length !== 1 ? "s" : ""}</p>
+                      <div className="flex gap-1 rounded-lg border border-slate-200 bg-white p-1">
+                        <button
+                          onClick={() => setViewMode("list")}
+                          className={`rounded px-2 py-1 text-xs transition-colors ${
+                            viewMode === "list"
+                              ? "bg-teal-600 text-white"
+                              : "text-slate-600 hover:bg-slate-50"
+                          }`}
+                          style={{ fontWeight: 600 }}
+                        >
+                          List
+                        </button>
+                        <button
+                          onClick={() => setViewMode("calendar")}
+                          className={`rounded px-2 py-1 text-xs transition-colors ${
+                            viewMode === "calendar"
+                              ? "bg-teal-600 text-white"
+                              : "text-slate-600 hover:bg-slate-50"
+                          }`}
+                          style={{ fontWeight: 600 }}
+                        >
+                          Calendar
+                        </button>
+                      </div>
+                    </div>
                   </div>
 
-                  {sessions.length === 0 ? (
+                  {viewMode === "calendar" ? (
+                    <ScheduleCalendar
+                      sessions={sessions as any}
+                      onDateSelect={(date) => {
+                        const dateSessions = sessions.filter((s) => s.date === date);
+                        if (dateSessions.length > 0) {
+                          setSelectedSession(dateSessions[0]);
+                        }
+                      }}
+                    />
+                  ) : sessions.length === 0 ? (
                     <div className="card p-12 text-center">
                       <Calendar className="h-10 w-10 text-slate-200 mx-auto mb-3" />
                       <p className="text-sm text-slate-400">No {sessionFilter} sessions.</p>
@@ -519,6 +560,8 @@ export default function DoctorDashboardPage() {
                             <p className="text-xs text-emerald-600" style={{ fontWeight: 700 }}>₹{s.amount}</p>
                             {/* Actions */}
                             <div className="flex items-center gap-1.5 flex-wrap">
+                              <Button size="sm" variant="outline" onClick={() => setSelectedSession(s)}
+                                className="h-7 rounded-lg px-2.5 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>View</Button>
                               {s.status === "upcoming" && s.sessionLink && (s.sessionLink.startsWith("http://") || s.sessionLink.startsWith("https://")) && (
                                 <a href={s.sessionLink} target="_blank" rel="noopener noreferrer">
                                   <Button size="sm" className="h-7 rounded-lg px-2.5 text-[10px] gradient-brand border-0" style={{ fontWeight: 700 }}>Join</Button>
@@ -526,18 +569,6 @@ export default function DoctorDashboardPage() {
                               )}
                               <Button size="sm" variant="outline" onClick={() => setNotesFor(s._id)}
                                 className="h-7 rounded-lg px-2.5 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>Notes</Button>
-                              <Link href={`/bookings/${s._id}/intake`}>
-                                <Button size="sm" variant="outline"
-                                  className="h-7 rounded-lg px-2.5 text-[10px] border-violet-200 text-violet-600 hover:bg-violet-50" style={{ fontWeight: 600 }}>
-                                  Intake
-                                </Button>
-                              </Link>
-                              <Link href={`/bookings/${s._id}/messages`}>
-                                <Button size="sm" variant="outline"
-                                  className="h-7 rounded-lg px-2.5 text-[10px] border-slate-200" style={{ fontWeight: 600 }}>
-                                  <MessageSquare className="h-3 w-3" />
-                                </Button>
-                              </Link>
                             </div>
                           </div>
                         ))}
@@ -799,6 +830,7 @@ export default function DoctorDashboardPage() {
       </PageContainer>
 
       {notesFor && <NotesModal bookingId={notesFor} onClose={() => setNotesFor(null)} />}
+      {selectedSession && <SessionDetailsModal session={selectedSession as any} onClose={() => setSelectedSession(null)} />}
     </main>
   );
 }
