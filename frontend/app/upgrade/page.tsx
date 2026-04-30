@@ -9,6 +9,7 @@ import api from "@/lib/api";
 import Link from "next/link";
 import { Check, Zap, Shield, Sparkles, ArrowLeft, RefreshCw } from "lucide-react";
 import { toast } from "@/lib/toast";
+import CouponInput from "@/components/common/CouponInput";
 
 type Sub = { plan: string; status: string; endDate?: string; billingCycle?: string; amount?: number };
 
@@ -66,6 +67,11 @@ export default function UpgradePage() {
   const [upgrading, setUpgrading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discount: number;
+    finalAmount: number;
+  } | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -82,7 +88,16 @@ export default function UpgradePage() {
     if (!selected) return;
     setUpgrading(true);
     try {
-      await api.post("/subscription/upgrade", { plan: selected, billingCycle: billing });
+      const selectedPlan = PLANS.find(p => p.id === selected);
+      const baseAmount = billing === "annual" ? selectedPlan?.annualPrice : selectedPlan?.monthlyPrice;
+      const finalAmount = appliedCoupon ? appliedCoupon.finalAmount : baseAmount;
+      
+      await api.post("/subscription/upgrade", { 
+        plan: selected, 
+        billingCycle: billing,
+        couponCode: appliedCoupon?.code,
+        amount: finalAmount
+      });
       setSuccess(true);
       const res = await api.get("/subscription/my");
       setCurrent(res.data.data.subscription);
@@ -246,6 +261,23 @@ export default function UpgradePage() {
               </div>
             </div>
 
+            {/* Coupon Input */}
+            {selected && (
+              <div className="card p-5 mb-4">
+                <CouponInput
+                  amount={billing === "annual" ? PLANS.find(p => p.id === selected)?.annualPrice || 0 : PLANS.find(p => p.id === selected)?.monthlyPrice || 0}
+                  type="subscription"
+                  onCouponApplied={(discount, finalAmount, code) => {
+                    setAppliedCoupon({ code, discount, finalAmount });
+                  }}
+                  onCouponRemoved={() => {
+                    setAppliedCoupon(null);
+                  }}
+                  appliedCoupon={appliedCoupon}
+                />
+              </div>
+            )}
+
             {/* CTA */}
             <Button
               onClick={handleUpgrade}
@@ -255,7 +287,22 @@ export default function UpgradePage() {
               {upgrading ? (
                 <><RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
               ) : selected ? (
-                `Upgrade to ${PLANS.find(p => p.id === selected)?.name} — ₹${billing === "annual" ? PLANS.find(p => p.id === selected)?.annualPrice.toLocaleString() : PLANS.find(p => p.id === selected)?.monthlyPrice}/${billing === "annual" ? "yr" : "mo"}`
+                (() => {
+                  const selectedPlan = PLANS.find(p => p.id === selected);
+                  const basePrice = billing === "annual" ? selectedPlan?.annualPrice : selectedPlan?.monthlyPrice;
+                  const finalPrice = appliedCoupon ? appliedCoupon.finalAmount : basePrice;
+                  const period = billing === "annual" ? "yr" : "mo";
+                  
+                  return appliedCoupon ? (
+                    <>
+                      Upgrade to {selectedPlan?.name} — 
+                      <span className="line-through text-white/70 mx-1">₹{basePrice?.toLocaleString()}</span>
+                      ₹{finalPrice?.toLocaleString()}/{period}
+                    </>
+                  ) : (
+                    `Upgrade to ${selectedPlan?.name} — ₹${basePrice?.toLocaleString()}/${period}`
+                  );
+                })()
               ) : (
                 "Select a plan to continue"
               )}

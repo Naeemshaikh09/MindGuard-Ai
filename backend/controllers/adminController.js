@@ -244,6 +244,48 @@ const getCrisisAlerts = async (req, res) => {
   }
 };
 
+// @route POST /api/admin/crisis-alerts/:id/resolve
+const resolveCrisisAlert = async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+
+  try {
+    const { notes = '' } = req.body;
+    const alert = await ChatMessage.findByIdAndUpdate(
+      req.params.id,
+      { 
+        resolved: true,
+        resolvedAt: new Date(),
+        resolvedBy: req.user._id,
+        resolutionNotes: notes
+      },
+      { new: true }
+    );
+
+    if (!alert) {
+      return res.status(404).json({ success: false, message: 'Crisis alert not found' });
+    }
+
+    // Log the resolution
+    await AuditLog.create({
+      adminId: req.user._id,
+      action: 'resolve_crisis_alert',
+      resource: 'chat_message',
+      resourceId: req.params.id,
+      affectedResourceType: 'chat_message',
+      affectedResourceId: req.params.id,
+      notes: notes || 'Crisis alert resolved',
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent']?.slice(0, 200),
+      severity: 'info',
+      environment: process.env.NODE_ENV || 'development',
+    }).catch(() => {});
+
+    return res.json({ success: true, message: 'Crisis alert resolved', data: { alert } });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 // ─── GET /api/admin/doctors/:id/documents/:docType/signed-url ────────────────
 // Generate signed URL for viewing doctor documents
 // Spec: Phase 2 - Doctor Verification Pipeline
@@ -325,8 +367,51 @@ async function getDocumentSignedUrl(req, res) {
   }
 }
 
+// @route GET /api/admin/users/export
+// Export users to CSV
+const exportUsers = async (req, res) => {
+  if (!isAdmin(req)) return res.status(403).json({ success: false, message: 'Admin access required' });
+
+  try {
+    const { risk, search, email, phone } = req.query;
+    const filter = {};
+
+    if (risk) filter.currentRiskLevel = risk;
+    if (email) filter.email = email.toLowerCase().trim();
+    if (phone) filter.phone = phone.trim();
+    if (search) filter.displayName = { $regex: search, $options: 'i' };
+
+    const users = await User.find(filter)
+      .select('displayName email phone role subscriptionPlan subscriptionStatus isActive isVerified isSuspended lastLoginAt createdAt currentRiskLevel')
+      .sort('-createdAt')
+      .lean();
+
+    // Generate CSV
+    const headers = ['Name', 'Email', 'Phone', 'Role', 'Subscription', 'Status', 'Risk Level', 'Last Login', 'Created At'];
+    const rows = users.map(u => [
+      u.displayName || '',
+      u.email || '',
+      u.phone || '',
+      u.role || 'user',
+      u.subscriptionPlan || 'free',
+      u.isSuspended ? 'Suspended' : u.isActive ? 'Active' : 'Inactive',
+      u.currentRiskLevel || 'low',
+      u.lastLoginAt ? new Date(u.lastLoginAt).toISOString() : 'Never',
+      new Date(u.createdAt).toISOString()
+    ]);
+
+    const csv = [headers, ...rows].map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="users-export-${new Date().toISOString().split('T')[0]}.csv"`);
+    return res.send(csv);
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = {
-  getAdminStats, getUsers, deleteForumPost, getCrisisAlerts,
+  getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, resolveCrisisAlert, exportUsers,
   getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail,
   approveLayer1, approveLayer2, approveDoctor, rejectDoctor, requestCorrection,
   isAdmin,

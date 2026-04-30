@@ -11,7 +11,7 @@ function safeErr(res, err) {
 }
 
 const {
-  getAdminStats, getUsers, deleteForumPost, getCrisisAlerts,
+  getAdminStats, getUsers, deleteForumPost, getCrisisAlerts, resolveCrisisAlert, exportUsers,
   getRecentActivity, updateDoctorVerificationLayer, getDoctorVerificationDetail,
   approveLayer1, approveLayer2, approveDoctor, rejectDoctor, requestCorrection,
   isAdmin,
@@ -38,6 +38,7 @@ router.get('/stats', protect, requireAdmin, getAdminStats);
 router.get('/recent-activity', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getRecentActivity);
 router.delete('/forum/:postId', protect, require2FA, requireAdminRole(['moderation_admin', 'super_admin']), deleteForumPost);
 router.get('/crisis-alerts', protect, require2FA, requireAdminRole(['support_admin', 'developer_ops', 'super_admin']), getCrisisAlerts);
+router.post('/crisis-alerts/:id/resolve', protect, require2FA, requireAdminRole(['support_admin', 'developer_ops', 'super_admin']), resolveCrisisAlert);
 router.get('/doctors', protect, require2FA, requireAdminRole(['verification_admin', 'super_admin']), getAdminDoctors);
 
 // ─── Signed URL for admin document review (spec: tasks.md 9.2) ───────────────
@@ -327,6 +328,7 @@ router.get('/worker-status', protect, require2FA, requireAdminRole(['developer_o
 // Spec: admin-console/requirements.md — Requirement 4
 // MUST be registered BEFORE /:id routes to avoid conflicts
 router.get('/users', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getUsers);
+router.get('/users/export', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), exportUsers);
 router.get('/users/:id', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), getUserAdminProfile);
 router.post('/users/:id/suspend', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), requireAdminReauth, suspendUser);
 router.post('/users/:id/unsuspend', protect, require2FA, requireAdminRole(['support_admin', 'super_admin']), requireAdminReauth, unsuspendUser);

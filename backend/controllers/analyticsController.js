@@ -446,6 +446,27 @@ const getWellnessTrend = async (req, res) => {
   }
 };
 
+// @route   GET /api/analytics/usage
+const getUserUsage = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { getUserUsage } = require('../middleware/subscriptionGating');
+    
+    const usage = await getUserUsage(userId);
+    
+    return res.json({ 
+      success: true, 
+      data: usage 
+    });
+  } catch (error) {
+    logger.error('GET USER USAGE ERROR:', error);
+    return res.status(500).json({ 
+      success: false, 
+      message: 'Failed to get usage information' 
+    });
+  }
+};
+
 module.exports = {
   getRealTimeAnalytics,
   getDashboardStats,
@@ -454,6 +475,7 @@ module.exports = {
   getAssessmentTrends,
   getWellnessTrend,
   getAdminPlatformAnalytics,
+  getUserUsage,
 };
 
 // ─── GET /api/admin/analytics — platform-wide analytics (admin only) ─────────

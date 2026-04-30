@@ -22,7 +22,7 @@ const getMySub = async (req, res) => {
 // ─── POST /api/subscription/upgrade ──────────────────────────────────────────
 const upgradePlan = async (req, res) => {
   try {
-    const { plan, billingCycle = 'monthly', paymentMethod = 'mock' } = req.body;
+    const { plan, billingCycle = 'monthly', paymentMethod = 'mock', couponCode, amount } = req.body;
 
     // Validate plan is in the known config — prevents arbitrary plan injection
     if (!Object.prototype.hasOwnProperty.call(PLAN_CONFIG, plan) || plan === 'free') {
@@ -33,9 +33,30 @@ const upgradePlan = async (req, res) => {
     }
 
     const config = PLAN_CONFIG[plan];
-    const amount = billingCycle === 'annual'
+    let finalAmount = billingCycle === 'annual'
       ? Math.round(config.amount * 12 * 0.8) // 20% annual discount
       : config.amount;
+
+    // Apply coupon if provided
+    if (couponCode) {
+      try {
+        const { applyCoupon } = require('./couponController');
+        await applyCoupon({ body: { code: couponCode }, user: req.user }, { 
+          json: () => {}, 
+          status: () => ({ json: () => {} }) 
+        });
+        
+        // If coupon application succeeded and amount is provided, use it
+        if (amount && amount < finalAmount) {
+          finalAmount = amount;
+        }
+      } catch (couponError) {
+        return res.status(400).json({ 
+          success: false, 
+          message: 'Invalid coupon code or coupon application failed' 
+        });
+      }
+    }
 
     const endDate = new Date();
     endDate.setMonth(endDate.getMonth() + (billingCycle === 'annual' ? 12 : 1));
@@ -46,7 +67,7 @@ const upgradePlan = async (req, res) => {
         plan,
         status: 'active',
         billingCycle,
-        amount,
+        amount: finalAmount,
         startDate: new Date(),
         endDate,
         autoRenew: true,

@@ -7,6 +7,7 @@ const {
   getAssessmentProgress, generateAssessmentReport,
 } = require('../controllers/assessmentController');
 const { protect } = require('../middleware/authMiddleware');
+const { checkUsageLimit, requireFeature } = require('../middleware/subscriptionGating');
 
 // Assessment submit: max 10 per user per hour
 const assessmentLimiter = rateLimit({
@@ -18,10 +19,10 @@ const assessmentLimiter = rateLimit({
 });
 
 router.get('/questions/:type', protect, getQuestions);
-router.post('/submit', protect, assessmentLimiter, validateBody(assessmentSchemas.submit), submitAssessment);
+router.post('/submit', protect, checkUsageLimit('monthly_assessments', 'Assessment'), assessmentLimiter, validateBody(assessmentSchemas.submit), submitAssessment);
 router.get('/history', protect, getAssessmentHistory);
 router.get('/latest', protect, getLatestAssessment);
-router.get('/progress', protect, getAssessmentProgress);
-router.get('/report/pdf', protect, generateAssessmentReport);
+router.get('/progress', protect, requireFeature('advanced_analytics'), getAssessmentProgress);
+router.get('/report/pdf', protect, requireFeature('data_export'), generateAssessmentReport);
 
 module.exports = router;
