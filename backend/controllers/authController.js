@@ -827,6 +827,124 @@ async function updatePrivacySettings(req, res) {
   }
 }
 
+// ─── GET /api/user/data-summary ──────────────────────────────────────────────
+async function getDataSummary(req, res) {
+  try {
+    const userId = req.user._id;
+    
+    // Get counts of user data
+    const [
+      moodCount,
+      chatCount,
+      assessmentCount,
+      journalCount,
+      bookingCount,
+      user
+    ] = await Promise.all([
+      MoodLog.countDocuments({ userId }),
+      ChatMessage.countDocuments({ userId, role: 'user' }),
+      Assessment.countDocuments({ userId }),
+      JournalEntry.countDocuments({ userId }),
+      require('../models/Booking').countDocuments({ userId }),
+      User.findById(userId).select('createdAt').lean()
+    ]);
+
+    // Calculate account age
+    const accountAge = user?.createdAt 
+      ? `${Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (1000 * 60 * 60 * 24))} days ago`
+      : 'Unknown';
+
+    const summary = {
+      totalMoodLogs: moodCount,
+      totalChats: chatCount,
+      totalAssessments: assessmentCount,
+      totalJournals: journalCount,
+      totalBookings: bookingCount,
+      accountAge
+    };
+
+    return res.json({ 
+      success: true, 
+      data: summary 
+    });
+  } catch (err) {
+    logger.error('GET_DATA_SUMMARY_ERROR:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── GET /api/user/consent-settings ──────────────────────────────────────────
+async function getConsentSettings(req, res) {
+  try {
+    const user = await User.findById(req.user._id).select('settings notificationPreferences').lean();
+    const settings = user?.settings || {};
+    const notifPrefs = user?.notificationPreferences || {};
+    
+    const consents = {
+      assessmentSharing: settings.assessmentSharing !== false,
+      anonymizedResearch: settings.anonymizedResearch !== false,
+      personalizedRecommendations: settings.personalizedRecommendations !== false,
+      emailNotifications: notifPrefs.email !== false,
+      smsNotifications: notifPrefs.sms === true,
+      whatsappNotifications: notifPrefs.whatsapp === true,
+      pushNotifications: notifPrefs.push !== false,
+    };
+
+    return res.json({ 
+      success: true, 
+      data: consents 
+    });
+  } catch (err) {
+    logger.error('GET_CONSENT_SETTINGS_ERROR:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
+// ─── PUT /api/user/consent ────────────────────────────────────────────────────
+async function updateConsent(req, res) {
+  try {
+    const userId = req.user._id;
+    const updates = req.body;
+    
+    // Separate settings and notification preferences
+    const settingsUpdates = {};
+    const notifUpdates = {};
+    
+    for (const [key, value] of Object.entries(updates)) {
+      if (['emailNotifications', 'smsNotifications', 'whatsappNotifications', 'pushNotifications'].includes(key)) {
+        const notifKey = key.replace('Notifications', '');
+        notifUpdates[`notificationPreferences.${notifKey}`] = Boolean(value);
+      } else {
+        settingsUpdates[`settings.${key}`] = Boolean(value);
+      }
+    }
+    
+    // Update user document
+    const updateQuery = { ...settingsUpdates, ...notifUpdates };
+    await User.findByIdAndUpdate(userId, { $set: updateQuery });
+    
+    // Log consent changes
+    const ConsentLog = require('../models/ConsentLog');
+    for (const [key, value] of Object.entries(updates)) {
+      await ConsentLog.create({
+        userId,
+        consentType: key,
+        granted: Boolean(value),
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent']?.slice(0, 200),
+      }).catch(() => {}); // Non-blocking
+    }
+
+    return res.json({ 
+      success: true, 
+      message: 'Consent settings updated successfully' 
+    });
+  } catch (err) {
+    logger.error('UPDATE_CONSENT_ERROR:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -845,6 +963,9 @@ module.exports = {
   verifyPhoneOTP,
   getPrivacySettings,
   updatePrivacySettings,
+  getDataSummary,
+  getConsentSettings,
+  updateConsent,
 };
 
 // ─── POST /api/auth/logout ────────────────────────────────────────────────────

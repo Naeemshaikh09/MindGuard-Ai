@@ -81,6 +81,11 @@ router.post('/verify-otp', loginLimiter, validateBody(authSchemas.verifyOTP), au
 router.get('/privacy', protect, authController.getPrivacySettings);
 router.put('/privacy', protect, authController.updatePrivacySettings);
 
+// ─── User Data Management (DPDP Compliance) ──────────────────────────────────
+router.get('/user/data-summary', protect, authController.getDataSummary);
+router.get('/user/consent-settings', protect, authController.getConsentSettings);
+router.put('/user/consent', protect, authController.updateConsent);
+
 // ─── Session Management ───────────────────────────────────────────────────────
 router.get('/sessions', protect, authController.getSessions);
 router.delete('/sessions/:id', protect, authController.revokeSession);
