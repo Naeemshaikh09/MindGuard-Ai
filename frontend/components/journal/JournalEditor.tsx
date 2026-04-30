@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import api from "@/lib/api";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles, Bold, Italic, List, ListOrdered, Quote, Undo, Redo } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { useEditor, EditorContent } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Placeholder from '@tiptap/extension-placeholder';
 
 type Analysis = { dominantEmotion: string; themes: string[]; suggestion: string; emotions: { joy: number; sadness: number; anger: number; fear: number; surprise?: number; neutral: number } };
 
@@ -17,19 +19,54 @@ const EMOTION_COLOR: Record<string, string> = {
 };
 
 export default function JournalEditor({ onSaved }: { onSaved?: () => void }) {
-  const [text, setText] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Placeholder.configure({
+        placeholder: "Today felt heavier than I expected. I tried to focus, but my mind kept returning to everything I still haven't handled...",
+      }),
+    ],
+    content: '',
+    editorProps: {
+      attributes: {
+        class: 'prose prose-sm max-w-none focus:outline-none min-h-[180px] p-4 text-sm leading-relaxed',
+      },
+    },
+  });
+
   const handleAnalyze = async () => {
-    if (!text.trim()) return;
+    if (!editor?.getText().trim()) return;
     setLoading(true);
     try {
-      const res = await api.post("/journal/create", { title: "Reflection Entry", content: text, mood: "neutral" });
+      const content = editor.getHTML();
+      const res = await api.post("/journal/create", { 
+        title: "Reflection Entry", 
+        content, 
+        mood: "neutral" 
+      });
       setAnalysis(res.data.data.entry.aiAnalysis);
       onSaved?.();
-    } catch { toast.error("Could not analyze your journal right now. Please try again."); }
-    finally { setLoading(false); }
+    } catch { 
+      toast.error("Could not analyze your journal right now. Please try again."); 
+    }
+    finally { 
+      setLoading(false); 
+    }
+  };
+
+  const clearContent = () => {
+    editor?.commands.clearContent();
+  };
+
+  const getWordCount = () => {
+    return editor?.getText().trim().split(/\s+/).filter(Boolean).length || 0;
+  };
+
+  const getCharCount = () => {
+    return editor?.getText().length || 0;
   };
 
   return (
@@ -37,23 +74,104 @@ export default function JournalEditor({ onSaved }: { onSaved?: () => void }) {
       <div className="card p-5">
         <p className="mb-3 text-sm text-slate-900" style={{ fontWeight: 700 }}>Write freely, without pressure</p>
         <p className="mb-4 text-xs text-slate-500">Write about anything that feels present today — stress, loneliness, relief, confusion, or even something difficult to name.</p>
-        <Textarea value={text} onChange={e => setText(e.target.value)}
-          placeholder="Today felt heavier than I expected. I tried to focus, but my mind kept returning to everything I still haven't handled..."
-          maxLength={5000}
-          className="mb-2 min-h-[180px] resize-none rounded-xl border-slate-200 bg-slate-50 text-sm leading-relaxed focus:bg-white" />
+        
+        {/* Tiptap Toolbar */}
+        {editor && (
+          <div className="mb-3 flex items-center gap-1 p-2 border border-slate-200 rounded-lg bg-slate-50">
+            <button
+              onClick={() => editor.chain().focus().toggleBold().run()}
+              className={`p-1.5 rounded hover:bg-slate-200 transition-colors ${
+                editor.isActive('bold') ? 'bg-slate-300 text-slate-900' : 'text-slate-600'
+              }`}
+              type="button"
+            >
+              <Bold className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+              className={`p-1.5 rounded hover:bg-slate-200 transition-colors ${
+                editor.isActive('italic') ? 'bg-slate-300 text-slate-900' : 'text-slate-600'
+              }`}
+              type="button"
+            >
+              <Italic className="h-4 w-4" />
+            </button>
+            <div className="w-px h-6 bg-slate-300 mx-1" />
+            <button
+              onClick={() => editor.chain().focus().toggleBulletList().run()}
+              className={`p-1.5 rounded hover:bg-slate-200 transition-colors ${
+                editor.isActive('bulletList') ? 'bg-slate-300 text-slate-900' : 'text-slate-600'
+              }`}
+              type="button"
+            >
+              <List className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleOrderedList().run()}
+              className={`p-1.5 rounded hover:bg-slate-200 transition-colors ${
+                editor.isActive('orderedList') ? 'bg-slate-300 text-slate-900' : 'text-slate-600'
+              }`}
+              type="button"
+            >
+              <ListOrdered className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => editor.chain().focus().toggleBlockquote().run()}
+              className={`p-1.5 rounded hover:bg-slate-200 transition-colors ${
+                editor.isActive('blockquote') ? 'bg-slate-300 text-slate-900' : 'text-slate-600'
+              }`}
+              type="button"
+            >
+              <Quote className="h-4 w-4" />
+            </button>
+            <div className="w-px h-6 bg-slate-300 mx-1" />
+            <button
+              onClick={() => editor.chain().focus().undo().run()}
+              disabled={!editor.can().undo()}
+              className="p-1.5 rounded hover:bg-slate-200 transition-colors text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              type="button"
+            >
+              <Undo className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => editor.chain().focus().redo().run()}
+              disabled={!editor.can().redo()}
+              className="p-1.5 rounded hover:bg-slate-200 transition-colors text-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              type="button"
+            >
+              <Redo className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Tiptap Editor */}
+        <div className="mb-2 min-h-[180px] rounded-xl border border-slate-200 bg-slate-50 focus-within:bg-white focus-within:border-primary transition-colors">
+          <EditorContent editor={editor} />
+        </div>
+
         <div className="flex items-center justify-between mb-3">
           <p className="text-[10px] text-slate-400">
-            {text.trim().split(/\s+/).filter(Boolean).length} words · {text.length} chars
+            {getWordCount()} words · {getCharCount()} chars
           </p>
-          {text.length > 0 && (
-            <button onClick={() => setText("")} className="text-[10px] text-slate-400 hover:text-red-500 transition-colors" style={{ fontWeight: 500 }}>
+          {getCharCount() > 0 && (
+            <button 
+              onClick={clearContent} 
+              className="text-[10px] text-slate-400 hover:text-red-500 transition-colors" 
+              style={{ fontWeight: 500 }}
+              type="button"
+            >
               Clear
             </button>
           )}
         </div>
         <div className="flex items-center justify-between gap-4">
           <p className="text-xs text-slate-400">Your journal helps surface emotional patterns over time.</p>
-          <Button onClick={handleAnalyze} disabled={loading || !text.trim()} className="h-9 rounded-xl px-5 text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
+          <Button 
+            onClick={handleAnalyze} 
+            disabled={loading || !editor?.getText().trim()} 
+            className="h-9 rounded-xl px-5 text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" 
+            style={{ fontWeight: 700 }}
+          >
             <Sparkles className="h-3.5 w-3.5" />
             {loading ? "Analyzing..." : "Analyze"}
           </Button>
