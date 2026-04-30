@@ -1093,6 +1093,105 @@ const bulkUpdateSlots = async (req, res) => {
   }
 };
 
+// ─── GET /api/doctors/smart-match ────────────────────────────────────────────
+const getSmartMatches = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { maxBudget, preferredLanguage, urgency } = req.query;
+
+    const preferences = {
+      maxBudget: maxBudget ? parseInt(maxBudget) : null,
+      preferredLanguage,
+      urgency,
+    };
+
+    const { matchDoctorsForUser } = require('../utils/doctorMatching');
+    const matches = await matchDoctorsForUser(userId, preferences);
+
+    // Audit log
+    const AuditLog = require('../models/AuditLog');
+    await AuditLog.create({
+      userId,
+      action: 'smart_match_requested',
+      resource: 'doctor',
+      metadata: { matchesFound: matches.length, preferences },
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        matches,
+        totalMatches: matches.length,
+        algorithm: 'v1.0',
+        generatedAt: new Date(),
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+// ─── GET /api/doctors/match-explanation/:doctorId ────────────────────────────
+const getMatchExplanation = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+    const userId = req.user._id;
+
+    const User = require('../models/User');
+    const Assessment = require('../models/Assessment');
+    const { analyzeUserProfile, calculateMatchScore } = require('../utils/doctorMatching');
+
+    // Get user and doctor data
+    const [user, doctor, assessments] = await Promise.all([
+      User.findById(userId).lean(),
+      Doctor.findById(doctorId).lean(),
+      Assessment.find({ userId }).sort({ createdAt: -1 }).limit(10).lean(),
+    ]);
+
+    if (!user || !doctor) {
+      return res.status(404).json({ success: false, message: 'User or doctor not found' });
+    }
+
+    // Analyze user profile and calculate match
+    const userProfile = analyzeUserProfile(user, assessments);
+    const matchResult = calculateMatchScore(userProfile, doctor, {});
+
+    return res.json({
+      success: true,
+      data: {
+        matchScore: Math.round(matchResult.total * 100),
+        confidence: Math.round(matchResult.confidence * 100),
+        reasons: matchResult.reasons,
+        breakdown: {
+          assessmentMatch: Math.round(matchResult.breakdown.assessment * 100),
+          specializationMatch: Math.round(matchResult.breakdown.specialization * 100),
+          languageMatch: Math.round(matchResult.breakdown.language * 100),
+          availabilityScore: Math.round(matchResult.breakdown.availability * 100),
+          ratingScore: Math.round(matchResult.breakdown.rating * 100),
+          budgetMatch: Math.round(matchResult.breakdown.budget * 100),
+          experienceScore: Math.round(matchResult.breakdown.experience * 100),
+        },
+        userProfile: {
+          conditions: userProfile.conditions,
+          severity: userProfile.severity,
+          primaryConcern: userProfile.primaryConcern,
+          urgency: userProfile.urgency,
+        },
+        doctorProfile: {
+          name: doctor.name,
+          specializations: doctor.specializations,
+          languages: doctor.languages,
+          experience: doctor.experience,
+          rating: doctor.rating,
+          category: doctor.category,
+        },
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 module.exports = { 
   getDoctors, 
   getDoctorById, 
@@ -1112,6 +1211,8 @@ module.exports = {
   removeException,
   getAvailabilitySettings,
   bulkUpdateSlots,
+  getSmartMatches,
+  getMatchExplanation,
 };
 
 // ─── PUBLIC: GET /api/doctors/search-suggestions ─────────────────────────────

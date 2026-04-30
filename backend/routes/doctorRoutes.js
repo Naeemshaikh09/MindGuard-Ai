@@ -10,6 +10,7 @@ const {
   getAvailableDates, getSlotsEnhanced,
   setWeeklySchedule, addException, removeException,
   getAvailabilitySettings, bulkUpdateSlots,
+  getSmartMatches, getMatchExplanation,
 } = require('../controllers/doctorController');
 
 // Doctor registration: 3 per IP per day
@@ -46,6 +47,8 @@ const doctorsListLimiter = rateLimit({
 router.get('/', doctorsListLimiter, getDoctors);
 router.get('/search-suggestions', getSearchSuggestions);
 router.get('/match', protect, matchDoctors);
+router.get('/smart-match', protect, getSmartMatches);
+router.get('/match-explanation/:doctorId', protect, getMatchExplanation);
 router.get('/:id', getDoctorById);
 // Enhanced slot endpoints
 router.get('/:id/available-dates', getAvailableDates);
