@@ -47,12 +47,16 @@ const authSchemas = {
   }),
 
   resetPassword: Joi.object({
+    // forgot-password endpoint — requires email, displayName is optional
     email: patterns.email.required(),
+    displayName: Joi.string().min(2).max(50).trim().optional().allow('', null),
   }),
 
   updatePassword: Joi.object({
-    token: Joi.string().required(),
-    password: patterns.password.required(),
+    // reset-password endpoint — controller expects displayName + otp + newPassword
+    displayName: Joi.string().min(2).max(50).trim().required(),
+    otp: Joi.string().min(4).max(8).required(),
+    newPassword: Joi.string().min(6).max(128).required(),
   }),
 
   refreshToken: Joi.object({
