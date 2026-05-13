@@ -10,7 +10,7 @@ import { registerUser } from "@/lib/auth";
 import { setToken, setStoredUser, setRefreshToken } from "@/lib/storage";
 import { ONBOARDING_STEP_KEY } from "@/lib/storage";
 import api from "@/lib/api";
-import Stepper from "@/components/common/Stepper";
+import Stepper from "@/components/shared/Stepper";
 
 // Emoji avatars — gender-based (matching User model enum)
 const MALE_AVATARS = [

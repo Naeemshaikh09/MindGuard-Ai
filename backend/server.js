@@ -136,7 +136,24 @@ app.use((req, res, next) => {
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3001',
+    origin: (origin, callback) => {
+      // Allow requests with no origin (curl, Postman, server-to-server)
+      if (!origin) return callback(null, true);
+
+      const allowed = process.env.FRONTEND_URL || 'http://localhost:3001';
+
+      // Exact match (production URL or localhost)
+      if (origin === allowed) return callback(null, true);
+
+      // In development/test: also allow any LAN IP on port 3001 or 3000
+      // This lets you test from other devices on the same network
+      if (process.env.NODE_ENV !== 'production') {
+        const lanPattern = /^http:\/\/(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+):(3000|3001)$/;
+        if (lanPattern.test(origin)) return callback(null, true);
+      }
+
+      callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
   })
 );
