@@ -3,40 +3,37 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff, CheckCircle2, XCircle } from "lucide-react";
+import { Eye, EyeOff, Brain, Check, ChevronRight, Shield, Users, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { registerUser } from "@/lib/auth";
-import { setToken, setStoredUser, setRefreshToken } from "@/lib/storage";
-import { ONBOARDING_STEP_KEY } from "@/lib/storage";
+import { setToken, setStoredUser, setRefreshToken, ONBOARDING_STEP_KEY } from "@/lib/storage";
 import api from "@/lib/api";
 
-// Emoji avatars — gender-based (matching User model enum)
+// ─── Avatar data ──────────────────────────────────────────────────────────────
 const MALE_AVATARS = [
-  { id: "m1", label: "Owl", emoji: "🦉", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4" },
-  { id: "m2", label: "Fox", emoji: "🦊", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede" },
-  { id: "m3", label: "Bear", emoji: "🐻", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9" },
-  { id: "m4", label: "Lion", emoji: "🦁", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc" },
-  { id: "m5", label: "Koala", emoji: "🐨", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8" },
-  { id: "m6", label: "Penguin", emoji: "🐧", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7" },
+  { id: "m1", label: "Felix", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix&backgroundColor=b6e3f4", emoji: "🦉" },
+  { id: "m2", label: "Aneka", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Aneka&backgroundColor=c0aede", emoji: "🦊" },
+  { id: "m3", label: "Milo", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Milo&backgroundColor=d1d4f9", emoji: "🐻" },
+  { id: "m4", label: "Jasper", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Jasper&backgroundColor=ffd5dc", emoji: "🦁" },
+  { id: "m5", label: "Oliver", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Oliver&backgroundColor=c1f0c8", emoji: "🐨" },
+  { id: "m6", label: "Liam", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Liam&backgroundColor=ffeaa7", emoji: "🐧" },
 ];
-
 const FEMALE_AVATARS = [
-  { id: "f1", label: "Cat", emoji: "🐱", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4" },
-  { id: "f2", label: "Rabbit", emoji: "🐰", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lily&backgroundColor=c0aede" },
-  { id: "f3", label: "Panda", emoji: "🐼", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9" },
-  { id: "f4", label: "Dolphin", emoji: "🐬", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc" },
-  { id: "f5", label: "Turtle", emoji: "🐢", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8" },
-  { id: "f6", label: "Deer", emoji: "🦌", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7" },
+  { id: "f1", label: "Zoe", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Zoe&backgroundColor=b6e3f4", emoji: "🐱" },
+  { id: "f2", label: "Lily", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Lily&backgroundColor=c0aede", emoji: "🐰" },
+  { id: "f3", label: "Mia", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Mia&backgroundColor=d1d4f9", emoji: "🐼" },
+  { id: "f4", label: "Emma", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Emma&backgroundColor=ffd5dc", emoji: "🐬" },
+  { id: "f5", label: "Ava", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Ava&backgroundColor=c1f0c8", emoji: "🐢" },
+  { id: "f6", label: "Sophia", src: "https://api.dicebear.com/7.x/avataaars/svg?seed=Sophia&backgroundColor=ffeaa7", emoji: "🦌" },
 ];
-
 const NEUTRAL_AVATARS = [
-  { id: "n1", label: "Butterfly", emoji: "🦋", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4" },
-  { id: "n2", label: "Star", emoji: "🌟", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Felix&backgroundColor=c0aede" },
-  { id: "n3", label: "Rainbow", emoji: "🌈", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9" },
-  { id: "n4", label: "Mask", emoji: "🎭", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc" },
-  { id: "n5", label: "Sunflower", emoji: "🌻", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8" },
-  { id: "n6", label: "Moon", emoji: "🌙", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7" },
+  { id: "n1", label: "Aneka", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Aneka&backgroundColor=b6e3f4", emoji: "🦋" },
+  { id: "n2", label: "Felix", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Felix&backgroundColor=c0aede", emoji: "🌟" },
+  { id: "n3", label: "Milo", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Milo&backgroundColor=d1d4f9", emoji: "🌈" },
+  { id: "n4", label: "Zoe", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Zoe&backgroundColor=ffd5dc", emoji: "🎭" },
+  { id: "n5", label: "Lily", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Lily&backgroundColor=c1f0c8", emoji: "🌻" },
+  { id: "n6", label: "Emma", src: "https://api.dicebear.com/7.x/adventurer/svg?seed=Emma&backgroundColor=ffeaa7", emoji: "🌙" },
 ];
 
 const STORAGE_KEY = ONBOARDING_STEP_KEY;
@@ -52,8 +49,17 @@ function getPasswordStrength(pw: string) {
   if (score <= 1) return { score, label: "Weak", color: "bg-red-400" };
   if (score <= 2) return { score, label: "Fair", color: "bg-amber-400" };
   if (score <= 3) return { score, label: "Good", color: "bg-blue-400" };
-  return { score, label: "Strong", color: "bg-emerald-400" };
+  return { score, label: "Strong", color: "bg-emerald-500" };
 }
+
+const GoogleIcon = () => (
+  <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+  </svg>
+);
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -61,7 +67,6 @@ export default function OnboardingPage() {
   const [mounted, setMounted] = useState(false);
   const [gender, setGender] = useState<"male" | "female" | "neutral">("neutral");
   const [avatarId, setAvatarId] = useState("n1");
-  const [customPhoto, setCustomPhoto] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -77,21 +82,15 @@ export default function OnboardingPage() {
   const strength = getPasswordStrength(password);
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
-  // Get current avatar list based on gender
   const currentAvatars = gender === "male" ? MALE_AVATARS : gender === "female" ? FEMALE_AVATARS : NEUTRAL_AVATARS;
   const selectedAvatar = currentAvatars.find(a => a.id === avatarId) || currentAvatars[0];
+  const avatarValue = selectedAvatar.emoji || selectedAvatar.src;
 
-  // When gender changes, reset to first avatar of that gender
   const handleGenderChange = (g: "male" | "female" | "neutral") => {
     setGender(g);
     const list = g === "male" ? MALE_AVATARS : g === "female" ? FEMALE_AVATARS : NEUTRAL_AVATARS;
     setAvatarId(list[0].id);
-    setCustomPhoto(null);
   };
-
-  // The avatar value sent to backend — use emoji (matching User model enum)
-  // Custom photo is only used for local preview; the actual avatar stored is the emoji
-  const avatarValue = selectedAvatar.emoji || selectedAvatar.src;
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -158,445 +157,415 @@ export default function OnboardingPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-white flex">
-      {/* Enhanced Left panel with better visual design */}
-      <div className="hidden lg:flex lg:w-[45%] flex-col justify-between bg-gradient-to-br from-[#6c63ff] via-[#7c3aed] to-[#4f46e5] p-12 relative overflow-hidden">
-        {/* Enhanced background pattern */}
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-20 left-20 h-64 w-64 rounded-full bg-white blur-3xl animate-pulse" style={{ animationDuration: '4s' }} />
-          <div className="absolute bottom-20 right-10 h-48 w-48 rounded-full bg-white blur-2xl animate-pulse" style={{ animationDuration: '6s', animationDelay: '2s' }} />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-32 w-32 rounded-full bg-white blur-xl animate-pulse" style={{ animationDuration: '8s', animationDelay: '1s' }} />
-        </div>
-        
-        {/* Floating elements */}
-        <div className="absolute top-32 right-20 w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center animate-float">
-          <span className="text-2xl">🌟</span>
-        </div>
-        <div className="absolute bottom-32 left-20 w-12 h-12 rounded-xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center animate-float" style={{ animationDelay: '2s' }}>
-          <span className="text-lg">💙</span>
-        </div>
-        
+    <main className="min-h-screen flex bg-white">
+      {/* ── Left panel ── */}
+      <div className="hidden lg:flex lg:w-[42%] xl:w-[40%] flex-col justify-between bg-[#0F172A] px-10 py-12 xl:px-14 relative overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-[0.035]"
+          style={{
+            backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.8) 1px, transparent 0)",
+            backgroundSize: "24px 24px",
+          }}
+        />
+        <div className="absolute -top-32 -left-32 w-96 h-96 bg-[#6c63ff]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -right-24 w-72 h-72 bg-[#6c63ff]/6 rounded-full blur-3xl pointer-events-none" />
+
+        {/* Logo */}
         <div className="relative z-10">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 group-hover:bg-white/30 transition-all duration-300">
-              <span className="text-2xl">🧠</span>
+          <Link href="/" className="inline-flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6c63ff]">
+              <Brain className="h-5 w-5 text-white" />
             </div>
             <div>
-              <span className="text-xl text-white block" style={{ fontWeight: 900 }}>MindGuard AI</span>
-              <span className="text-sm text-white/70">Mental Wellness Platform</span>
+              <span className="block text-[15px] font-semibold text-white leading-none">MindGuard AI</span>
+              <span className="block text-[11px] text-[#475569] mt-0.5">Mental Wellness Platform</span>
             </div>
           </Link>
         </div>
-        
+
+        {/* Main content */}
         <div className="relative z-10 space-y-8">
-          <div className="inline-flex items-center gap-3 rounded-2xl bg-white/15 px-5 py-3 text-sm text-white/90 backdrop-blur-sm border border-white/20">
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" style={{ animationDelay: '0.5s' }} />
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" style={{ animationDelay: '1s' }} />
-            </div>
-            <span style={{ fontWeight: 600 }}>Join 10,000+ users on their wellness journey</span>
-          </div>
-          
           <div>
-            <h2 className="text-4xl text-white leading-tight mb-4" style={{ fontWeight: 900 }}>
-              Start your mental<br />
-              <span className="bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">
-                wellness journey
-              </span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 mb-5">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span className="text-[11px] text-[#94A3B8] font-medium tracking-wide">Free forever — no credit card needed</span>
+            </div>
+            <h2 className="text-[1.85rem] xl:text-[2rem] font-semibold text-white leading-[1.25] tracking-tight">
+              Join 10,000+ Indians<br />
+              on their wellness<br />
+              <span className="text-[#a78bfa]">journey.</span>
             </h2>
-            <p className="text-lg text-white/80 leading-relaxed" style={{ fontWeight: 500 }}>
-              Join thousands who found healing, support, and hope with MindGuard.
+            <p className="mt-4 text-[13px] text-[#64748B] leading-relaxed max-w-[280px]">
+              Anonymous, secure, and available in Hindi, Marathi and English. Your privacy is our priority.
             </p>
           </div>
-          
-          <div className="space-y-4">
+
+          {/* Trust signals */}
+          <div className="space-y-2.5">
             {[
-              { icon: "🆓", text: "Free forever — no credit card needed", desc: "Always free to start" },
-              { icon: "🤖", text: "AI support in Hindi, Marathi & English", desc: "24/7 multilingual assistance" },
-              { icon: "🔒", text: "100% anonymous & DPDP compliant", desc: "Your privacy protected" },
-              { icon: "🩺", text: "Verified therapists across India", desc: "RCI-registered professionals" },
-            ].map((item, index) => (
-              <div 
-                key={item.text} 
-                className="flex items-start gap-4 p-4 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 hover:bg-white/10 transition-all duration-300"
-                style={{ animationDelay: `${index * 0.1}s` }}
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-sm shrink-0">
-                  <span className="text-lg">{item.icon}</span>
+              { icon: Shield, text: "100% anonymous — no real name needed" },
+              { icon: Users, text: "50+ RCI-verified therapists across India" },
+              { icon: Star, text: "PHQ-9 and GAD-7 clinical assessments" },
+              { icon: Check, text: "DPDP Act 2023 compliant and encrypted" },
+            ].map(({ icon: Icon, text }) => (
+              <div key={text} className="flex items-center gap-3">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/5 border border-white/[0.07]">
+                  <Icon className="h-3.5 w-3.5 text-[#64748B]" />
                 </div>
-                <div>
-                  <p className="text-sm text-white" style={{ fontWeight: 600 }}>{item.text}</p>
-                  <p className="text-xs text-white/60 mt-1">{item.desc}</p>
-                </div>
+                <span className="text-[13px] text-[#64748B]">{text}</span>
               </div>
             ))}
           </div>
-          
-          {/* Enhanced Avatar preview */}
-          <div className="relative overflow-hidden rounded-3xl bg-white/10 p-6 backdrop-blur-sm border border-white/20">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-white/10 rounded-full blur-2xl" />
-            <div className="relative flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/20 overflow-hidden ring-2 ring-white/30">
-                {customPhoto ? (
-                  <img src={customPhoto} alt="avatar" className="h-full w-full object-cover" />
-                ) : (
-                  <img src={selectedAvatar.src} alt={selectedAvatar.label} className="h-full w-full" />
-                )}
-              </div>
-              <div>
-                <p className="text-base text-white mb-1" style={{ fontWeight: 700 }}>
-                  {customPhoto ? "Custom Photo" : selectedAvatar.label}
-                </p>
-                <p className="text-sm text-white/70">Your anonymous identity</p>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="text-xs text-white/60">Step {step} of 3</span>
-                  <div className="flex gap-1">
-                    {[1,2,3].map(i => (
-                      <div key={i} className={`h-1.5 w-6 rounded-full transition-all ${i <= step ? 'bg-white/60' : 'bg-white/20'}`} />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <div className="relative z-10 flex items-center justify-between">
-          <p className="text-xs text-white/40">© 2026 MindGuard AI · DPDP Act 2023 Compliant</p>
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-lg bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center">
-              <span className="text-xs">🇮🇳</span>
-            </div>
-            <span className="text-xs text-white/60">Made in India</span>
-          </div>
-        </div>
-      </div>
 
-      {/* Enhanced Right panel with better form design */}
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-8 bg-gradient-to-br from-slate-50 via-white to-purple-50/20">
-        <div className="w-full max-w-[400px]">
-          {/* Enhanced Mobile logo */}
-          <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/10 to-purple-500/10 border border-primary/20">
-              <span className="text-xl">🧠</span>
+          {/* Selected avatar preview */}
+          <div className="flex items-center gap-4 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
+            <div className="h-12 w-12 rounded-xl overflow-hidden bg-white/5 shrink-0">
+              <img src={selectedAvatar.src} alt="Your avatar" className="h-full w-full object-cover" />
             </div>
             <div>
-              <span className="text-lg text-slate-900 block" style={{ fontWeight: 900 }}>MindGuard AI</span>
-              <span className="text-xs text-slate-500">Mental Wellness Platform</span>
+              <p className="text-[13px] font-medium text-white">Your anonymous identity</p>
+              <p className="text-[11px] text-[#475569] mt-0.5">Step {step} of 3 — {STEPS[step - 1]?.label}</p>
             </div>
           </div>
+        </div>
 
-          {/* Enhanced Header */}
-          <div className="mb-6 text-center">
-            <h1 className="text-2xl text-slate-900 tracking-tight mb-2" style={{ fontWeight: 900 }}>
-              Create Your Account
-            </h1>
-            <p className="text-sm text-slate-600 mb-3">
-              Join thousands on their wellness journey
-            </p>
-            <p className="text-xs text-slate-500">
-              Already have an account?{" "}
-              <Link href="/login" className="text-primary hover:underline font-semibold">
-                Sign in here
-              </Link>
-            </p>
+        <p className="relative z-10 text-[11px] text-[#334155]">
+          Made in India &nbsp;&#127470;&#127475;&nbsp; · &nbsp;© 2026 MindGuard AI · DPDP Act 2023
+        </p>
+      </div>
+
+      {/* ── Right panel ── */}
+      <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 sm:px-8 bg-white min-h-screen">
+        {/* Mobile logo */}
+        <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6c63ff]">
+            <Brain className="h-4 w-4 text-white" />
           </div>
+          <span className="text-[15px] font-semibold text-[#0F172A]">MindGuard AI</span>
+        </div>
 
-          {/* Enhanced Google signup */}
-          {clientId && step === 1 && (
-            <>
-              <button onClick={handleGoogleSignup} disabled={googleLoading}
-                className="group flex w-full items-center justify-center gap-3 h-12 rounded-xl border-2 border-slate-200 bg-white text-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100 transition-all shadow-sm disabled:opacity-60 mb-4"
-                style={{ fontWeight: 600 }}>
-                <svg className="h-5 w-5" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                </svg>
-                <span>{googleLoading ? "Signing up..." : "Continue with Google"}</span>
-                {!googleLoading && (
-                  <div className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-                )}
-              </button>
-              <div className="flex items-center gap-4 mb-4">
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
-                <span className="text-xs text-slate-400 bg-white px-3" style={{ fontWeight: 500 }}>or register with email</span>
-                <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
-              </div>
-            </>
-          )}
-
+        <div className="w-full max-w-[440px]">
           {/* Progress bar */}
-          <div className="mb-5">
+          <div className="mb-7">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs text-slate-600" style={{ fontWeight: 600 }}>
-                Step {step} of 3
-              </span>
-              <span className="text-xs text-slate-500">
-                {step === 1 ? "Choose Avatar" : step === 2 ? "Your Details" : "Set Password"}
-              </span>
+              <span className="text-xs font-medium text-[#0F172A]">Step {step} of 3</span>
+              <span className="text-xs text-[#64748B]">{STEPS[step - 1]?.label}</span>
             </div>
             <div className="flex gap-1.5">
               {STEPS.map((s, i) => (
                 <div
                   key={s.id}
-                  className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
-                    i < step ? "bg-primary" : i === step - 1 ? "bg-primary" : "bg-slate-200"
+                  className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                    i < step ? "bg-[#6c63ff]" : "bg-[#E2E8F0]"
                   }`}
                 />
               ))}
             </div>
           </div>
 
-          {/* STEP 1: Enhanced Avatar Selection */}
+          {/* ── STEP 1: Avatar ── */}
           {step === 1 && (
-            <div className="space-y-4">
-              {/* Enhanced Gender selector */}
-              <div>
-                <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>
-                  Choose your identity
+            <div>
+              <div className="mb-6">
+                <h1 className="text-[1.6rem] font-semibold text-[#0F172A] tracking-tight leading-tight">
+                  Create your account
+                </h1>
+                <p className="mt-1.5 text-sm text-[#64748B]">
+                  Already have an account?{" "}
+                  <Link href="/login" className="text-[#6c63ff] hover:text-[#5a4de8] font-medium transition-colors">
+                    Sign in
+                  </Link>
                 </p>
-                <div className="grid grid-cols-3 gap-2">
+              </div>
+
+              {/* Google signup */}
+              {clientId && (
+                <>
+                  <button
+                    onClick={handleGoogleSignup}
+                    disabled={googleLoading}
+                    className="flex w-full items-center justify-center gap-2.5 h-11 rounded-lg border border-[#E2E8F0] bg-white text-sm text-[#0F172A] font-medium hover:bg-[#F8FAFC] transition-colors disabled:opacity-60 mb-5 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+                  >
+                    <GoogleIcon />
+                    {googleLoading ? "Signing up..." : "Continue with Google"}
+                  </button>
+                  <div className="flex items-center gap-3 mb-5">
+                    <div className="h-px flex-1 bg-[#E2E8F0]" />
+                    <span className="text-xs text-[#94A3B8] font-medium">or create with avatar</span>
+                    <div className="h-px flex-1 bg-[#E2E8F0]" />
+                  </div>
+                </>
+              )}
+
+              {/* Gender selector */}
+              <div className="mb-5">
+                <label className="block text-sm font-medium text-[#0F172A] mb-2">I identify as</label>
+                <div className="flex gap-2">
                   {(["male", "female", "neutral"] as const).map(g => (
-                    <button key={g} type="button" onClick={() => handleGenderChange(g)}
-                      className={`group flex flex-col items-center gap-2 rounded-xl border-2 py-3 px-2 text-xs transition-all duration-300 ${
+                    <button
+                      key={g}
+                      onClick={() => handleGenderChange(g)}
+                      className={`flex-1 py-2.5 rounded-lg text-sm font-medium border transition-all capitalize ${
                         gender === g
-                          ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 text-primary scale-105 shadow-lg"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-primary hover:bg-primary/5 hover:text-primary hover:scale-105"
-                      }`} style={{ fontWeight: gender === g ? 700 : 600 }}>
-                      <div className={`flex h-10 w-10 items-center justify-center rounded-2xl transition-all duration-300 ${
-                        gender === g ? 'bg-primary/10 scale-110' : 'bg-slate-100 group-hover:bg-primary/10'
-                      }`}>
-                        <span className="text-xl">
-                          {g === "male" ? "👨" : g === "female" ? "👩" : "🧑"}
-                        </span>
-                      </div>
-                      <span className="capitalize">
-                        {g === "male" ? "Male" : g === "female" ? "Female" : "Neutral"}
-                      </span>
-                      {gender === g && (
-                        <CheckCircle2 className="h-4 w-4 text-primary" />
+                          ? "border-[#6c63ff] bg-[#6c63ff]/5 text-[#6c63ff]"
+                          : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"
+                      }`}
+                    >
+                      {g === "neutral" ? "Prefer not to say" : g.charAt(0).toUpperCase() + g.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Avatar grid */}
+              <div className="mb-5">
+                <label className="block text-sm font-medium text-[#0F172A] mb-2">Choose your avatar</label>
+                <div className="grid grid-cols-6 gap-2">
+                  {currentAvatars.map(av => (
+                    <button
+                      key={av.id}
+                      onClick={() => setAvatarId(av.id)}
+                      className={`relative aspect-square rounded-xl overflow-hidden border-2 transition-all ${
+                        avatarId === av.id
+                          ? "border-[#6c63ff] shadow-[0_0_0_3px_rgba(108,99,255,0.15)]"
+                          : "border-[#E2E8F0] hover:border-[#CBD5E1]"
+                      }`}
+                    >
+                      <img src={av.src} alt={av.label} className="h-full w-full object-cover" />
+                      {avatarId === av.id && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-[#6c63ff]/10">
+                          <div className="h-4 w-4 rounded-full bg-[#6c63ff] flex items-center justify-center">
+                            <Check className="h-2.5 w-2.5 text-white" />
+                          </div>
+                        </div>
                       )}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Enhanced Avatar grid */}
-              <div>
-                <p className="text-sm text-slate-900 mb-3" style={{ fontWeight: 700 }}>
-                  Pick your avatar
-                </p>
-                <div className="grid grid-cols-4 gap-2">
-                  {currentAvatars.slice(0, 7).map(a => (
-                    <button key={a.id} type="button" onClick={() => { setAvatarId(a.id); setCustomPhoto(null); }}
-                      className={`group flex flex-col items-center gap-1 rounded-xl border-2 p-2 transition-all duration-300 ${
-                        avatarId === a.id && !customPhoto
-                          ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 shadow-lg scale-105"
-                          : "border-slate-200 bg-white hover:border-primary hover:bg-primary/5 hover:scale-105"
-                      }`}>
-                      <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-slate-100 ring-2 ring-white shadow-sm">
-                        <img src={a.src} alt={a.label} className="h-full w-full" loading="lazy" />
-                        {avatarId === a.id && !customPhoto && (
-                          <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                            <CheckCircle2 className="h-4 w-4 text-primary" />
-                          </div>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
-                        {a.label.split(' ')[0]}
-                      </span>
-                    </button>
-                  ))}
+              {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</div>}
 
-                  {/* Enhanced Upload custom photo */}
-                  <label className={`group flex flex-col items-center gap-1 rounded-xl border-2 p-2 cursor-pointer transition-all duration-300 ${
-                    customPhoto
-                      ? "border-primary bg-gradient-to-br from-primary/5 to-purple-500/5 shadow-lg scale-105"
-                      : "border-dashed border-slate-300 bg-slate-50 hover:border-primary hover:bg-primary/5 hover:scale-105"
-                  }`}>
-                    <input type="file" accept="image/*" className="hidden"
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        if (!file.type.startsWith("image/")) { setError("Only image files are allowed."); return; }
-                        if (file.size > 3 * 1024 * 1024) { setError("Photo must be under 3MB"); return; }
-                        const reader = new FileReader();
-                        reader.onload = ev => setCustomPhoto(ev.target?.result as string);
-                        reader.readAsDataURL(file);
-                      }} />
-                    <div className="relative h-12 w-12 rounded-xl overflow-hidden bg-slate-200 flex items-center justify-center ring-2 ring-white shadow-sm">
-                      {customPhoto ? (
-                        <>
-                          <img src={customPhoto} alt="custom" className="h-full w-full object-cover" />
-                          <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                            <CheckCircle2 className="h-4 w-4 text-primary" />
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-xl">📷</span>
-                      )}
-                    </div>
-                    <span className="text-[10px] text-slate-600 text-center leading-tight" style={{ fontWeight: 600 }}>
-                      {customPhoto ? "Custom" : "Upload"}
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              <Button onClick={() => goTo(2)} data-testid="begin-journey-btn"
-                className="w-full h-12 rounded-xl text-sm gradient-brand border-0 shadow-brand hover:shadow-xl hover:scale-105 transition-all duration-300 gap-3 group" style={{ fontWeight: 700 }}>
-                Continue Your Journey
-                <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+              <Button
+                onClick={() => goTo(2)}
+                className="w-full h-11 rounded-lg text-sm font-semibold bg-[#6c63ff] hover:bg-[#5a4de8] text-white border-0 transition-colors shadow-[0_1px_3px_rgba(108,99,255,0.3)]"
+              >
+                <span className="flex items-center gap-2">
+                  Continue
+                  <ChevronRight className="h-4 w-4" />
+                </span>
               </Button>
             </div>
           )}
 
-          {/* STEP 2: Details */}
+          {/* ── STEP 2: Details ── */}
           {step === 2 && (
-            <div className="space-y-3">
-              <div>
-                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
-                  Username <span className="text-slate-400 text-xs">(optional — stays anonymous)</span>
-                </label>
-                <Input value={displayName} onChange={e => setDisplayName(e.target.value)}
-                  placeholder="e.g. calm_butterfly"
-                  maxLength={30}
-                  className="h-10 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
+            <div>
+              <div className="mb-6">
+                <h1 className="text-[1.6rem] font-semibold text-[#0F172A] tracking-tight leading-tight">
+                  Your details
+                </h1>
+                <p className="mt-1.5 text-sm text-[#64748B]">
+                  Your username is anonymous — no real name needed.
+                </p>
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
-                  Email <span className="text-slate-400 text-xs">(optional — for booking confirmations)</span>
-                </label>
-                <Input type="email" value={email} onChange={e => setEmail(e.target.value)}
-                  placeholder="your@email.com"
-                  className="h-10 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-[#0F172A] mb-1.5">
+                    Username <span className="text-[#94A3B8] font-normal">(required)</span>
+                  </label>
+                  <Input
+                    value={displayName}
+                    onChange={e => setDisplayName(e.target.value)}
+                    placeholder="e.g. calm_mind_2026"
+                    autoComplete="username"
+                    className="h-11 rounded-lg border-[#E2E8F0] bg-white text-sm focus-visible:ring-1 focus-visible:ring-[#6c63ff] focus-visible:border-[#6c63ff] transition-colors"
+                  />
+                  <p className="mt-1 text-[11px] text-[#94A3B8]">This is your anonymous display name. No real name needed.</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-[#0F172A] mb-1.5">
+                    Email <span className="text-[#94A3B8] font-normal">(optional — for password recovery)</span>
+                  </label>
+                  <Input
+                    type="email"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    className="h-11 rounded-lg border-[#E2E8F0] bg-white text-sm focus-visible:ring-1 focus-visible:ring-[#6c63ff] focus-visible:border-[#6c63ff] transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-[#0F172A] mb-1.5">
+                    Phone <span className="text-[#94A3B8] font-normal">(optional — for OTP login)</span>
+                  </label>
+                  <Input
+                    type="tel"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                    autoComplete="tel"
+                    className="h-11 rounded-lg border-[#E2E8F0] bg-white text-sm focus-visible:ring-1 focus-visible:ring-[#6c63ff] focus-visible:border-[#6c63ff] transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-[#0F172A] mb-1.5">Age group</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {["under-18", "18-24", "25-34", "35-44", "45-54", "55+"].map(ag => (
+                      <button
+                        key={ag}
+                        onClick={() => setAgeGroup(ag)}
+                        className={`py-2 rounded-lg text-xs font-medium border transition-all ${
+                          ageGroup === ag
+                            ? "border-[#6c63ff] bg-[#6c63ff]/5 text-[#6c63ff]"
+                            : "border-[#E2E8F0] bg-white text-[#64748B] hover:border-[#CBD5E1]"
+                        }`}
+                      >
+                        {ag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>
-                  Mobile Number <span className="text-slate-400 text-xs">(optional — for OTP login)</span>
-                </label>
-                <Input type="tel" value={phone} onChange={e => setPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className="h-10 rounded-xl border-slate-200 bg-white text-sm focus:border-primary" />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Age group</label>
-                <select value={ageGroup} onChange={e => setAgeGroup(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary">
-                  <option value="under18">Under 18</option>
-                  <option value="18-24">18–24</option>
-                  <option value="25-34">25–34</option>
-                  <option value="35-44">35–44</option>
-                  <option value="45+">45+</option>
-                </select>
-              </div>
-              <div className="flex gap-3 pt-1">
-                <Button variant="outline" onClick={() => goTo(1)} className="h-10 flex-1 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>Back</Button>
-                <Button onClick={() => goTo(3)} className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2" style={{ fontWeight: 700 }}>
-                  Continue <ArrowRight className="h-3 w-3" />
+
+              <div className="flex gap-3 mt-6">
+                <Button
+                  onClick={() => goTo(1)}
+                  variant="outline"
+                  className="flex-1 h-11 rounded-lg text-sm font-medium border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] transition-colors"
+                >
+                  Back
+                </Button>
+                <Button
+                  onClick={() => goTo(3)}
+                  className="flex-1 h-11 rounded-lg text-sm font-semibold bg-[#6c63ff] hover:bg-[#5a4de8] text-white border-0 transition-colors shadow-[0_1px_3px_rgba(108,99,255,0.3)]"
+                >
+                  <span className="flex items-center gap-2">
+                    Continue
+                    <ChevronRight className="h-4 w-4" />
+                  </span>
                 </Button>
               </div>
             </div>
           )}
 
-          {/* STEP 3: Password */}
+          {/* ── STEP 3: Password ── */}
           {step === 3 && (
-            <div className="space-y-3">
-              {/* Preview */}
-              <div className="flex items-center gap-3 rounded-xl border-2 border-primary/20 bg-primary/5 px-3 py-2">
-                <div className="h-10 w-10 shrink-0 rounded-xl overflow-hidden bg-slate-100">
-                  {customPhoto ? (
-                    <img src={customPhoto} alt="avatar" className="h-full w-full object-cover" />
-                  ) : (
-                    <img src={selectedAvatar.src} alt={selectedAvatar.label} className="h-full w-full" />
-                  )}
-                </div>
-                <div>
-                  <p className="text-xs text-slate-900" style={{ fontWeight: 700 }}>{displayName || "Anonymous"}</p>
-                  <p className="text-[10px] text-slate-500">{ageGroup} · {email || "No email"}</p>
-                </div>
+            <div>
+              <div className="mb-6">
+                <h1 className="text-[1.6rem] font-semibold text-[#0F172A] tracking-tight leading-tight">
+                  Set your password
+                </h1>
+                <p className="mt-1.5 text-sm text-[#64748B]">
+                  Choose a strong password to secure your account.
+                </p>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Password *</label>
-                <div className="relative">
-                  <Input type={showPass ? "text" : "password"} value={password}
-                    onChange={e => setPassword(e.target.value)} placeholder="Min 6 characters" required
-                    className="h-10 rounded-xl border-slate-200 bg-white pr-10 text-sm focus:border-primary" />
-                  <button type="button" onClick={() => setShowPass(s => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                    {showPass ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </button>
-                </div>
-                {password && (
-                  <div className="mt-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <div className="flex flex-1 gap-1">
-                        {[1,2,3,4].map(i => (
-                          <div key={i} className={`h-1 flex-1 rounded-full transition-all ${i <= strength.score ? strength.color : "bg-slate-200"}`} />
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-[#0F172A] mb-1.5">Password</label>
+                  <div className="relative">
+                    <Input
+                      type={showPass ? "text" : "password"}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                      autoComplete="new-password"
+                      className="h-11 rounded-lg border-[#E2E8F0] bg-white pr-10 text-sm focus-visible:ring-1 focus-visible:ring-[#6c63ff] focus-visible:border-[#6c63ff] transition-colors"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass(s => !s)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] transition-colors"
+                    >
+                      {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {/* Strength indicator */}
+                  {password && (
+                    <div className="mt-2">
+                      <div className="flex gap-1 mb-1">
+                        {[1, 2, 3, 4].map(i => (
+                          <div
+                            key={i}
+                            className={`h-1 flex-1 rounded-full transition-all ${
+                              i <= strength.score ? strength.color : "bg-[#E2E8F0]"
+                            }`}
+                          />
                         ))}
                       </div>
-                      <span className="text-[10px] text-slate-500" style={{ fontWeight: 600 }}>{strength.label}</span>
+                      <p className="text-[11px] text-[#64748B]">
+                        Password strength: <span className="font-medium">{strength.label}</span>
+                      </p>
                     </div>
-                    <div className="flex gap-3">
-                      {[
-                        { label: "6+ chars", test: password.length >= 6 },
-                        { label: "Uppercase", test: /[A-Z]/.test(password) },
-                        { label: "Number", test: /[0-9]/.test(password) },
-                      ].map(r => (
-                        <div key={r.label} className="flex items-center gap-1">
-                          {r.test ? <CheckCircle2 className="h-2.5 w-2.5 text-emerald-500" /> : <XCircle className="h-2.5 w-2.5 text-slate-300" />}
-                          <span className={`text-[9px] ${r.test ? "text-emerald-600" : "text-slate-400"}`}>{r.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-slate-700" style={{ fontWeight: 600 }}>Confirm Password *</label>
-                <div className="relative">
-                  <Input type={showConfirm ? "text" : "password"} value={confirmPassword}
-                    onChange={e => setConfirmPassword(e.target.value)} placeholder="Repeat password" required
-                    className={`h-10 rounded-xl border-slate-200 bg-white pr-10 text-sm focus:border-primary ${
-                      confirmPassword && confirmPassword !== password ? "border-red-300" : ""
-                    }`} />
-                  <button type="button" onClick={() => setShowConfirm(s => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
-                    {showConfirm ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </button>
+                  )}
                 </div>
-                {confirmPassword && confirmPassword !== password && (
-                  <p className="mt-1 text-[10px] text-red-500">Passwords do not match</p>
-                )}
+
+                <div>
+                  <label className="block text-sm font-medium text-[#0F172A] mb-1.5">Confirm password</label>
+                  <div className="relative">
+                    <Input
+                      type={showConfirm ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={e => setConfirmPassword(e.target.value)}
+                      placeholder="Repeat your password"
+                      autoComplete="new-password"
+                      className="h-11 rounded-lg border-[#E2E8F0] bg-white pr-10 text-sm focus-visible:ring-1 focus-visible:ring-[#6c63ff] focus-visible:border-[#6c63ff] transition-colors"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm(s => !s)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#475569] transition-colors"
+                    >
+                      {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {confirmPassword && password !== confirmPassword && (
+                    <p className="mt-1 text-[11px] text-red-500">Passwords do not match</p>
+                  )}
+                  {confirmPassword && password === confirmPassword && (
+                    <p className="mt-1 text-[11px] text-emerald-600 flex items-center gap-1">
+                      <Check className="h-3 w-3" /> Passwords match
+                    </p>
+                  )}
+                </div>
               </div>
 
-              {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-600">{error}</p>}
+              {error && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-600">{error}</div>}
 
-              <div className="flex gap-3 pt-1">
-                <Button variant="outline" onClick={() => goTo(2)} className="h-10 flex-1 rounded-xl text-xs border-slate-200" style={{ fontWeight: 600 }}>Back</Button>
-                <Button onClick={handleSubmit} disabled={loading || password.length < 6 || password !== confirmPassword}
-                  className="h-10 flex-1 rounded-xl text-xs gradient-brand border-0 shadow-brand hover:opacity-90 gap-2 disabled:opacity-40" style={{ fontWeight: 700 }}>
-                  {loading ? "Creating..." : "Create Account"}
+              <div className="flex gap-3 mt-6">
+                <Button
+                  onClick={() => goTo(2)}
+                  variant="outline"
+                  className="flex-1 h-11 rounded-lg text-sm font-medium border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] transition-colors"
+                >
+                  Back
+                </Button>
+                <Button
+                  onClick={handleSubmit}
+                  disabled={loading || !password || password !== confirmPassword}
+                  className="flex-1 h-11 rounded-lg text-sm font-semibold bg-[#6c63ff] hover:bg-[#5a4de8] text-white border-0 transition-colors shadow-[0_1px_3px_rgba(108,99,255,0.3)] disabled:opacity-60"
+                >
+                  {loading ? (
+                    <span className="flex items-center gap-2">
+                      <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                      Creating account...
+                    </span>
+                  ) : "Create Account"}
                 </Button>
               </div>
 
-              <p className="text-center text-[9px] text-slate-400">
-                By creating an account, you agree to our Privacy Policy. Protected under DPDP Act 2023.
+              <p className="mt-5 text-xs text-[#94A3B8] text-center leading-relaxed">
+                By creating an account, you agree to our{" "}
+                <Link href="/privacy-policy" className="underline underline-offset-2 hover:text-[#475569] transition-colors">Privacy Policy</Link>
+                {" "}and{" "}
+                <Link href="/terms" className="underline underline-offset-2 hover:text-[#475569] transition-colors">Terms of Service</Link>
               </p>
-              <div className="flex items-center gap-2 text-[9px] text-slate-400 justify-center">
-                <span>🔒 AES-256 Encrypted</span>
-                <span>·</span>
-                <span>👤 Anonymous by default</span>
-                <span>·</span>
-                <span>🛡️ DPDP Act 2023</span>
-              </div>
             </div>
           )}
         </div>
