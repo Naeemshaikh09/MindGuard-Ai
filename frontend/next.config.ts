@@ -85,7 +85,21 @@ const nextConfig: NextConfig = {
     return config;
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      {
+        source: "/(.*)",
+        headers: securityHeaders,
+      },
+      {
+        // Prevent the service worker file from being cached by the browser.
+        // The browser must always fetch the latest sw.js to detect updates.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Pragma", value: "no-cache" },
+        ],
+      },
+    ];
   },
   async redirects() {
     return [
