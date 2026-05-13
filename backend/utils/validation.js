@@ -56,7 +56,9 @@ const authSchemas = {
   }),
 
   refreshToken: Joi.object({
-    refreshToken: Joi.string().required(),
+    // refreshToken in body is optional — the backend also accepts the mg_refresh HttpOnly cookie.
+    // When the frontend interceptor has no stored refresh token, it sends undefined.
+    refreshToken: Joi.string().optional().allow('', null),
   }),
 };
 

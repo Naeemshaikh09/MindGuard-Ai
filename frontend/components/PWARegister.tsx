@@ -21,6 +21,11 @@ export default function PWARegister() {
           for (const reg of registrations) {
             await reg.unregister();
           }
+          // Also clear all caches to remove stale assets
+          const cacheKeys = await caches.keys();
+          for (const key of cacheKeys) {
+            await caches.delete(key);
+          }
           return;
         }
 
