@@ -139,10 +139,11 @@ const get2FAStatus = async (req, res) => {
 // Use on sensitive admin routes — checks if 2FA token is present in header
 const require2FA = async (req, res, next) => {
   try {
-    // Skip 2FA in development for developer/admin roles
-    if (process.env.NODE_ENV === 'development') {
+    // Skip 2FA in development and test environments for developer/admin roles
+    // This allows local testing without setting up an authenticator app
+    if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
       const role = req.user?.role;
-      if (role === 'developer' || role === 'admin') return next();
+      if (role === 'developer' || role === 'admin' || role === 'super_admin') return next();
     }
 
     const user = await User.findById(req.user._id).select('twoFactorEnabled twoFactorSecret role');
