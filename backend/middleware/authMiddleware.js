@@ -213,8 +213,9 @@ const requireVerifiedDoctor = async (req, res, next) => {
       });
     }
 
-    // Check 2FA requirement
-    if (!doctor.twoFactorEnabled) {
+    // Check 2FA requirement — enforced in production only
+    // In development/test, allow access without 2FA so demo accounts work
+    if (!doctor.twoFactorEnabled && process.env.NODE_ENV === 'production') {
       return res.status(403).json({
         success: false,
         message: '2FA is required for verified doctors. Please configure TOTP in your settings.',
