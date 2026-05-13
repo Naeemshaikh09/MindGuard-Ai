@@ -1,5 +1,6 @@
 // MindGuard AI Service Worker — Offline Support + Push Notifications
-const CACHE_NAME = 'mindguard-v2';
+// v3 — skip _next/ assets to prevent MIME type errors in dev
+const CACHE_NAME = 'mindguard-v3';
 const OFFLINE_URL = '/offline';
 
 const STATIC_ASSETS = ['/', '/offline', '/manifest.json'];
@@ -9,7 +10,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
-  self.skipWaiting();
+  self.skipWaiting(); // activate immediately, replacing old SW
 });
 
 // ─── ACTIVATE ─────────────────────────────────────────────────────────────────
@@ -27,14 +28,22 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
+  // Never intercept these — let them go directly to the network:
   if (request.method !== 'GET') return;
   if (url.pathname.startsWith('/api/')) return;
+  // Next.js internal assets — MUST NOT be cached or intercepted.
+  // Intercepting _next/static/ causes MIME type errors because the SW
+  // may return a stale/empty response without the correct Content-Type.
+  if (url.pathname.startsWith('/_next/')) return;
+  // webpack HMR websocket
+  if (url.pathname.startsWith('/__nextjs')) return;
 
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request)
         .then((response) => {
+          // Only cache successful navigation responses (HTML pages)
           if (response.ok && request.mode === 'navigate') {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
@@ -42,11 +51,13 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => {
+          // Offline fallback — only for page navigations
           if (request.mode === 'navigate') {
             return caches.match(OFFLINE_URL).then(offline => offline || caches.match('/'));
           }
-          // Return a basic response for non-navigation requests that fail
-          return new Response('', { status: 200, statusText: 'OK' });
+          // For non-navigation requests that fail offline, let the browser handle it
+          // DO NOT return an empty Response — that causes MIME type errors
+          return fetch(request);
         });
     })
   );
@@ -85,14 +96,12 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // Focus existing window if open
       for (const client of clientList) {
         if (client.url.includes(self.location.origin) && 'focus' in client) {
           client.navigate(url);
           return client.focus();
         }
       }
-      // Open new window
       if (clients.openWindow) return clients.openWindow(url);
     })
   );
@@ -107,7 +116,6 @@ self.addEventListener('periodicsync', (event) => {
 
 async function showMoodReminder() {
   const clients_list = await clients.matchAll({ type: 'window' });
-  // Don't show if app is open
   if (clients_list.length > 0) return;
 
   return self.registration.showNotification('MindGuard AI 🧠', {
@@ -131,11 +139,8 @@ async function syncOfflineMoodLogs() {
     const logs = await getAllFromDB(db, 'offline-moods');
     for (const log of logs) {
       try {
-        // Skip logs with tokens older than 14 minutes (15-min JWT expiry)
-        // The service worker cannot refresh tokens — stale tokens will 401
         const tokenAge = Date.now() - (log.tokenIssuedAt || 0);
         if (tokenAge > 14 * 60 * 1000) {
-          // Delete stale log — user will need to re-log when online
           await deleteFromDB(db, 'offline-moods', log.id);
           continue;
         }
@@ -144,7 +149,6 @@ async function syncOfflineMoodLogs() {
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${log.token}` },
           body: JSON.stringify(log.data),
         });
-        // Only delete on success — keep for retry on network errors
         if (res.ok || res.status === 400) {
           await deleteFromDB(db, 'offline-moods', log.id);
         }
