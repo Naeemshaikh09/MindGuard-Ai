@@ -23,6 +23,7 @@ export default function JournalEditor({ onSaved }: { onSaved?: () => void }) {
   const [loading, setLoading] = useState(false);
 
   const editor = useEditor({
+    immediatelyRender: false, // required for Next.js SSR — prevents hydration mismatch
     extensions: [
       StarterKit,
       Placeholder.configure({
