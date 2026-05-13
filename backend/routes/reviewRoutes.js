@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
-const { doctorAuth } = require('../middleware/doctorMiddleware');
+const { requireVerifiedDoctor } = require('../middleware/doctorMiddleware');
 const {
   createReview,
   updateReview,
@@ -25,6 +25,6 @@ router.get('/doctor/:doctorId', getDoctorReviews);
 router.get('/stats/:doctorId', getReviewStats);
 
 // Doctor routes
-router.post('/:reviewId/respond', doctorAuth, respondToReview);
+router.post('/:reviewId/respond', requireVerifiedDoctor, respondToReview);
 
 module.exports = router;

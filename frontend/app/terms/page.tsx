@@ -142,7 +142,7 @@ export default function TermsOfServicePage() {
 
                 <h3 className="text-lg text-slate-800 mb-3" style={{ fontWeight: 600 }}>Booking & Cancellation</h3>
                 <ul className="text-sm text-slate-600 space-y-2">
-                  <li><strong>Cancellation Policy:</strong> 24+ hours: full refund, 12-24 hours: 50% refund, <12 hours: no refund</li>
+                  <li><strong>Cancellation Policy:</strong> 24+ hours: full refund, 12-24 hours: 50% refund, under 12 hours: no refund</li>
                   <li><strong>No-Show Policy:</strong> Therapist no-shows receive full refund + ₹200 credit</li>
                   <li><strong>Rescheduling:</strong> Subject to therapist availability and cancellation policy</li>
                   <li><strong>Technical Issues:</strong> We'll provide full refund for platform-related session disruptions</li>

@@ -5,7 +5,7 @@
 
 const request = require('supertest');
 const mongoose = require('mongoose');
-const app = require('../server');
+require('dotenv').config();
 const User = require('../models/User');
 const Assessment = require('../models/Assessment');
 const MoodLog = require('../models/MoodLog');
@@ -13,6 +13,9 @@ const JournalEntry = require('../models/JournalEntry');
 const ChatSession = require('../models/ChatSession');
 const ChatMessage = require('../models/ChatMessage');
 const CareRecommendation = require('../models/CareRecommendation');
+const Subscription = require('../models/Subscription');
+
+const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:5000';
 
 describe('Phase 3: User Portal Tests', () => {
   let authToken;
@@ -23,23 +26,34 @@ describe('Phase 3: User Portal Tests', () => {
   let plusUserId;
 
   beforeAll(async () => {
+    // Database connection setup
+    const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
+    if (!MONGO_URI) {
+      throw new Error('MongoDB URI not found. Make sure MONGODB_URI is set in backend/.env');
+    }
+    if (mongoose.connection.readyState === 0) {
+      await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 15000 });
+    }
+
     // Create test users
     const testUser = await User.create({
-      displayName: 'Test User',
-      email: 'test@mindguard.test',
+      displayName: 'testuser123',
+      email: 'test@example.com',
       password: 'Test123!@#',
-      role: 'user',
-      subscriptionPlan: 'free',
+      role: 'patient',
+      subscriptionPlan: 'care',
+      subscriptionStatus: 'active',
       isVerified: true,
     });
     userId = testUser._id;
 
     const freeUser = await User.create({
-      displayName: 'Free User',
-      email: 'free@mindguard.test',
+      displayName: 'freeuser123',
+      email: 'free@example.com',
       password: 'Test123!@#',
-      role: 'user',
+      role: 'patient',
       subscriptionPlan: 'free',
+      subscriptionStatus: 'active',
       dailyMessageCount: 0,
       dailyMessageLimit: 20,
       monthlyJournalCount: 0,
@@ -49,43 +63,80 @@ describe('Phase 3: User Portal Tests', () => {
     freeUserId = freeUser._id;
 
     const plusUser = await User.create({
-      displayName: 'Plus User',
-      email: 'plus@mindguard.test',
+      displayName: 'plususer123',
+      email: 'plus@example.com',
       password: 'Test123!@#',
-      role: 'user',
+      role: 'patient',
       subscriptionPlan: 'plus',
       subscriptionStatus: 'active',
       isVerified: true,
     });
     plusUserId = plusUser._id;
 
+    // Create subscription records
+    await Subscription.create({
+      userId: testUser._id,
+      plan: 'care',
+      status: 'active',
+      startDate: new Date(),
+      endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+    });
+
+    await Subscription.create({
+      userId: freeUser._id,
+      plan: 'free',
+      status: 'active',
+      startDate: new Date(),
+    });
+
+    await Subscription.create({
+      userId: plusUser._id,
+      plan: 'plus',
+      status: 'active',
+      startDate: new Date(),
+      endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+    });
+
     // Login to get tokens
-    const loginRes = await request(app)
+    const loginRes = await request(BASE_URL)
       .post('/api/auth/login')
-      .send({ email: 'test@mindguard.test', password: 'Test123!@#' });
-    authToken = loginRes.body.data.accessToken;
+      .send({ email: 'test@example.com', password: 'Test123!@#' });
+    
+    console.log('Login response status:', loginRes.status);
+    console.log('Login response body:', JSON.stringify(loginRes.body, null, 2));
+    
+    if (!loginRes.body.success) {
+      throw new Error(`Login failed: ${loginRes.body.message}`);
+    }
+    
+    authToken = loginRes.body.data.token;
 
-    const freeLoginRes = await request(app)
+    const freeLoginRes = await request(BASE_URL)
       .post('/api/auth/login')
-      .send({ email: 'free@mindguard.test', password: 'Test123!@#' });
-    freeUserToken = freeLoginRes.body.data.accessToken;
+      .send({ email: 'free@example.com', password: 'Test123!@#' });
+    freeUserToken = freeLoginRes.body.data.token;
 
-    const plusLoginRes = await request(app)
+    const plusLoginRes = await request(BASE_URL)
       .post('/api/auth/login')
-      .send({ email: 'plus@mindguard.test', password: 'Test123!@#' });
-    plusUserToken = plusLoginRes.body.data.accessToken;
-  });
+      .send({ email: 'plus@example.com', password: 'Test123!@#' });
+    plusUserToken = plusLoginRes.body.data.token;
+  }, 30000);
 
   afterAll(async () => {
     // Cleanup
-    await User.deleteMany({ email: { $regex: /@mindguard\.test$/ } });
+    await User.deleteMany({ email: { $regex: /@example\.com$/ } });
     await Assessment.deleteMany({ userId: { $in: [userId, freeUserId, plusUserId] } });
     await MoodLog.deleteMany({ userId: { $in: [userId, freeUserId, plusUserId] } });
     await JournalEntry.deleteMany({ userId: { $in: [userId, freeUserId, plusUserId] } });
     await ChatSession.deleteMany({ userId: { $in: [userId, freeUserId, plusUserId] } });
     await ChatMessage.deleteMany({ userId: { $in: [userId, freeUserId, plusUserId] } });
     await CareRecommendation.deleteMany({ userId: { $in: [userId, freeUserId, plusUserId] } });
-    await mongoose.connection.close();
+    await Subscription.deleteMany({ userId: { $in: [userId, freeUserId, plusUserId] } });
+    
+    // Close database connection
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
+    }
   });
 
   describe('Assessment Progress Tracking', () => {
@@ -124,9 +175,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/assessment/progress - should return progress data with trends', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/assessment/progress?months=6')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -140,9 +191,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/assessment/progress - should calculate improving trend correctly', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/assessment/progress?months=6')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       // Scores are decreasing (improving)
@@ -153,9 +204,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/assessment/report/pdf - should generate PDF report', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/assessment/report/pdf')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.headers['content-type']).toBe('application/pdf');
@@ -165,26 +216,38 @@ describe('Phase 3: User Portal Tests', () => {
 
     test('GET /api/assessment/report/pdf - should return 404 if no assessments', async () => {
       const newUser = await User.create({
-        displayName: 'No Assessment User',
-        email: 'noassess@mindguard.test',
+        displayName: 'noassessuser123',
+        email: 'noassess@example.com',
         password: 'Test123!@#',
-        role: 'user',
+        role: 'patient',
+        subscriptionPlan: 'care',
+        subscriptionStatus: 'active',
         isVerified: true,
       });
 
-      const loginRes = await request(app)
-        .post('/api/auth/login')
-        .send({ email: 'noassess@mindguard.test', password: 'Test123!@#' });
+      // Create subscription record for the new user
+      await Subscription.create({
+        userId: newUser._id,
+        plan: 'care',
+        status: 'active',
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      });
 
-      const res = await request(app)
+      const loginRes = await request(BASE_URL)
+        .post('/api/auth/login')
+        .send({ email: 'noassess@example.com', password: 'Test123!@#' });
+
+      const res = await request(BASE_URL)
         .get('/api/assessment/report/pdf')
-        .set('Cookie', `accessToken=${loginRes.body.data.accessToken}`)
+        .set('Authorization', `Bearer ${loginRes.body.data.token}`)
         .expect(404);
 
       expect(res.body.success).toBe(false);
       expect(res.body.message).toMatch(/No assessment results found/);
 
       await User.deleteOne({ _id: newUser._id });
+      await Subscription.deleteOne({ userId: newUser._id });
     });
   });
 
@@ -208,9 +271,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('POST /api/care-path/progress - should track milestone', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .post('/api/care-path/progress')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .send({
           action: 'Booked first therapy session',
           notes: 'Feeling hopeful about starting therapy',
@@ -224,15 +287,15 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('POST /api/care-path/progress - should handle multiple milestones', async () => {
-      await request(app)
+      await request(BASE_URL)
         .post('/api/care-path/progress')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .send({ action: 'Attended first session', notes: 'Went well' })
         .expect(200);
 
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .post('/api/care-path/progress')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .send({ action: 'Completed 3 sessions', notes: 'Making progress' })
         .expect(200);
 
@@ -254,9 +317,9 @@ describe('Phase 3: User Portal Tests', () => {
         createdAt: new Date(Date.now() + 1000),
       });
 
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/care-path/insights')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -266,9 +329,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/care-path/insights - should detect improvement', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/care-path/insights')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       const improvementInsight = res.body.data.insights.find(i => i.type === 'improvement');
@@ -325,19 +388,20 @@ describe('Phase 3: User Portal Tests', () => {
       for (let i = 0; i < dates.length; i++) {
         await MoodLog.create({
           userId,
+          mood: 'neutral', // Required field
           moodScore: 5 + Math.sin(i / 2) * 2, // Oscillating pattern
           sleepHours: 7 + Math.random(),
-          activities: ['work', 'exercise'],
-          notes: 'Test mood log',
+          activities: ['working', 'exercise'], // Use valid enum values
+          note: 'Test mood log', // Use 'note' not 'notes'
           createdAt: dates[i],
         });
       }
     });
 
     test('GET /api/mood/insights - should return mood insights', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/mood/insights')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -347,9 +411,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/mood/predictions - should return mood predictions', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/mood/predictions')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -359,9 +423,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/mood/weekly-report - should generate weekly report', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/mood/weekly-report')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -389,9 +453,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/journal/export - should export as JSON', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/journal/export?format=json')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -400,9 +464,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/journal/export/pdf - should export as PDF', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/journal/export/pdf')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.headers['content-type']).toBe('application/pdf');
@@ -414,9 +478,9 @@ describe('Phase 3: User Portal Tests', () => {
       startDate.setDate(startDate.getDate() - 14);
       const endDate = new Date();
 
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get(`/api/journal/export?format=json&startDate=${startDate.toISOString()}&endDate=${endDate.toISOString()}`)
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -424,9 +488,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/journal/usage-stats - should return usage statistics', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/journal/usage-stats')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -441,17 +505,19 @@ describe('Phase 3: User Portal Tests', () => {
 
     beforeAll(async () => {
       // Create test chat session with messages
+      const sessionIdString = `test-session-${Date.now()}`;
       const session = await ChatSession.create({
         userId,
-        title: 'Test Session',
-        startedAt: new Date(),
+        sessionId: sessionIdString, // Required field
+        summary: 'Test Session',
+        lastMessageAt: new Date(),
       });
-      sessionId = session._id;
+      sessionId = sessionIdString; // Use the sessionId string, not the MongoDB _id
 
       // Create test messages
       for (let i = 0; i < 10; i++) {
         await ChatMessage.create({
-          sessionId,
+          sessionId: session._id, // Messages reference the MongoDB _id
           userId,
           role: i % 2 === 0 ? 'user' : 'assistant',
           content: `Test message ${i + 1}`,
@@ -461,9 +527,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('GET /api/chat/session/:id/summary - should generate session summary', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get(`/api/chat/session/${sessionId}/summary`)
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -475,16 +541,16 @@ describe('Phase 3: User Portal Tests', () => {
 
     test('GET /api/chat/session/:id/summary - should cache summary', async () => {
       // First call
-      const res1 = await request(app)
+      const res1 = await request(BASE_URL)
         .get(`/api/chat/session/${sessionId}/summary`)
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       // Second call should be faster (cached)
       const start = Date.now();
-      const res2 = await request(app)
+      const res2 = await request(BASE_URL)
         .get(`/api/chat/session/${sessionId}/summary`)
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       const duration = Date.now() - start;
 
@@ -495,9 +561,9 @@ describe('Phase 3: User Portal Tests', () => {
 
   describe('Dashboard Analytics', () => {
     test('GET /api/analytics/dashboard - should return enhanced dashboard data', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/analytics/dashboard')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -508,9 +574,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('Dashboard should include usage limits for free users', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/analytics/dashboard')
-        .set('Cookie', `accessToken=${freeUserToken}`)
+        .set('Authorization', `Bearer ${freeUserToken}`)
         .expect(200);
 
       expect(res.body.data.usageLimits).toBeDefined();
@@ -519,9 +585,9 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('Dashboard should not show limits for Plus users', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/analytics/dashboard')
-        .set('Cookie', `accessToken=${plusUserToken}`)
+        .set('Authorization', `Bearer ${plusUserToken}`)
         .expect(200);
 
       expect(res.body.data.subscription.plan).toBe('plus');
@@ -541,9 +607,9 @@ describe('Phase 3: User Portal Tests', () => {
 
       for (const endpoint of endpoints) {
         const start = Date.now();
-        await request(app)
+        await request(BASE_URL)
           .get(endpoint)
-          .set('Cookie', `accessToken=${authToken}`);
+          .set('Authorization', `Bearer ${authToken}`);
         const duration = Date.now() - start;
 
         expect(duration).toBeLessThan(200);
@@ -552,9 +618,9 @@ describe('Phase 3: User Portal Tests', () => {
 
     test('PDF generation should complete within 2 seconds', async () => {
       const start = Date.now();
-      await request(app)
+      await request(BASE_URL)
         .get('/api/assessment/report/pdf')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       const duration = Date.now() - start;
 
@@ -564,7 +630,7 @@ describe('Phase 3: User Portal Tests', () => {
 
   describe('Error Handling', () => {
     test('Should handle missing authentication', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/assessment/progress')
         .expect(401);
 
@@ -572,21 +638,24 @@ describe('Phase 3: User Portal Tests', () => {
     });
 
     test('Should handle invalid session ID', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/chat/session/invalid-id/summary')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
     });
 
     test('Should handle invalid date ranges', async () => {
-      const res = await request(app)
+      const res = await request(BASE_URL)
         .get('/api/journal/export?startDate=invalid&endDate=invalid')
-        .set('Cookie', `accessToken=${authToken}`)
+        .set('Authorization', `Bearer ${authToken}`)
         .expect(400);
 
       expect(res.body.success).toBe(false);
     });
   });
 });
+
+
+

@@ -15,6 +15,10 @@ import {
   Zap,
 } from 'lucide-react';
 
+// Use the configured API URL — avoids relative-URL issues when frontend and backend
+// are on different domains in production (e.g., Vercel + Railway).
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+
 interface WorkerStatus {
   worker: {
     alive: boolean;
@@ -60,7 +64,7 @@ export default function WorkerDashboard() {
   const fetchWorkerStatus = async () => {
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch('/api/admin/worker/status', {
+      const res = await fetch(`${API_BASE}/admin/worker/status`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -82,7 +86,7 @@ export default function WorkerDashboard() {
   const fetchQueueStats = async () => {
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch('/api/admin/worker/queues', {
+      const res = await fetch(`${API_BASE}/admin/worker/queues`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -99,7 +103,7 @@ export default function WorkerDashboard() {
   const fetchJobs = async () => {
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`/api/admin/worker/jobs/${selectedQueue}?status=${jobStatus}&limit=50`, {
+      const res = await fetch(`${API_BASE}/admin/worker/jobs/${selectedQueue}?status=${jobStatus}&limit=50`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -116,7 +120,7 @@ export default function WorkerDashboard() {
   const retryJob = async (jobId: string) => {
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`/api/admin/worker/jobs/${selectedQueue}/${jobId}/retry`, {
+      const res = await fetch(`${API_BASE}/admin/worker/jobs/${selectedQueue}/${jobId}/retry`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -136,7 +140,7 @@ export default function WorkerDashboard() {
 
     try {
       const token = localStorage.getItem('token');
-      const res = await fetch(`/api/admin/worker/jobs/${selectedQueue}/${jobId}`, {
+      const res = await fetch(`${API_BASE}/admin/worker/jobs/${selectedQueue}/${jobId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });

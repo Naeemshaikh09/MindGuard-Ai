@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
-const { ipKeyGenerator } = require('express-rate-limit');
 const { validateBody, chatSchemas } = require('../utils/validation');
 const chatController = require('../controllers/chatController');
 const { protect } = require('../middleware/authMiddleware');
@@ -11,11 +10,7 @@ const { checkUsageLimit, requireFeature } = require('../middleware/subscriptionG
 const chatRateLimit = rateLimit({
   windowMs: 60 * 1000,
   max: 60,
-  keyGenerator: (req) => {
-    // Prefer user ID if authenticated, fall back to IP (with IPv6 support)
-    if (req.user?._id) return req.user._id.toString();
-    return ipKeyGenerator(req);
-  },
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many messages. Please slow down.' },
   standardHeaders: true,
   legacyHeaders: false,

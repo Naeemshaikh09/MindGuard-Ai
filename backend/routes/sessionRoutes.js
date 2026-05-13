@@ -1,18 +1,17 @@
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
-const { ipKeyGenerator } = require('express-rate-limit');
 const { protect, requireVerifiedDoctor } = require('../middleware/authMiddleware');
 const { require2FAForDoctor } = require('../middleware/require2FAForDoctor');
 const { validateBody } = require('../utils/validation');
 const { sessionSchemas } = require('../utils/validation');
 const { completeSession, generateSummary, getSummary, saveDoctorNotes, getSessionHistory, downloadSessionReport, createDailyRoom } = require('../controllers/sessionController');
 
-// Daily.co room creation is an external API call — limit to 10 per user per hour
+// Daily.co room creation is an external API call — limit to 10 per IP per hour
 const roomCreateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 10,
-  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many room creation requests. Please try again later.' },
   standardHeaders: true, legacyHeaders: false,
 });

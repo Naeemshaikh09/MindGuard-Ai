@@ -230,6 +230,18 @@ const getDashboardStats = async (req, res) => {
             }
           }
         },
+        usageLimits: {
+          dailyMessages: {
+            used: dailyMessageCount,
+            limit: subscription.plan === 'free' ? 20 : -1,
+            percentage: subscription.plan === 'free' ? Math.round((dailyMessageCount / 20) * 100) : 0
+          },
+          monthlyJournal: {
+            used: monthlyJournalCount,
+            limit: subscription.plan === 'free' ? 5 : -1,
+            percentage: subscription.plan === 'free' ? Math.round((monthlyJournalCount / 5) * 100) : 0
+          }
+        },
         nextAction,
         todayMood: todayMoods[0] || null,
         hasLoggedToday: todayMoods.length > 0,

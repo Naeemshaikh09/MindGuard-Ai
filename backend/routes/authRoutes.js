@@ -2,18 +2,20 @@ const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const rateLimit = require('express-rate-limit');
 const { makeStore } = require('../utils/rateLimitStore');
 const { validateBody, authSchemas } = require('../utils/validation');
 
 // ─── Rate limiters (Redis-backed in production, in-memory fallback in dev) ───
+// All limiters skip in test environment to allow test suites to run freely.
+const skipInTest = () => process.env.NODE_ENV === 'test';
 
 // Registration: 5 per IP per hour
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
   store: makeStore('register'),
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: skipInTest,
   message: { success: false, message: 'Too many accounts created from this IP. Try again in an hour.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -23,7 +25,7 @@ const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
   store: makeStore('login'),
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: skipInTest,
   message: { success: false, message: 'Too many login attempts. Please wait 15 minutes.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -33,7 +35,7 @@ const otpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 3,
   store: makeStore('otp'),
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: skipInTest,
   message: { success: false, message: 'Too many OTP requests. Please wait 10 minutes.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -43,7 +45,7 @@ const resetLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
   store: makeStore('reset'),
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: skipInTest,
   message: { success: false, message: 'Too many password reset attempts. Try again in an hour.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -53,7 +55,7 @@ const refreshLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
   store: makeStore('refresh'),
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: skipInTest,
   message: { success: false, message: 'Too many token refresh attempts. Please wait.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -107,7 +109,7 @@ router.get('/activity', protect, async (req, res) => {
 });
 
 // Contact / institution inquiry — public, rate limited
-router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 5, keyGenerator: (req) => ipKeyGenerator(req), standardHeaders: true, legacyHeaders: false }), async (req, res) => {
+router.post('/contact', rateLimit({ windowMs: 60 * 60 * 1000, max: 5, skip: () => process.env.NODE_ENV === 'test', standardHeaders: true, legacyHeaders: false }), async (req, res) => {
   try {
     const { name, org, email, size, message, type } = req.body;
     if (!name || !email) return res.status(400).json({ success: false, message: 'Name and email required' });

@@ -203,7 +203,7 @@ export default function ScheduleCalendar({ sessions, onDateSelect }: ScheduleCal
                           className={`h-1 w-1 rounded-full ${
                             STATUS_COLOR[session.status] || "bg-slate-400"
                           }`}
-                          title={`${session.time} - ${session.userId.displayName}`}
+                          title={`${session.time} - ${session.userId?.displayName ?? 'Patient'}`}
                         />
                       ))}
                       {dayData.sessions.length > 3 && (

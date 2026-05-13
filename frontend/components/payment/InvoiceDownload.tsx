@@ -32,10 +32,22 @@ export default function InvoiceDownload({
     setError(null);
 
     try {
-      // Request invoice PDF from backend
-      const response = await api.get(`/bookings/${bookingId}/invoice`, {
+      // Request invoice PDF from backend — /invoice/download returns a PDF blob
+      // (GET /invoice returns JSON invoice data; GET /invoice/download returns the PDF)
+      const response = await api.get(`/bookings/${bookingId}/invoice/download`, {
         responseType: "blob",
       });
+
+      // Handle async queue response (202 with JSON jobId)
+      if (response.status === 202) {
+        const text = await response.data.text();
+        const json = JSON.parse(text);
+        if (json?.data?.pollUrl) {
+          // Poll for the PDF
+          await pollForPDF(json.data.jobId, `MindGuard-Invoice-${invoiceId || bookingId}.pdf`);
+          return;
+        }
+      }
 
       // Create blob URL and trigger download
       const blob = new Blob([response.data], { type: "application/pdf" });
@@ -55,10 +67,36 @@ export default function InvoiceDownload({
     }
   };
 
+  // Poll the report-status endpoint until the PDF is ready
+  const pollForPDF = async (jobId: string, filename: string) => {
+    const maxAttempts = 20;
+    for (let i = 0; i < maxAttempts; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        const res = await api.get(`/bookings/report-status/${jobId}`, { responseType: "blob" });
+        if (res.status === 200) {
+          const blob = new Blob([res.data], { type: "application/pdf" });
+          const url = window.URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          window.URL.revokeObjectURL(url);
+          return;
+        }
+      } catch {
+        // still processing — keep polling
+      }
+    }
+    setError("Invoice generation timed out. Please try again.");
+  };
+
   const handlePrint = async () => {
     try {
-      // Open invoice in new window for printing
-      const response = await api.get(`/bookings/${bookingId}/invoice`, {
+      // Open invoice PDF in new window for printing
+      const response = await api.get(`/bookings/${bookingId}/invoice/download`, {
         responseType: "blob",
       });
 

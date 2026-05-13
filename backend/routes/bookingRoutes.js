@@ -2,19 +2,19 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { require2FAForDoctor } = require('../middleware/require2FAForDoctor');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const rateLimit = require('express-rate-limit');
 const { validateBody, bookingSchemas } = require('../utils/validation');
 const {
   createBooking, processPayment, getMyBookings, getBookingById,
   cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF,
-  getReportStatus, checkSlotAvailability, savePreSessionData,
+  getReportStatus, checkSlotAvailability, savePreSessionData, emailInvoice,
 } = require('../controllers/bookingController');
 
-// Booking creation: max 5 per user per hour
+// Booking creation: max 5 per IP per hour
 const bookingLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
-  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many booking attempts. Please try again later.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -27,6 +27,7 @@ router.get('/check-slot', protect, checkSlotAvailability);
 router.get('/report-status/:jobId', protect, require2FAForDoctor, getReportStatus);
 router.get('/:id/invoice/download', protect, require2FAForDoctor, downloadInvoicePDF);
 router.get('/:id/invoice', protect, require2FAForDoctor, getInvoice);
+router.post('/:id/email-invoice', protect, emailInvoice);
 router.get('/:id', protect, require2FAForDoctor, getBookingById);
 router.post('/:id/pre-session', protect, savePreSessionData);
 router.put('/:id/cancel', protect, require2FAForDoctor, validateBody(bookingSchemas.cancel), cancelBooking);

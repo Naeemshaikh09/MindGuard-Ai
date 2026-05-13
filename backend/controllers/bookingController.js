@@ -558,4 +558,73 @@ const savePreSessionData = async (req, res) => {
   }
 };
 
-module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF, getReportStatus, checkSlotAvailability, savePreSessionData };
+// ─── POST /api/bookings/:id/email-invoice ────────────────────────────────────
+const emailInvoice = async (req, res) => {
+  try {
+    if (!req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
+
+    const booking = await Booking.findOne({ _id: req.params.id, userId: req.user._id })
+      .populate('doctorId', 'name category degree')
+      .populate('userId', 'displayName email');
+
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    const userEmail = req.user.email;
+    if (!userEmail) {
+      return res.status(400).json({ success: false, message: 'No email address on file for your account' });
+    }
+
+    const { isEmailConfigured } = require('../utils/emailService');
+    if (!isEmailConfigured()) {
+      return res.status(503).json({ success: false, message: 'Email service is not configured. Please download the invoice instead.' });
+    }
+
+    // Generate PDF and email it
+    const { generateInvoicePDF } = require('../utils/pdfGenerator');
+    const invoice = {
+      invoiceId: booking.invoiceId,
+      date: booking.createdAt,
+      sessionDate: booking.date,
+      sessionTime: booking.time,
+      duration: booking.duration,
+      mode: booking.mode,
+      patient: booking.userId?.displayName || 'Anonymous',
+      doctor: booking.doctorId?.name || 'Doctor',
+      doctorCategory: booking.doctorId?.category || '',
+      amount: booking.amount,
+      tax: Math.round(booking.amount * 0.18),
+      total: Math.round(booking.amount * 1.18),
+      paymentStatus: booking.paymentStatus,
+      paymentMethod: booking.paymentMethod,
+    };
+
+    const pdfBuffer = await generateInvoicePDF(invoice);
+
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: process.env.ALERT_EMAIL, pass: process.env.ALERT_EMAIL_PASSWORD },
+    });
+
+    const safeName = String(req.user.displayName || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    await transporter.sendMail({
+      from: `"MindGuard Care" <${process.env.ALERT_EMAIL}>`,
+      to: userEmail,
+      subject: `Invoice ${booking.invoiceId} — MindGuard Care`,
+      html: `<p>Hi ${safeName},</p><p>Please find your invoice attached for your session on <strong>${booking.date} at ${booking.time}</strong>.</p><p>Invoice ID: <strong>${booking.invoiceId}</strong></p><p>Amount: ₹${Math.round(booking.amount * 1.18)}</p><p>Thank you for choosing MindGuard Care.</p>`,
+      attachments: [{
+        filename: `invoice-${booking.invoiceId}.pdf`,
+        content: pdfBuffer,
+        contentType: 'application/pdf',
+      }],
+    });
+
+    return res.json({ success: true, message: `Invoice sent to ${userEmail}` });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+module.exports = { createBooking, processPayment, getMyBookings, getBookingById, cancelBooking, rescheduleBooking, getInvoice, downloadInvoicePDF, getReportStatus, checkSlotAvailability, savePreSessionData, emailInvoice };

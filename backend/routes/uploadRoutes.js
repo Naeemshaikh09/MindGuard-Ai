@@ -6,7 +6,7 @@ const { validateBody } = require('../utils/validation');
 const { uploadSchemas } = require('../utils/validation');
 const Doctor = require('../models/Doctor');
 const logger = require('../utils/logger');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const rateLimit = require('express-rate-limit');
 
 // Multer error handler middleware
 const handleMulterError = (err, req, res, next) => {
@@ -43,11 +43,11 @@ const handleMulterError = (err, req, res, next) => {
   next();
 };
 
-// Upload rate limit: 10 files per hour — user ID preferred, IP fallback via ipKeyGenerator
+// Upload rate limit: 10 files per hour per IP
 const uploadLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 10,
-  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many upload attempts. Try again later.' },
   standardHeaders: true, legacyHeaders: false,
 });

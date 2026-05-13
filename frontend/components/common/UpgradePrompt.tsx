@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Zap, Shield, Heart, X, ExternalLink, Sparkles } from "lucide-react";
@@ -13,7 +14,7 @@ type UpgradePromptProps = {
   compact?: boolean;
 };
 
-const PLAN_CONFIG = {
+const PLAN_CONFIG: Record<string, { name: string; icon: React.ComponentType<{ className?: string }>; color: string; bg: string; border: string; price?: string }> = {
   free: {
     name: "Free",
     icon: Heart,

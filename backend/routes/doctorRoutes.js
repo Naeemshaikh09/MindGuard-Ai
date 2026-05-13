@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const rateLimit = require('express-rate-limit');
 const { validateBody, doctorSchemas } = require('../utils/validation');
 const {
   getDoctors, getDoctorById, getDoctorSlots,
@@ -17,19 +17,16 @@ const {
 const doctorRegisterLimiter = rateLimit({
   windowMs: 24 * 60 * 60 * 1000,
   max: 3,
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many registration attempts. Try again tomorrow.' },
   standardHeaders: true, legacyHeaders: false,
 });
 
-// Review: 3 per user per hour — user ID + doctor ID as key, IP fallback via ipKeyGenerator
+// Review: 3 per user per hour — IP-based rate limiting
 const reviewLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 3,
-  keyGenerator: (req) => {
-    const base = req.user?._id?.toString() || ipKeyGenerator(req);
-    return `${base}_${req.params.id || 'unknown'}`;
-  },
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many review attempts.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -38,7 +35,7 @@ const reviewLimiter = rateLimit({
 const doctorsListLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 300,
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many requests. Please slow down.' },
   standardHeaders: true, legacyHeaders: false,
 });
@@ -65,11 +62,11 @@ router.post('/register', doctorRegisterLimiter, validateBody(doctorSchemas.regis
 router.post('/:id/review', protect, reviewLimiter, addReview);
 
 // Doctor Availability Management (requires doctor authentication)
-const { doctorAuth } = require('../middleware/doctorMiddleware');
-router.put('/availability/schedule', doctorAuth, setWeeklySchedule);
-router.post('/availability/exception', doctorAuth, addException);
-router.delete('/availability/exception/:date', doctorAuth, removeException);
-router.get('/availability/settings', doctorAuth, getAvailabilitySettings);
-router.put('/availability/bulk-update', doctorAuth, bulkUpdateSlots);
+const { requireVerifiedDoctor } = require('../middleware/doctorMiddleware');
+router.put('/availability/schedule', requireVerifiedDoctor, setWeeklySchedule);
+router.post('/availability/exception', requireVerifiedDoctor, addException);
+router.delete('/availability/exception/:date', requireVerifiedDoctor, removeException);
+router.get('/availability/settings', requireVerifiedDoctor, getAvailabilitySettings);
+router.put('/availability/bulk-update', requireVerifiedDoctor, bulkUpdateSlots);
 
 module.exports = router;

@@ -302,6 +302,9 @@ const getUsageStats = async (req, res) => {
       success: true,
       data: {
         plan: sub.plan,
+        currentCount: monthlyUsed,
+        limit: monthlyLimit,
+        remaining: monthlyLimit === -1 ? -1 : Math.max(0, monthlyLimit - monthlyUsed),
         monthlyUsed,
         monthlyLimit,
         totalEntries,
@@ -356,7 +359,7 @@ const exportEntries = async (req, res) => {
     if (format === 'json') {
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Content-Disposition', `attachment; filename="mindguard-journal-export-${new Date().toISOString().split('T')[0]}.json"`);
-      return res.json(exportData);
+      return res.json({ success: true, data: exportData });
     }
 
     return res.status(400).json({ success: false, message: 'Unsupported export format' });
@@ -394,7 +397,7 @@ const exportEntriesPDF = async (req, res) => {
     
     // Set response headers
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="mindguard-journal-${new Date().toISOString().split('T')[0]}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="journal-export-${new Date().toISOString().split('T')[0]}.pdf"`);
     
     // Pipe PDF to response
     doc.pipe(res);

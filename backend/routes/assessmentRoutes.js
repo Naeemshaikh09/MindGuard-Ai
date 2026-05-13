@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const rateLimit = require('express-rate-limit');
 const { validateBody, assessmentSchemas } = require('../utils/validation');
 const {
   getQuestions, submitAssessment, getAssessmentHistory, getLatestAssessment,
@@ -13,7 +13,7 @@ const { checkUsageLimit, requireFeature } = require('../middleware/subscriptionG
 const assessmentLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 10,
-  keyGenerator: (req) => req.user?._id?.toString() || ipKeyGenerator(req),
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many assessment submissions. Please wait.' },
   standardHeaders: true, legacyHeaders: false,
 });

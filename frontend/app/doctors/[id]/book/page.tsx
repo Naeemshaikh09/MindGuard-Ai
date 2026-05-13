@@ -43,7 +43,15 @@ type BookingResult = {
   amount: number;
   sessionLink: string;
   invoiceId: string;
-  doctor: { name: string };
+  doctor: {
+    name: string;
+    category: string;
+    photo?: string;
+    videoIntroUrl?: string;
+    rating?: number;
+    reviewCount?: number;
+    languages?: string[];
+  };
 };
 
 // Enhanced 5-step flow per design spec

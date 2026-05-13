@@ -35,7 +35,7 @@ const REQUIRED_PRODUCTION = [
   'TWILIO_AUTH_TOKEN',
   'TWILIO_PHONE_NUMBER',
   'DAILY_API_KEY',
-  'NEXT_PUBLIC_DAILY_DOMAIN',
+  // NOTE: NEXT_PUBLIC_DAILY_DOMAIN is a frontend-only env var — not required by the backend
 ];
 
 /**

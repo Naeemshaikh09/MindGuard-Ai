@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const DoctorReview = require('../models/DoctorReview');
 const Doctor = require('../models/Doctor');
 const Booking = require('../models/Booking');
@@ -360,7 +361,7 @@ const getReviewStats = async (req, res) => {
     const { doctorId } = req.params;
 
     const stats = await DoctorReview.aggregate([
-      { $match: { doctorId: require('mongoose').Types.ObjectId(doctorId), isHidden: false } },
+      { $match: { doctorId: new mongoose.Types.ObjectId(doctorId), isHidden: false } },
       {
         $group: {
           _id: null,

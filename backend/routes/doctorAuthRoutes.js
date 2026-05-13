@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const rateLimit = require('express-rate-limit');
 const { validateBody, doctorSchemas } = require('../utils/validation');
 const { doctorLogin, doctorRegisterAuth, setupPassword } = require('../controllers/doctorAuthController');
 
@@ -8,7 +8,7 @@ const { doctorLogin, doctorRegisterAuth, setupPassword } = require('../controlle
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  keyGenerator: (req) => ipKeyGenerator(req),
+  skip: () => process.env.NODE_ENV === 'test',
   message: { success: false, message: 'Too many login attempts. Please wait 15 minutes.' },
   standardHeaders: true, legacyHeaders: false,
 });

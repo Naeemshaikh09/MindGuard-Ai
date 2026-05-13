@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Download, Calendar, Clock, Video, Phone, MessageSquare, ArrowRight, Share2, Copy, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import confetti from "canvas-confetti";
+
+// canvas-confetti is loaded dynamically to avoid SSR issues and missing package errors
+type ConfettiFn = (opts: Record<string, unknown>) => void;
+let confetti: ConfettiFn | null = null;
+if (typeof window !== 'undefined') {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  import('canvas-confetti' as any).then((m: any) => { confetti = m.default as ConfettiFn; }).catch(() => {});
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface PaymentSuccessProps {
@@ -48,14 +55,14 @@ export default function PaymentSuccess({
     const end = Date.now() + duration;
 
     const frame = () => {
-      confetti({
+      confetti?.({
         particleCount: 2,
         angle: 60,
         spread: 55,
         origin: { x: 0 },
         colors: ["#A855F7", "#F43F5E", "#14B8A6"],
       });
-      confetti({
+      confetti?.({
         particleCount: 2,
         angle: 120,
         spread: 55,

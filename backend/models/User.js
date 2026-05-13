@@ -119,6 +119,44 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    
+    // Subscription fields
+    subscriptionPlan: {
+      type: String,
+      enum: ['free', 'plus', 'care'],
+      default: 'free',
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: ['active', 'cancelled', 'expired', 'trial'],
+      default: 'active',
+    },
+    
+    // Usage limits for free plan
+    dailyMessageCount: {
+      type: Number,
+      default: 0,
+    },
+    dailyMessageLimit: {
+      type: Number,
+      default: 20,
+    },
+    lastMessageDate: {
+      type: Date,
+      default: Date.now,
+    },
+    monthlyJournalCount: {
+      type: Number,
+      default: 0,
+    },
+    monthlyJournalLimit: {
+      type: Number,
+      default: 5,
+    },
+    lastJournalReset: {
+      type: Date,
+      default: Date.now,
+    },
     // Email + Phone (optional — for notifications)
     email: { type: String, trim: true, lowercase: true },
     emailVerified: { type: Boolean, default: false },

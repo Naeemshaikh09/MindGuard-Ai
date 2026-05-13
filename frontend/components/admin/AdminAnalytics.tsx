@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  LineChart, Line, PieChart as RechartsPieChart, Cell
+  LineChart, Line, PieChart as RechartsPieChart, Pie, Cell
 } from "recharts";
 import api from "@/lib/api";
 
@@ -253,7 +253,8 @@ export default function AdminAnalytics({ className = "" }: AdminAnalyticsProps) 
                 cy="50%"
                 outerRadius={80}
                 dataKey="count"
-                label={({ level, percentage }) => `${level} (${percentage}%)`}
+                nameKey="level"
+                label={({ name }: { name?: string }) => name ?? ''}
               >
                 {data.riskDistribution.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />

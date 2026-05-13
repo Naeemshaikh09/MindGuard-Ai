@@ -192,22 +192,23 @@ const register = async (req, res) => {
 const login = async (req, res) => {
   try {
     const body = req.body || {};
-    let { displayName, password } = body;
+    // Support both 'email' and 'displayName' fields for login identifier
+    let { email, displayName: bodyDisplayName, password } = body;
+    // Use whichever identifier was provided
+    const identifier = (email || bodyDisplayName || '').trim().toLowerCase();
 
-    if (!displayName || !password) {
+    if (!identifier || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Display name and password are required',
+        message: 'Email and password are required',
       });
     }
-
-    displayName = displayName.trim().toLowerCase();
 
     // Support login by username OR email
     const user = await User.findOne({
       $or: [
-        { displayName },
-        { email: displayName },
+        { displayName: identifier },
+        { email: identifier },
       ],
     });
     if (!user) {
@@ -945,30 +946,7 @@ async function updateConsent(req, res) {
   }
 }
 
-module.exports = {
-  register,
-  login,
-  googleAuth,
-  refreshToken,
-  logout,
-  getMe,
-  updateProfile,
-  deleteAccount,
-  requestPasswordReset,
-  verifyOTPAndReset,
-  updateOnboarding,
-  requestEmailVerification,
-  verifyEmail,
-  sendPhoneOTP,
-  verifyPhoneOTP,
-  getPrivacySettings,
-  updatePrivacySettings,
-  getDataSummary,
-  getConsentSettings,
-  updateConsent,
-};
-
-// ─── POST /api/auth/logout ────────────────────────────────────────────────────
+// Continue with additional functions...
 // Increments tokenVersion — invalidates all existing JWTs across all devices
 async function logout(req, res) {
   try {
@@ -1278,4 +1256,8 @@ module.exports = {
   getSessions,
   revokeSession,
   revokeAllSessions,
+  // DPDP Compliance
+  getDataSummary,
+  getConsentSettings,
+  updateConsent,
 };

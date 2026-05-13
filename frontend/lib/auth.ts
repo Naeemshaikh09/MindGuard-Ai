@@ -21,6 +21,7 @@ export async function registerUser(payload: {
 export async function loginUser(payload: {
   displayName: string;
   password: string;
+  twoFactorCode?: string;
 }) {
   const response = await api.post("/auth/login", payload);
   const { token, refreshToken, user } = response.data.data;
