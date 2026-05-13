@@ -6,11 +6,23 @@ export default function PWARegister() {
   useEffect(() => {
     const registerSW = async () => {
       try {
-        // Skip in test environments
-        if (process.env.NEXT_PUBLIC_DISABLE_SW === "true") return;
         if (typeof window === "undefined") return;
         if (typeof navigator === "undefined") return;
         if (!("serviceWorker" in navigator)) return;
+
+        // Skip in test environments
+        if (process.env.NEXT_PUBLIC_DISABLE_SW === "true") return;
+
+        // In development, unregister any existing SW and skip registration.
+        // The SW caches production assets and causes MIME type errors with
+        // Next.js dev server's dynamically-versioned CSS/JS chunks.
+        if (process.env.NODE_ENV === "development") {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          for (const reg of registrations) {
+            await reg.unregister();
+          }
+          return;
+        }
 
         const registration = await navigator.serviceWorker.register("/sw.js");
         console.log("MindGuard SW registered");
