@@ -1,6 +1,6 @@
 // MindGuard AI Service Worker — Offline Support + Push Notifications
-// v3 — skip _next/ assets to prevent MIME type errors in dev
-const CACHE_NAME = 'mindguard-v3';
+// v4 — self-unregister old versions on activate
+const CACHE_NAME = 'mindguard-v4';
 const OFFLINE_URL = '/offline';
 
 const STATIC_ASSETS = ['/', '/offline', '/manifest.json'];
@@ -16,11 +16,15 @@ self.addEventListener('install', (event) => {
 // ─── ACTIVATE ─────────────────────────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    Promise.all([
+      // Delete all old caches
+      caches.keys().then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      ),
+      // Claim all clients immediately so the new SW takes effect without reload
+      self.clients.claim(),
+    ])
   );
-  self.clients.claim();
 });
 
 // ─── FETCH ────────────────────────────────────────────────────────────────────
