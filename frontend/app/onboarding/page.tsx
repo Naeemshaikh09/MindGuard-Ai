@@ -178,7 +178,7 @@ export default function OnboardingPage() {
             </div>
             <div>
               <span className="block text-[15px] font-semibold text-white leading-none">MindGuard AI</span>
-              <span className="block text-[11px] text-[#475569] mt-0.5">Mental Wellness Platform</span>
+              <span className="block text-[11px] text-[#94A3B8] mt-0.5">Mental Wellness Platform</span>
             </div>
           </Link>
         </div>
@@ -188,14 +188,14 @@ export default function OnboardingPage() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 mb-5">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span className="text-[11px] text-[#94A3B8] font-medium tracking-wide">Free forever — no credit card needed</span>
+              <span className="text-[11px] text-[#CBD5E1] font-medium tracking-wide">Free forever — no credit card needed</span>
             </div>
             <h2 className="text-[1.85rem] xl:text-[2rem] font-semibold text-white leading-[1.25] tracking-tight">
               Join 10,000+ Indians<br />
               on their wellness<br />
               <span className="text-[#a78bfa]">journey.</span>
             </h2>
-            <p className="mt-4 text-[13px] text-[#64748B] leading-relaxed max-w-[280px]">
+            <p className="mt-4 text-[13px] text-[#CBD5E1] leading-relaxed max-w-[280px]">
               Anonymous, secure, and available in Hindi, Marathi and English. Your privacy is our priority.
             </p>
           </div>
@@ -209,27 +209,27 @@ export default function OnboardingPage() {
               { icon: Check, text: "DPDP Act 2023 compliant and encrypted" },
             ].map(({ icon: Icon, text }) => (
               <div key={text} className="flex items-center gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/5 border border-white/[0.07]">
-                  <Icon className="h-3.5 w-3.5 text-[#64748B]" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 border border-white/15">
+                  <Icon className="h-3.5 w-3.5 text-[#94A3B8]" />
                 </div>
-                <span className="text-[13px] text-[#64748B]">{text}</span>
+                <span className="text-[13px] text-[#CBD5E1]">{text}</span>
               </div>
             ))}
           </div>
 
           {/* Selected avatar preview */}
-          <div className="flex items-center gap-4 rounded-xl border border-white/[0.07] bg-white/[0.03] p-4">
-            <div className="h-12 w-12 rounded-xl overflow-hidden bg-white/5 shrink-0">
+          <div className="flex items-center gap-4 rounded-xl border border-white/10 bg-white/5 p-4">
+            <div className="h-12 w-12 rounded-xl overflow-hidden bg-white/10 shrink-0">
               <img src={selectedAvatar.src} alt="Your avatar" className="h-full w-full object-cover" />
             </div>
             <div>
               <p className="text-[13px] font-medium text-white">Your anonymous identity</p>
-              <p className="text-[11px] text-[#475569] mt-0.5">Step {step} of 3 — {STEPS[step - 1]?.label}</p>
+              <p className="text-[11px] text-[#94A3B8] mt-0.5">Step {step} of 3 — {STEPS[step - 1]?.label}</p>
             </div>
           </div>
         </div>
 
-        <p className="relative z-10 text-[11px] text-[#334155]">
+        <p className="relative z-10 text-[11px] text-[#64748B]">
           Made in India &nbsp;&#127470;&#127475;&nbsp; · &nbsp;© 2026 MindGuard AI · DPDP Act 2023
         </p>
       </div>

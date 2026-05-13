@@ -328,7 +328,7 @@ export default function LoginPage() {
             </div>
             <div>
               <span className="block text-[15px] font-semibold text-white leading-none">MindGuard AI</span>
-              <span className="block text-[11px] text-[#475569] mt-0.5">Mental Wellness Platform</span>
+              <span className="block text-[11px] text-[#94A3B8] mt-0.5">Mental Wellness Platform</span>
             </div>
           </Link>
         </div>
@@ -338,14 +338,14 @@ export default function LoginPage() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 mb-5">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span className="text-[11px] text-[#94A3B8] font-medium tracking-wide">India's trusted mental wellness platform</span>
+              <span className="text-[11px] text-[#CBD5E1] font-medium tracking-wide">India's trusted mental wellness platform</span>
             </div>
             <h2 className="text-[1.85rem] xl:text-[2rem] font-semibold text-white leading-[1.25] tracking-tight">
               Your mental health<br />
               journey, supported<br />
               <span className="text-[#a78bfa]">every step.</span>
             </h2>
-            <p className="mt-4 text-[13px] text-[#64748B] leading-relaxed max-w-[280px]">
+            <p className="mt-4 text-[13px] text-[#CBD5E1] leading-relaxed max-w-[280px]">
               AI-powered support in Hindi, Marathi and English. Verified therapists. Complete anonymity.
             </p>
           </div>
@@ -359,16 +359,16 @@ export default function LoginPage() {
               { icon: CheckCircle, text: "DPDP Act 2023 compliant and encrypted" },
             ].map(({ icon: Icon, text }) => (
               <div key={text} className="flex items-center gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/5 border border-white/[0.07]">
-                  <Icon className="h-3.5 w-3.5 text-[#64748B]" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 border border-white/15">
+                  <Icon className="h-3.5 w-3.5 text-[#94A3B8]" />
                 </div>
-                <span className="text-[13px] text-[#64748B]">{text}</span>
+                <span className="text-[13px] text-[#CBD5E1]">{text}</span>
               </div>
             ))}
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.07]">
+          <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/10">
             {[
               { value: "10K+", label: "Users" },
               { value: "4.8★", label: "Rating" },
@@ -376,13 +376,13 @@ export default function LoginPage() {
             ].map(s => (
               <div key={s.label}>
                 <p className="text-lg font-semibold text-white">{s.value}</p>
-                <p className="text-[11px] text-[#475569] mt-0.5">{s.label}</p>
+                <p className="text-[11px] text-[#94A3B8] mt-0.5">{s.label}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <p className="relative z-10 text-[11px] text-[#334155]">
+        <p className="relative z-10 text-[11px] text-[#475569]">
           Made in India &nbsp;&#127470;&#127475;&nbsp; · &nbsp;© 2026 MindGuard AI · DPDP Act 2023
         </p>
       </div>

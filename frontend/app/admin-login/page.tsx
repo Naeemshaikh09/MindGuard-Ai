@@ -208,7 +208,7 @@ export default function AdminLoginPage() {
             </div>
             <div>
               <span className="block text-[15px] font-semibold text-white leading-none">MindGuard AI</span>
-              <span className="block text-[11px] text-[#334155] mt-0.5">Admin Console</span>
+              <span className="block text-[11px] text-[#94A3B8] mt-0.5">Admin Console</span>
             </div>
           </Link>
         </div>
@@ -217,15 +217,15 @@ export default function AdminLoginPage() {
         <div className="relative z-10 space-y-8">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 mb-5">
-              <Shield className="h-3 w-3 text-[#64748B]" />
-              <span className="text-[11px] text-[#64748B] font-medium tracking-wide">Secure admin access</span>
+              <Shield className="h-3 w-3 text-[#94A3B8]" />
+              <span className="text-[11px] text-[#CBD5E1] font-medium tracking-wide">Secure admin access</span>
             </div>
             <h2 className="text-[1.85rem] xl:text-[2rem] font-semibold text-white leading-[1.25] tracking-tight">
               Platform<br />
               administration<br />
               <span className="text-[#a78bfa]">and oversight.</span>
             </h2>
-            <p className="mt-4 text-[13px] text-[#475569] leading-relaxed max-w-[280px]">
+            <p className="mt-4 text-[13px] text-[#CBD5E1] leading-relaxed max-w-[280px]">
               Manage users, verify doctors, monitor platform health, and ensure compliance.
             </p>
           </div>
@@ -239,16 +239,16 @@ export default function AdminLoginPage() {
               { icon: Lock, text: "Security monitoring — audit logs and alerts" },
             ].map(({ icon: Icon, text }) => (
               <div key={text} className="flex items-center gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] border border-white/[0.06]">
-                  <Icon className="h-3.5 w-3.5 text-[#475569]" />
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] border border-white/[0.08]">
+                  <Icon className="h-3.5 w-3.5 text-[#94A3B8]" />
                 </div>
-                <span className="text-[13px] text-[#475569]">{text}</span>
+                <span className="text-[13px] text-[#CBD5E1]">{text}</span>
               </div>
             ))}
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.06]">
+          <div className="grid grid-cols-3 gap-4 pt-5 border-t border-white/[0.08]">
             {[
               { value: "10K+", label: "Users" },
               { value: "50+", label: "Doctors" },
@@ -256,13 +256,13 @@ export default function AdminLoginPage() {
             ].map(s => (
               <div key={s.label}>
                 <p className="text-lg font-semibold text-white">{s.value}</p>
-                <p className="text-[11px] text-[#334155] mt-0.5">{s.label}</p>
+                <p className="text-[11px] text-[#94A3B8] mt-0.5">{s.label}</p>
               </div>
             ))}
           </div>
         </div>
 
-        <p className="relative z-10 text-[11px] text-[#1E293B]">
+        <p className="relative z-10 text-[11px] text-[#475569]">
           © 2026 MindGuard AI · Admin Console · DPDP Act 2023
         </p>
       </div>
