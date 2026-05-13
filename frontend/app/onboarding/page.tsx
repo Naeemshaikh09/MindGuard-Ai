@@ -10,7 +10,6 @@ import { registerUser } from "@/lib/auth";
 import { setToken, setStoredUser, setRefreshToken } from "@/lib/storage";
 import { ONBOARDING_STEP_KEY } from "@/lib/storage";
 import api from "@/lib/api";
-import Stepper from "@/components/shared/Stepper";
 
 // Emoji avatars — gender-based (matching User model enum)
 const MALE_AVATARS = [
@@ -152,7 +151,11 @@ export default function OnboardingPage() {
 
   if (!mounted) return null;
 
-  const STEPS = ["Choose Avatar", "Your Details", "Set Password"];
+  const STEPS = [
+    { id: "avatar", label: "Choose Avatar" },
+    { id: "details", label: "Your Details" },
+    { id: "password", label: "Set Password" },
+  ];
 
   return (
     <main className="min-h-screen bg-white flex">
@@ -327,7 +330,7 @@ export default function OnboardingPage() {
             </>
           )}
 
-          {/* Enhanced Progress with better visual design */}
+          {/* Progress bar */}
           <div className="mb-5">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs text-slate-600" style={{ fontWeight: 600 }}>
@@ -337,7 +340,16 @@ export default function OnboardingPage() {
                 {step === 1 ? "Choose Avatar" : step === 2 ? "Your Details" : "Set Password"}
               </span>
             </div>
-            <Stepper steps={STEPS} currentStep={step} variant="bar" data-testid="onboarding-step-indicator" />
+            <div className="flex gap-1.5">
+              {STEPS.map((s, i) => (
+                <div
+                  key={s.id}
+                  className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+                    i < step ? "bg-primary" : i === step - 1 ? "bg-primary" : "bg-slate-200"
+                  }`}
+                />
+              ))}
+            </div>
           </div>
 
           {/* STEP 1: Enhanced Avatar Selection */}
