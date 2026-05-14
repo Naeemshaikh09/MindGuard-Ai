@@ -25,8 +25,8 @@ export default function BookingPanel({
   slotsLoading: boolean;
 }) {
   return (
-    <div className="lg:sticky lg:top-8 lg:h-fit">
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-lg">
+    <div>
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-lg overflow-hidden">
         <div className="space-y-6">
           {/* Pricing */}
           <div>
