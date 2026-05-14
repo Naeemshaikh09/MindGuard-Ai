@@ -72,6 +72,20 @@ api.interceptors.response.use(
     const original = error.config;
     if (error?.response?.status !== 401 || original._retry) return Promise.reject(error);
 
+    // If the backend explicitly says token is revoked or account not found,
+    // clear storage immediately and redirect — no point retrying
+    const errMsg: string = error?.response?.data?.message || '';
+    if (
+      errMsg.includes('revoked') ||
+      errMsg.includes('Account not found') ||
+      errMsg.includes('Invalid or expired refresh token')
+    ) {
+      refreshAttempts = 0;
+      clearStorage();
+      if (typeof window !== "undefined") window.location.href = "/login";
+      return Promise.reject(error);
+    }
+
     if (refreshAttempts >= MAX_REFRESH_ATTEMPTS) {
       refreshAttempts = 0;
       clearStorage();

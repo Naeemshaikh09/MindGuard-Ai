@@ -969,7 +969,10 @@ async function refreshToken(req, res) {
   try {
     // Accept refresh token from HttpOnly cookie first, then body (backward compat)
     const token = req.cookies?.mg_refresh || req.body?.refreshToken;
-    if (!token) return res.status(400).json({ success: false, message: 'Refresh token required' });
+    if (!token) {
+      clearAuthCookies(res);
+      return res.status(400).json({ success: false, message: 'Refresh token required' });
+    }
 
     const secret = process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET + '_refresh';
     const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
@@ -980,7 +983,7 @@ async function refreshToken(req, res) {
     const isValid = await redisClient.verifyRefreshToken(decoded.id, incomingHash);
     
     if (!isValid) {
-      // Possible replay attack — log it
+      // Possible replay attack — log it and clear cookies so browser stops retrying
       const AuditLog = require('../models/AuditLog');
       AuditLog.create({
         userId: decoded.id,
@@ -988,6 +991,7 @@ async function refreshToken(req, res) {
         resource: 'auth',
         metadata: { type: 'refresh_token_replay' },
       }).catch(() => {});
+      clearAuthCookies(res);
       return res.status(401).json({ success: false, message: 'Refresh token revoked. Please log in again.' });
     }
 
@@ -995,7 +999,13 @@ async function refreshToken(req, res) {
     await redisClient.deleteRefreshToken(decoded.id);
 
     const user = await User.findById(decoded.id).select('tokenVersion');
-    const newAccessToken = generateToken(decoded.id, user?.tokenVersion || 0);
+    if (!user) {
+      // User was deleted — clear cookies and reject
+      clearAuthCookies(res);
+      return res.status(401).json({ success: false, message: 'Account not found. Please sign up.' });
+    }
+
+    const newAccessToken = generateToken(decoded.id, user.tokenVersion || 0);
     const newRefreshToken = generateRefreshToken(decoded.id);
     await storeRefreshTokenHash(decoded.id, newRefreshToken);
 
@@ -1004,6 +1014,8 @@ async function refreshToken(req, res) {
     setAuthCookies(res, newAccessToken, newRefreshToken);
     return res.json({ success: true, data: { token: newAccessToken, refreshToken: newRefreshToken } });
   } catch {
+    // Clear stale cookies on any JWT error (expired, malformed, etc.)
+    clearAuthCookies(res);
     return res.status(401).json({ success: false, message: 'Invalid or expired refresh token' });
   }
 }

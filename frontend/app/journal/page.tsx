@@ -3,13 +3,34 @@
 import { useCallback, useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import PageContainer from "@/components/layout/PageContainer";
-import JournalEditor from "@/components/journal/JournalEditor";
-import JournalUsageLimits from "@/components/journal/JournalUsageLimits";
-import ExportOptions from "@/components/journal/ExportOptions";
+import dynamic from "next/dynamic";
 import AuthGuard from "@/components/auth/AuthGuard";
 import api from "@/lib/api";
-import { Search, BookOpen, Sparkles, Download, Settings } from "lucide-react";
+import { Search, BookOpen, Sparkles, Download } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+
+// Dynamic imports — tiptap and heavy editor deps must not be statically bundled
+const JournalEditor = dynamic(() => import("@/components/journal/JournalEditor"), {
+  ssr: false,
+  loading: () => (
+    <div className="card p-5 animate-pulse space-y-3">
+      <div className="h-4 bg-slate-200 rounded w-1/3" />
+      <div className="h-3 bg-slate-200 rounded w-2/3" />
+      <div className="h-40 bg-slate-100 rounded-xl border border-slate-200" />
+      <div className="h-9 bg-slate-200 rounded-xl w-24 ml-auto" />
+    </div>
+  ),
+});
+
+const JournalUsageLimits = dynamic(() => import("@/components/journal/JournalUsageLimits"), {
+  ssr: false,
+  loading: () => <div className="h-16 bg-slate-100 rounded-xl animate-pulse" />,
+});
+
+const ExportOptions = dynamic(() => import("@/components/journal/ExportOptions"), {
+  ssr: false,
+  loading: () => <div className="h-48 bg-slate-100 rounded-xl animate-pulse" />,
+});
 
 type Entry = { _id: string; title: string; content: string; createdAt: string; aiAnalysis?: { dominantEmotion: string } };
 

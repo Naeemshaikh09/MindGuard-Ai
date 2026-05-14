@@ -1,27 +1,31 @@
 // MindGuard AI Service Worker — Offline Support + Push Notifications
-// v4 — self-unregister old versions on activate
-const CACHE_NAME = 'mindguard-v4';
+// v5 — aggressive dev-mode self-destruct + stricter _next/ bypass
+const CACHE_NAME = 'mindguard-v5';
 const OFFLINE_URL = '/offline';
 
 const STATIC_ASSETS = ['/', '/offline', '/manifest.json'];
 
 // ─── INSTALL ──────────────────────────────────────────────────────────────────
 self.addEventListener('install', (event) => {
+  // In development, skip caching entirely and activate immediately
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
+    self.skipWaiting();
+    return;
+  }
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
-  self.skipWaiting(); // activate immediately, replacing old SW
+  self.skipWaiting();
 });
 
 // ─── ACTIVATE ─────────────────────────────────────────────────────────────────
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     Promise.all([
-      // Delete all old caches
+      // Delete ALL caches — ensures no stale assets survive
       caches.keys().then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(keys.map((k) => caches.delete(k)))
       ),
-      // Claim all clients immediately so the new SW takes effect without reload
       self.clients.claim(),
     ])
   );
@@ -32,15 +36,18 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Never intercept these — let them go directly to the network:
+  // In development (localhost), pass ALL requests through — never intercept
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
+
+  // Never intercept non-GET requests
   if (request.method !== 'GET') return;
+  // Never intercept API calls
   if (url.pathname.startsWith('/api/')) return;
-  // Next.js internal assets — MUST NOT be cached or intercepted.
-  // Intercepting _next/static/ causes MIME type errors because the SW
-  // may return a stale/empty response without the correct Content-Type.
+  // CRITICAL: Never intercept Next.js internal assets — causes MIME type errors
   if (url.pathname.startsWith('/_next/')) return;
-  // webpack HMR websocket
   if (url.pathname.startsWith('/__nextjs')) return;
+  // Never intercept webpack HMR
+  if (url.pathname.includes('.hot-update.')) return;
 
   event.respondWith(
     caches.match(request).then((cached) => {
@@ -55,12 +62,9 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => {
-          // Offline fallback — only for page navigations
           if (request.mode === 'navigate') {
             return caches.match(OFFLINE_URL).then(offline => offline || caches.match('/'));
           }
-          // For non-navigation requests that fail offline, let the browser handle it
-          // DO NOT return an empty Response — that causes MIME type errors
           return fetch(request);
         });
     })

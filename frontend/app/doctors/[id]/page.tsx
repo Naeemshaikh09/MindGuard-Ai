@@ -46,11 +46,6 @@ const BookingPanel = dynamic(() => import('@/components/doctor/BookingPanel'), {
   ssr: false
 });
 
-const TrustBar = dynamic(() => import('@/components/shared/TrustBar'), {
-  loading: () => <div className="h-16 bg-slate-200 rounded-xl animate-pulse" />,
-  ssr: false
-});
-
 const VideoIntroduction = dynamic(() => import('@/components/doctor/VideoIntroduction'), {
   loading: () => <div className="h-64 bg-slate-200 rounded-2xl animate-pulse" />,
   ssr: false
@@ -182,101 +177,102 @@ export default function DoctorProfilePage() {
       {/* Crisis Support Banner - Always Visible */}
       <div className="bg-white border-b border-slate-200">
         <PageContainer>
-          <div className="py-4">
+          <div className="py-3">
             <CrisisBanner variant="info" className="mb-0" />
           </div>
         </PageContainer>
       </div>
 
       <PageContainer>
-        <div className="py-8">
+        <div className="py-4 sm:py-8">
           {/* Enhanced Navigation */}
-          <Link href="/doctors" className="mb-8 inline-flex items-center gap-2 text-sm text-slate-600 hover:text-primary transition-colors group" style={{ fontWeight: 600 }}>
+          <Link href="/doctors" className="mb-4 sm:mb-8 inline-flex items-center gap-2 text-sm text-slate-600 hover:text-primary transition-colors group" style={{ fontWeight: 600 }}>
             <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" /> 
             Back to all therapists
           </Link>
 
-          <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
+          <div className="grid gap-6 lg:gap-8 lg:grid-cols-[1fr_380px]">
             {/* Left Column - Main Content */}
-            <div className="space-y-6">
+            <div className="space-y-4 sm:space-y-6 min-w-0">
               {/* Hero Section - Trust-First Design */}
-              <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-lg hover:shadow-xl transition-all duration-300">
-                <div className="flex flex-col md:flex-row items-start gap-8">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-lg hover:shadow-xl transition-all duration-300">
+                <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-8">
                   {/* Enhanced Photo with Trust Indicators */}
-                  <div className="relative">
-                    <div className="relative flex h-32 w-32 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden ring-4 ring-white shadow-xl">
+                  <div className="relative shrink-0">
+                    <div className="relative flex h-24 w-24 sm:h-32 sm:w-32 shrink-0 items-center justify-center rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-100 to-slate-200 overflow-hidden ring-4 ring-white shadow-xl">
                       {doctor.photo && (doctor.photo.startsWith("http://") || doctor.photo.startsWith("https://")) ? (
                         <img src={doctor.photo} alt={doctor.name} className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = "none"; }} />
                       ) : (
-                        <span className="text-4xl text-slate-400" style={{ fontWeight: 800 }}>{doctor.name.charAt(0)}</span>
+                        <span className="text-3xl sm:text-4xl text-slate-400" style={{ fontWeight: 800 }}>{doctor.name.charAt(0)}</span>
                       )}
                     </div>
                     
                     {/* Verification Badge - Prominent */}
                     {doctor.isVerified && (
-                      <div className="absolute -bottom-2 -right-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500 border-4 border-white shadow-lg">
-                        <CheckCircle2 className="h-6 w-6 text-white" />
+                      <div className="absolute -bottom-2 -right-2 flex h-9 w-9 sm:h-12 sm:w-12 items-center justify-center rounded-xl sm:rounded-2xl bg-emerald-500 border-4 border-white shadow-lg">
+                        <CheckCircle2 className="h-4 w-4 sm:h-6 sm:w-6 text-white" />
                       </div>
                     )}
                     
                     {/* Available Now Indicator */}
-                    <div className="absolute -top-2 -left-2 flex items-center gap-1 bg-green-500 text-white px-3 py-1.5 rounded-xl text-xs shadow-lg" style={{ fontWeight: 700 }}>
-                      <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
-                      Available Now
+                    <div className="absolute -top-2 -left-2 flex items-center gap-1 bg-green-500 text-white px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-xs shadow-lg" style={{ fontWeight: 700 }}>
+                      <div className="h-1.5 w-1.5 sm:h-2 sm:w-2 bg-white rounded-full animate-pulse" />
+                      <span className="hidden sm:inline">Available Now</span>
+                      <span className="sm:hidden">Live</span>
                     </div>
                   </div>
 
                   {/* Doctor Info with Trust Hierarchy */}
-                  <div className="flex-1 space-y-4">
+                  <div className="flex-1 min-w-0 space-y-3 sm:space-y-4">
                     {/* Name & Credentials */}
                     <div>
-                      <div className="flex items-center gap-3 flex-wrap mb-2">
-                        <h1 className="text-3xl text-slate-900 leading-tight" style={{ fontWeight: 900 }}>
+                      <div className="flex items-start sm:items-center gap-2 sm:gap-3 flex-wrap mb-2">
+                        <h1 className="text-xl sm:text-3xl text-slate-900 leading-tight" style={{ fontWeight: 900 }}>
                           Dr. {doctor.name}
                         </h1>
                         {doctor.isVerified && (
-                          <div className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-xl text-sm border border-emerald-200" style={{ fontWeight: 700 }}>
-                            <Shield className="h-4 w-4" />
-                            Verified Professional
+                          <div className="flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg sm:rounded-xl text-xs sm:text-sm border border-emerald-200" style={{ fontWeight: 700 }}>
+                            <Shield className="h-3 w-3 sm:h-4 sm:w-4" />
+                            Verified
                           </div>
                         )}
                       </div>
-                      <p className="text-lg text-slate-600 mb-1" style={{ fontWeight: 600 }}>
+                      <p className="text-base sm:text-lg text-slate-600 mb-1" style={{ fontWeight: 600 }}>
                         {CATEGORY_LABEL[doctor.category] || doctor.category}
                       </p>
-                      <p className="text-sm text-slate-500">
+                      <p className="text-xs sm:text-sm text-slate-500">
                         {doctor.degree} • {doctor.university}
                       </p>
                     </div>
 
                     {/* Trust Indicators Row */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
-                        <Star className="h-4 w-4 text-amber-500" />
-                        <div>
-                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{doctor.rating}</p>
-                          <p className="text-xs text-slate-500">{doctor.reviewCount} reviews</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4">
+                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-2 sm:px-3 py-2">
+                        <Star className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm text-slate-900 truncate" style={{ fontWeight: 700 }}>{doctor.rating}</p>
+                          <p className="text-xs text-slate-500 truncate">{doctor.reviewCount} reviews</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
-                        <Users className="h-4 w-4 text-blue-500" />
-                        <div>
-                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>{doctor.yearsOfExperience}+ years</p>
-                          <p className="text-xs text-slate-500">Experience</p>
+                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-2 sm:px-3 py-2">
+                        <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-blue-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm text-slate-900 truncate" style={{ fontWeight: 700 }}>{doctor.yearsOfExperience}+ yrs</p>
+                          <p className="text-xs text-slate-500 truncate">Experience</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
-                        <Timer className="h-4 w-4 text-green-500" />
-                        <div>
-                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>&lt; 2 hrs</p>
-                          <p className="text-xs text-slate-500">Response time</p>
+                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-2 sm:px-3 py-2">
+                        <Timer className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-green-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm text-slate-900 truncate" style={{ fontWeight: 700 }}>&lt; 2 hrs</p>
+                          <p className="text-xs text-slate-500 truncate">Response</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
-                        <Heart className="h-4 w-4 text-rose-500" />
-                        <div>
-                          <p className="text-sm text-slate-900" style={{ fontWeight: 700 }}>500+</p>
-                          <p className="text-xs text-slate-500">Patients helped</p>
+                      <div className="flex items-center gap-2 bg-slate-50 rounded-xl px-2 sm:px-3 py-2">
+                        <Heart className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-rose-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm text-slate-900 truncate" style={{ fontWeight: 700 }}>500+</p>
+                          <p className="text-xs text-slate-500 truncate">Patients</p>
                         </div>
                       </div>
                     </div>
@@ -340,12 +336,12 @@ export default function DoctorProfilePage() {
               </div>
 
               {/* Session Modes */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-                <h3 className="text-lg text-slate-900 mb-4" style={{ fontWeight: 800 }}>Available Session Types</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
+                <h3 className="text-base sm:text-lg text-slate-900 mb-4" style={{ fontWeight: 800 }}>Available Session Types</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {doctor.sessionModes.map((mode, i) => (
-                    <div key={i} className="flex items-center gap-3 p-4 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <div key={i} className="flex items-center gap-3 p-3 sm:p-4 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors">
+                      <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
                         {MODE_ICON[mode]}
                       </div>
                       <div>
@@ -421,8 +417,8 @@ export default function DoctorProfilePage() {
               />
             </div>
 
-            {/* Right Column - Sticky Booking Panel - Lazy Loaded */}
-            <div className="space-y-6">
+            {/* Right Column - Sticky Booking Panel - Hidden on mobile (uses bottom CTA instead) */}
+            <div className="hidden lg:block lg:sticky lg:top-24 lg:self-start space-y-6 max-h-[calc(100vh-7rem)] overflow-y-auto pb-4 scrollbar-thin">
               <BookingPanel
                 doctorId={doctor._id}
                 sessionFees={doctor.sessionFees}
@@ -446,17 +442,17 @@ export default function DoctorProfilePage() {
         </div>
       </PageContainer>
 
-      {/* Mobile Sticky CTA */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 lg:hidden z-50">
-        <div className="flex items-center gap-3">
-          <div className="flex-1">
-            <p className="text-sm text-slate-600">Starting from</p>
-            <p className="text-lg text-slate-900" style={{ fontWeight: 800 }}>₹{doctor.sessionFees.thirtyMin}/30min</p>
+      {/* Mobile Sticky CTA - shown only on mobile/tablet */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-slate-200 px-4 pt-3 pb-4 safe-area-bottom lg:hidden z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+        <div className="flex items-center gap-3 max-w-lg mx-auto">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs text-slate-500">Starting from</p>
+            <p className="text-base text-slate-900 truncate" style={{ fontWeight: 800 }}>₹{doctor.sessionFees.thirtyMin}<span className="text-xs text-slate-400 font-normal">/30min</span></p>
           </div>
           <Link href={`/doctors/${doctor._id}/book`} className="flex-1">
-            <Button className="w-full h-12 rounded-xl gradient-brand border-0 shadow-brand gap-2" style={{ fontWeight: 700 }}>
+            <Button className="w-full h-11 rounded-xl gradient-brand border-0 shadow-brand gap-2 text-sm" style={{ fontWeight: 700 }}>
               <Calendar className="h-4 w-4" />
-              Book Now
+              Book Session
             </Button>
           </Link>
         </div>
